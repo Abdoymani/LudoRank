@@ -82,14 +82,9 @@ def _wood_tap(freq, seed):
 
 
 def step():
-    # a token landing on a square; two pitches alternate per square so a
-    # long move sounds like steps, not a machine-gun click
+    # a token landing on a square: a soft, short wooden tap
     noise(0.09, 70, 0.25)  # keeps the shared rng where the other sounds expect it
     return _wood_tap(430, 101)
-
-
-def step_alt():
-    return _wood_tap(490, 202)
 
 
 def dice():
@@ -199,7 +194,6 @@ SOUNDS = {
     'win': (win, 22050),
     'return': (token_return, 44100),
     'reveal': (reveal, 44100),
-    'step2': (step_alt, 22050),
 }
 
 

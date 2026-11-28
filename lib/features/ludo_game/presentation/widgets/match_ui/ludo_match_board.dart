@@ -719,7 +719,7 @@ class _LudoMatchBoardState extends State<LudoMatchBoard>
 
     _lastSoundStep = currentStep;
 
-    widget.sounds?.play(currentStep.isOdd ? GameSound.step : GameSound.stepAlt);
+    widget.sounds?.play(GameSound.step);
   }
 
   LudoPath _pathFor(LudoPlayerColor color) {

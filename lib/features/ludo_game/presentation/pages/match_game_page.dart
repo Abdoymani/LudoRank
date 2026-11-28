@@ -424,7 +424,8 @@ class _LiveMatchLayout extends StatelessWidget {
           active: LudoMatchPlayerSection.activeHeightFor(textScaler),
           inactive: LudoMatchPlayerSection.inactiveHeightFor(textScaler),
         );
-        final rowGap = shortScreen ? 4.0 : 6.0;
+        // A small space between the cards and the board.
+        final rowGap = shortScreen ? 8.0 : 12.0;
         final sidePadding = constraints.maxWidth < 360 ? 8.0 : 12.0;
 
         final topHasPlayers = MatchSeatLayout.topRow.any(plays);

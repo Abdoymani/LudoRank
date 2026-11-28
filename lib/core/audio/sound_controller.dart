@@ -86,9 +86,7 @@ class SoundController extends ChangeNotifier implements GameSoundPlayer {
   /// so all of their players are loaded up front.
   @visibleForTesting
   static int preloadedPlayersFor(GameSound sound) {
-    return sound == GameSound.step || sound == GameSound.stepAlt
-        ? _playersPerSound
-        : 1;
+    return sound == GameSound.step ? _playersPerSound : 1;
   }
 
   /// Loads every sound once (asset copy + native decode), so the first roll
@@ -129,7 +127,12 @@ class SoundController extends ChangeNotifier implements GameSoundPlayer {
   }
 
   Future<AudioPlayer> _createPlayer(GameSound sound) async {
-    final player = AudioPlayer();
+    final player = AudioPlayer()
+      // Effects never read their position. The default updater asks the
+      // platform for it on every frame while "playing" (and low-latency
+      // players never report completion), which kept the app drawing
+      // frames non-stop: that is lag and battery for nothing.
+      ..positionUpdater = null;
     await player.setAudioContext(effectsAudioContext);
     await player.setReleaseMode(ReleaseMode.stop);
     await player.setPlayerMode(PlayerMode.lowLatency);
@@ -147,9 +150,10 @@ class SoundController extends ChangeNotifier implements GameSoundPlayer {
       if (!_enabled || _disposed) return;
       // Low-latency players never report completion, so always stop first:
       // it rewinds the loaded sound and lets resume() start a fresh stream.
-      // Both calls go out at once (platform calls keep their order), so
-      // the sound starts without waiting for a round trip in between.
-      unawaited(player.stop());
+      // stop() must finish before resume(): AudioPlayer.stop() skips the
+      // native stop when a resume() was asked for meanwhile, and the
+      // sound would then never play again.
+      await player.stop();
       await player.resume();
     } catch (error) {
       // Sound is never allowed to break the game.
