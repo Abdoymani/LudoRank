@@ -61,10 +61,15 @@ jobs:
           cache: true
 
       - run: flutter pub get
-      - run: flutter build apk --debug
+      # A release build (compiled ahead of time). A debug APK is ~80 MB and
+      # runs the Dart code through the JIT, which feels laggy on a phone:
+      # test the game with this one. It is signed with the debug key (see
+      # android/app/build.gradle.kts) until a real signing key is set up.
+      # One APK per CPU type: almost every phone takes the arm64 one.
+      - run: flutter build apk --release --split-per-abi
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ludorank-debug-apk
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          name: ludorank-release-apk
+          path: build/app/outputs/flutter-apk/app-*-release.apk
           retention-days: 7

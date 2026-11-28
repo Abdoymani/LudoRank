@@ -138,7 +138,9 @@ class _LudoMatchBoardState extends State<LudoMatchBoard>
   String? _animatingTokenId;
   bool _startingAutoMove = false;
   bool _completingMove = false;
-  int _lastSoundStep = 0;
+
+  /// One timer per square of the move being animated; each plays a step.
+  final List<Timer> _stepTimers = <Timer>[];
 
   /// Side of the playing area at the last layout, for the tap hit test.
   double _innerSide = 0;
@@ -165,8 +167,6 @@ class _LudoMatchBoardState extends State<LudoMatchBoard>
       vsync: this,
       duration: const Duration(milliseconds: 650),
     )..addStatusListener(_onAnimationStatus);
-
-    _controller.addListener(_onAnimationTick);
 
     _returnController = AnimationController(
       vsync: this,
@@ -332,6 +332,7 @@ class _LudoMatchBoardState extends State<LudoMatchBoard>
 
   @override
   void dispose() {
+    _cancelStepSounds();
     _controller.dispose();
     _returnController.dispose();
     super.dispose();
@@ -630,7 +631,6 @@ class _LudoMatchBoardState extends State<LudoMatchBoard>
     if (positions.length < 2) return;
 
     setState(() {
-      _lastSoundStep = 0;
       _animatingMove = move;
       _animatingTokenId = tokenId;
       _animationPath = positions;
@@ -641,6 +641,8 @@ class _LudoMatchBoardState extends State<LudoMatchBoard>
     _controller.duration = move is ExitToken
         ? exitDuration
         : stepDuration * hops;
+
+    _scheduleStepSounds(hops, _controller.duration!);
 
     // تشغيل الحركة من البداية.
     _setBusy(true);
@@ -702,24 +704,26 @@ class _LudoMatchBoardState extends State<LudoMatchBoard>
     }
   }
 
-  void _onAnimationTick() {
-    if (_animatingMove == null || _animationPath.length < 2) {
-      return;
+  /// One step sound for every square of the move, at the moment the token
+  /// lands on it. Timers (not the animation's frames) drive the sounds: a
+  /// slow frame can skip several squares at once, and the sound would then
+  /// be one tick instead of one per square.
+  void _scheduleStepSounds(int hops, Duration total) {
+    _cancelStepSounds();
+    final sounds = widget.sounds;
+    if (sounds == null || hops <= 0) return;
+
+    final perHop = total ~/ hops;
+    for (var hop = 1; hop <= hops; hop++) {
+      _stepTimers.add(Timer(perHop * hop, () => sounds.play(GameSound.step)));
     }
+  }
 
-    final totalSteps = _animationPath.length - 1;
-    final currentStep = (_controller.value * totalSteps).floor().clamp(
-      0,
-      totalSteps,
-    );
-
-    // The last landing is the move's own sound (a step, or enter/capture/
-    // home/win), played when the move is committed: never both at once.
-    if (currentStep <= _lastSoundStep || currentStep >= totalSteps) return;
-
-    _lastSoundStep = currentStep;
-
-    widget.sounds?.play(GameSound.step);
+  void _cancelStepSounds() {
+    for (final timer in _stepTimers) {
+      timer.cancel();
+    }
+    _stepTimers.clear();
   }
 
   LudoPath _pathFor(LudoPlayerColor color) {

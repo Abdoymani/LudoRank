@@ -62,6 +62,36 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a move plays one step sound per square, even when frames '
+      'are slow', (tester) async {
+    final harness = MatchScreenHarness();
+    await harness.setUp(
+      players: [
+        ludoPlayer('a', 1, LudoPlayerColor.green, onLoop: {0: 10}),
+        ludoPlayer('b', 2, LudoPlayerColor.red),
+      ],
+      dice: [5],
+    );
+    await harness.pump(tester, pulse: true);
+
+    await harness.roll(tester);
+    for (var i = 0; i < 5 && harness.played.sounds.length < 1; i++) {
+      await tester.pump();
+    }
+    // Five hops of 210ms, watched with a few very slow frames (400ms each,
+    // two squares at a time) instead of the usual 16ms ones.
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(harness.token('a-token-0').positionInPath, 15);
+    expect(
+      harness.played.sounds.where((sound) => sound == GameSound.step),
+      hasLength(5),
+    );
+  });
+
   testWidgets('a captured token slides home after the capturing token '
       'lands, and input waits for it', (tester) async {
     final harness = MatchScreenHarness();

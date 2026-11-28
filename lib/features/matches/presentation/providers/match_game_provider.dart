@@ -883,7 +883,7 @@ class MatchGameProvider extends ChangeNotifier {
         currentSession.engine.state,
         move,
       );
-      sounds?.play(moveSound);
+      if (moveSound != null) sounds?.play(moveSound);
       final haptic = GameSoundEvents.hapticFor(moveSound);
       if (haptic != null) sounds?.haptic(haptic);
 
