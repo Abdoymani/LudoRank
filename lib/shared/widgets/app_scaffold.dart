@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:ludo_rank/shared/widgets/app_backdrop.dart';
 import 'package:ludo_rank/shared/widgets/sound_toggle_button.dart';
 import 'package:ludo_rank/shared/widgets/theme_mode_button.dart';
 
@@ -36,7 +37,7 @@ class AppScaffold extends StatelessWidget {
         ],
       ),
       drawer: drawer,
-      body: SafeArea(child: body),
+      body: AppBackdrop(child: SafeArea(child: body)),
       floatingActionButton: floatingActionButton,
       bottomNavigationBar: bottomNavigationBar,
     );
