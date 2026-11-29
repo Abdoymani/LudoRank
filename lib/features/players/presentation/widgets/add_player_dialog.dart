@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:ludo_rank/core/audio/game_sound.dart';
+import 'package:ludo_rank/core/audio/ui_sounds.dart';
 import 'package:ludo_rank/features/players/domain/exceptions/duplicate_player_name_exception.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
@@ -77,6 +79,7 @@ class _AddPlayerDialogState extends State<AddPlayerDialog> {
 
       if (!mounted) return;
 
+      playUiSound(GameSound.uiSuccess);
       Navigator.pop(context);
     } on DuplicatePlayerNameException catch (e) {
       if (!mounted) return;

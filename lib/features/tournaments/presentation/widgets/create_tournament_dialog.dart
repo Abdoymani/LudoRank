@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:ludo_rank/core/audio/game_sound.dart';
+import 'package:ludo_rank/core/audio/ui_sounds.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
@@ -69,6 +71,7 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> {
     setState(() => _saving = false);
 
     if (saved) {
+      playUiSound(GameSound.uiSuccess);
       Navigator.pop(context, tournament.id);
       return;
     }

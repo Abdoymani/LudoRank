@@ -68,7 +68,8 @@ Future<void> initDependencies({
   // Settings (theme, sound) and app-wide sound effects.
   final settings = await AppSettings.load();
   sl.registerSingleton<AppSettings>(settings);
-  final soundController = SoundController(settings);
+  // Without preloading (tests) nothing reaches the audio plugin.
+  final soundController = SoundController(settings, playsAudio: preloadSounds);
   sl.registerSingleton<SoundController>(soundController);
   // Warm the sound pool in the background so game sounds start on time.
   if (preloadSounds) unawaited(soundController.preload());
