@@ -11,6 +11,9 @@ class AppSettings {
   static const String uiSoundEnabledKey = 'ui_sound_enabled';
   static const String themePresetKey = 'theme_preset';
   static const String themeBackgroundKey = 'theme_background';
+  static const String lastBackupAtKey = 'last_backup_at';
+  static const String backupReminderSnoozedUntilKey =
+      'backup_reminder_snoozed_until';
 
   final SharedPreferences _prefs;
 
@@ -48,4 +51,25 @@ class AppSettings {
 
   Future<void> setUiSoundEnabled(bool value) =>
       _prefs.setBool(uiSoundEnabledKey, value);
+
+  /// When the user last made a backup (export shared), or null.
+  DateTime? get lastBackupAt => _readDate(lastBackupAtKey);
+
+  Future<void> setLastBackupAt(DateTime value) =>
+      _prefs.setString(lastBackupAtKey, value.toUtc().toIso8601String());
+
+  /// The backup reminder stays hidden until then ("بعدين").
+  DateTime? get backupReminderSnoozedUntil =>
+      _readDate(backupReminderSnoozedUntilKey);
+
+  Future<void> setBackupReminderSnoozedUntil(DateTime value) =>
+      _prefs.setString(
+        backupReminderSnoozedUntilKey,
+        value.toUtc().toIso8601String(),
+      );
+
+  DateTime? _readDate(String key) {
+    final value = _prefs.getString(key);
+    return value == null ? null : DateTime.tryParse(value)?.toLocal();
+  }
 }

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
+import 'package:ludo_rank/core/settings/app_settings.dart';
+
 import 'package:ludo_rank/features/home/presentation/pages/all_matches_page.dart';
 import 'package:ludo_rank/features/ludo_game/presentation/pages/match_game_page.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
@@ -169,5 +172,38 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('مسودة جديدة'), findsNothing);
+  });
+
+  testWidgets('reminds to back up once there are matches, until later', (
+    tester,
+  ) async {
+    await app.pump(tester);
+    await tester.pumpAndSettle();
+    // Nothing to lose yet.
+    expect(find.text('لسه ما عملتش نسخة احتياطية'), findsNothing);
+
+    await seed();
+    await tester.drag(find.byType(ListView).first, const Offset(0, 400));
+    await tester.pumpAndSettle();
+    expect(find.text('لسه ما عملتش نسخة احتياطية'), findsOneWidget);
+
+    await tester.tap(find.text('بعدين'));
+    await tester.pumpAndSettle();
+    expect(find.text('لسه ما عملتش نسخة احتياطية'), findsNothing);
+  });
+
+  testWidgets('no reminder when the last backup is recent', (tester) async {
+    await seed();
+    await sl<AppSettings>().setLastBackupAt(
+      DateTime.now().subtract(const Duration(days: 2)),
+    );
+    await app.pump(tester);
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('آخر نسخة احتياطية'), findsNothing);
+
+    await tester.tap(find.byTooltip('النسخ الاحتياطي'));
+    await tester.pumpAndSettle();
+    expect(find.text('آخر نسخة احتياطية: من يومين'), findsOneWidget);
   });
 }

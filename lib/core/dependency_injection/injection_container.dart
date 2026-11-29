@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:ludo_rank/core/transactions/transaction_runner.dart';
 import 'package:get_it/get_it.dart';
@@ -9,7 +10,9 @@ import 'package:ludo_rank/features/tournaments/domain/services/tournament_lifecy
 
 import 'package:ludo_rank/core/database/database.dart';
 import 'package:ludo_rank/core/database/database_checkpointer.dart';
+import 'package:ludo_rank/features/backup/data/backup_restore_service.dart';
 import 'package:ludo_rank/features/backup/data/data_export_service.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:ludo_rank/features/home/data/data_sources/local/home_dao.dart';
 import 'package:ludo_rank/features/home/data/repositories/home_repository_impl.dart';
@@ -85,6 +88,16 @@ Future<void> initDependencies({
       database: sl<AppDatabase>(),
       waitForPendingSaves: sl<DatabaseCheckpointer>().waitForPendingSaves,
       outputDirectory: getTemporaryDirectory,
+    ),
+  );
+  sl.registerLazySingleton<BackupRestoreService>(
+    () => BackupRestoreService(
+      database: sl<AppDatabase>(),
+      waitForPendingSaves: sl<DatabaseCheckpointer>().waitForPendingSaves,
+      stagingDirectory: getApplicationSupportDirectory,
+      safetyDirectory: () async => Directory(
+        p.join((await getApplicationDocumentsDirectory()).path, 'backups'),
+      ),
     ),
   );
 
