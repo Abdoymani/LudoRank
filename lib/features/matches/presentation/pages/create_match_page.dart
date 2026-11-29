@@ -5,6 +5,8 @@ import 'package:uuid/uuid.dart';
 
 import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
 
+import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
+import 'package:ludo_rank/features/ludo_game/presentation/widgets/game_mode_widgets.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
 import 'package:ludo_rank/features/match_players/domain/entities/match_player.dart';
@@ -14,6 +16,7 @@ import 'package:ludo_rank/features/matches/presentation/seat_colors.dart';
 import 'package:ludo_rank/features/matches/presentation/widgets/seat_order_dialog.dart';
 import 'package:ludo_rank/features/ludo_game/presentation/pages/match_game_page.dart';
 import 'package:ludo_rank/features/tournament_players/presentation/providers/tournament_player_provider.dart';
+import 'package:ludo_rank/features/tournaments/domain/repositories/tournament_repository.dart';
 import 'package:ludo_rank/features/players/presentation/providers/player_provider.dart';
 import 'package:ludo_rank/shared/widgets/app_scaffold.dart';
 
@@ -50,12 +53,39 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
 
   late final Random _random = widget.random ?? Random.secure();
 
+  /// The tournament's allowed modes (null while loading).
+  Set<GameMode>? _allowedModes;
+
+  /// The match's mode: set automatically when the tournament allows one
+  /// mode, otherwise null until the user picks one.
+  GameMode? _gameMode;
+
   @override
   void initState() {
     super.initState();
 
     tournamentPlayerProvider.loadPlayers(widget.tournamentId);
     playerProvider.loadPlayers();
+    _loadGameModes();
+  }
+
+  Future<void> _loadGameModes() async {
+    Set<GameMode> modes;
+    try {
+      final tournament = await sl<TournamentRepository>().getTournamentById(
+        widget.tournamentId,
+      );
+      modes = tournament?.gameModes ?? {GameMode.defaultMode};
+    } catch (e) {
+      debugPrint('Tournament game modes load failed: $e');
+      modes = {GameMode.defaultMode};
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _allowedModes = modes;
+      _gameMode = modes.length == 1 ? modes.single : null;
+    });
   }
 
   void _selectPlayersCount(int count) {
@@ -90,6 +120,7 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
   bool get _canCreateMatch {
     return _playersCount != null &&
         _selectedPlayerIds.length == _playersCount &&
+        _gameMode != null &&
         !_isCreating;
   }
 
@@ -126,6 +157,7 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
         status: MatchStatus.pending,
         createdAt: now,
         updatedAt: now,
+        gameModeId: _gameMode!.id,
       );
 
       await playerProvider.loadPlayers();
@@ -293,6 +325,14 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
                       : 'المقاعد بترتيب اختيارك. '
                             'المقعد 1 (الأخضر) بيبدأ الأول.',
                   style: Theme.of(context).textTheme.bodySmall,
+                ),
+
+                const SizedBox(height: 20),
+
+                _GameModeSection(
+                  allowed: _allowedModes,
+                  selected: _gameMode,
+                  onChanged: (mode) => setState(() => _gameMode = mode),
                 ),
 
                 const SizedBox(height: 24),
@@ -468,6 +508,46 @@ class _PlayersCountButton extends StatelessWidget {
       onPressed: onTap,
       style: OutlinedButton.styleFrom(padding: padding),
       child: label,
+    );
+  }
+}
+
+/// The match's game mode: a fixed line when the tournament allows one
+/// mode, a required choice when it allows several.
+class _GameModeSection extends StatelessWidget {
+  final Set<GameMode>? allowed;
+  final GameMode? selected;
+  final ValueChanged<GameMode> onChanged;
+
+  const _GameModeSection({
+    required this.allowed,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final modes = allowed;
+    if (modes == null) return const SizedBox.shrink();
+
+    if (modes.length > 1) {
+      return GameModeChoice(
+        allowed: modes,
+        selected: selected,
+        onChanged: onChanged,
+      );
+    }
+
+    final mode = modes.single;
+    final theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('نمط المباراة: ${mode.name}', style: theme.textTheme.titleSmall),
+        const SizedBox(height: 4),
+        Text(mode.description, style: theme.textTheme.bodySmall),
+      ],
     );
   }
 }

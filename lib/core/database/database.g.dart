@@ -634,6 +634,18 @@ class $TournamentsTable extends Tournaments
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _gameModesMeta = const VerificationMeta(
+    'gameModes',
+  );
+  @override
+  late final GeneratedColumn<String> gameModes = GeneratedColumn<String>(
+    'game_modes',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('fast'),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -642,6 +654,7 @@ class $TournamentsTable extends Tournaments
     status,
     createdAt,
     updatedAt,
+    gameModes,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -700,6 +713,12 @@ class $TournamentsTable extends Tournaments
     } else if (isInserting) {
       context.missing(_updatedAtMeta);
     }
+    if (data.containsKey('game_modes')) {
+      context.handle(
+        _gameModesMeta,
+        gameModes.isAcceptableOrUnknown(data['game_modes']!, _gameModesMeta),
+      );
+    }
     return context;
   }
 
@@ -733,6 +752,10 @@ class $TournamentsTable extends Tournaments
         DriftSqlType.dateTime,
         data['${effectivePrefix}updated_at'],
       )!,
+      gameModes: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}game_modes'],
+      )!,
     );
   }
 
@@ -749,6 +772,11 @@ class Tournament extends DataClass implements Insertable<Tournament> {
   final String status;
   final DateTime createdAt;
   final DateTime updatedAt;
+
+  /// Game modes this tournament allows: GameMode ids, comma separated
+  /// ("fast,hunter"). Added in schema 7; older tournaments are Fast.
+  /// Declared last: ALTER TABLE ADD COLUMN appends it at the end.
+  final String gameModes;
   const Tournament({
     required this.id,
     required this.name,
@@ -756,6 +784,7 @@ class Tournament extends DataClass implements Insertable<Tournament> {
     required this.status,
     required this.createdAt,
     required this.updatedAt,
+    required this.gameModes,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -766,6 +795,7 @@ class Tournament extends DataClass implements Insertable<Tournament> {
     map['status'] = Variable<String>(status);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['game_modes'] = Variable<String>(gameModes);
     return map;
   }
 
@@ -777,6 +807,7 @@ class Tournament extends DataClass implements Insertable<Tournament> {
       status: Value(status),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
+      gameModes: Value(gameModes),
     );
   }
 
@@ -792,6 +823,7 @@ class Tournament extends DataClass implements Insertable<Tournament> {
       status: serializer.fromJson<String>(json['status']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      gameModes: serializer.fromJson<String>(json['gameModes']),
     );
   }
   @override
@@ -804,6 +836,7 @@ class Tournament extends DataClass implements Insertable<Tournament> {
       'status': serializer.toJson<String>(status),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'gameModes': serializer.toJson<String>(gameModes),
     };
   }
 
@@ -814,6 +847,7 @@ class Tournament extends DataClass implements Insertable<Tournament> {
     String? status,
     DateTime? createdAt,
     DateTime? updatedAt,
+    String? gameModes,
   }) => Tournament(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -821,6 +855,7 @@ class Tournament extends DataClass implements Insertable<Tournament> {
     status: status ?? this.status,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
+    gameModes: gameModes ?? this.gameModes,
   );
   Tournament copyWithCompanion(TournamentsCompanion data) {
     return Tournament(
@@ -830,6 +865,7 @@ class Tournament extends DataClass implements Insertable<Tournament> {
       status: data.status.present ? data.status.value : this.status,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      gameModes: data.gameModes.present ? data.gameModes.value : this.gameModes,
     );
   }
 
@@ -841,14 +877,15 @@ class Tournament extends DataClass implements Insertable<Tournament> {
           ..write('rounds: $rounds, ')
           ..write('status: $status, ')
           ..write('createdAt: $createdAt, ')
-          ..write('updatedAt: $updatedAt')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('gameModes: $gameModes')
           ..write(')'))
         .toString();
   }
 
   @override
   int get hashCode =>
-      Object.hash(id, name, rounds, status, createdAt, updatedAt);
+      Object.hash(id, name, rounds, status, createdAt, updatedAt, gameModes);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -858,7 +895,8 @@ class Tournament extends DataClass implements Insertable<Tournament> {
           other.rounds == this.rounds &&
           other.status == this.status &&
           other.createdAt == this.createdAt &&
-          other.updatedAt == this.updatedAt);
+          other.updatedAt == this.updatedAt &&
+          other.gameModes == this.gameModes);
 }
 
 class TournamentsCompanion extends UpdateCompanion<Tournament> {
@@ -868,6 +906,7 @@ class TournamentsCompanion extends UpdateCompanion<Tournament> {
   final Value<String> status;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
+  final Value<String> gameModes;
   final Value<int> rowid;
   const TournamentsCompanion({
     this.id = const Value.absent(),
@@ -876,6 +915,7 @@ class TournamentsCompanion extends UpdateCompanion<Tournament> {
     this.status = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
+    this.gameModes = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   TournamentsCompanion.insert({
@@ -885,6 +925,7 @@ class TournamentsCompanion extends UpdateCompanion<Tournament> {
     required String status,
     required DateTime createdAt,
     required DateTime updatedAt,
+    this.gameModes = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        name = Value(name),
@@ -899,6 +940,7 @@ class TournamentsCompanion extends UpdateCompanion<Tournament> {
     Expression<String>? status,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
+    Expression<String>? gameModes,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -908,6 +950,7 @@ class TournamentsCompanion extends UpdateCompanion<Tournament> {
       if (status != null) 'status': status,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
+      if (gameModes != null) 'game_modes': gameModes,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -919,6 +962,7 @@ class TournamentsCompanion extends UpdateCompanion<Tournament> {
     Value<String>? status,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
+    Value<String>? gameModes,
     Value<int>? rowid,
   }) {
     return TournamentsCompanion(
@@ -928,6 +972,7 @@ class TournamentsCompanion extends UpdateCompanion<Tournament> {
       status: status ?? this.status,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      gameModes: gameModes ?? this.gameModes,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -953,6 +998,9 @@ class TournamentsCompanion extends UpdateCompanion<Tournament> {
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
+    if (gameModes.present) {
+      map['game_modes'] = Variable<String>(gameModes.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -968,6 +1016,7 @@ class TournamentsCompanion extends UpdateCompanion<Tournament> {
           ..write('status: $status, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
+          ..write('gameModes: $gameModes, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1389,6 +1438,18 @@ class $MatchesTable extends Matches with TableInfo<$MatchesTable, MatchData> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _gameModeMeta = const VerificationMeta(
+    'gameMode',
+  );
+  @override
+  late final GeneratedColumn<String> gameMode = GeneratedColumn<String>(
+    'game_mode',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('fast'),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1399,6 +1460,7 @@ class $MatchesTable extends Matches with TableInfo<$MatchesTable, MatchData> {
     updatedAt,
     playersCount,
     gameStateJson,
+    gameMode,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1477,6 +1539,12 @@ class $MatchesTable extends Matches with TableInfo<$MatchesTable, MatchData> {
         ),
       );
     }
+    if (data.containsKey('game_mode')) {
+      context.handle(
+        _gameModeMeta,
+        gameMode.isAcceptableOrUnknown(data['game_mode']!, _gameModeMeta),
+      );
+    }
     return context;
   }
 
@@ -1518,6 +1586,10 @@ class $MatchesTable extends Matches with TableInfo<$MatchesTable, MatchData> {
         DriftSqlType.string,
         data['${effectivePrefix}game_state_json'],
       ),
+      gameMode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}game_mode'],
+      )!,
     );
   }
 
@@ -1557,6 +1629,10 @@ class MatchData extends DataClass implements Insertable<MatchData> {
   ///
   /// Null for matches that do not have a saved game state yet.
   final String? gameStateJson;
+
+  /// GameMode id this match is played in. Added in schema 7; older
+  /// matches are Fast. Declared last (ALTER TABLE ADD COLUMN appends).
+  final String gameMode;
   const MatchData({
     required this.id,
     required this.tournamentId,
@@ -1566,6 +1642,7 @@ class MatchData extends DataClass implements Insertable<MatchData> {
     required this.updatedAt,
     required this.playersCount,
     this.gameStateJson,
+    required this.gameMode,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1580,6 +1657,7 @@ class MatchData extends DataClass implements Insertable<MatchData> {
     if (!nullToAbsent || gameStateJson != null) {
       map['game_state_json'] = Variable<String>(gameStateJson);
     }
+    map['game_mode'] = Variable<String>(gameMode);
     return map;
   }
 
@@ -1595,6 +1673,7 @@ class MatchData extends DataClass implements Insertable<MatchData> {
       gameStateJson: gameStateJson == null && nullToAbsent
           ? const Value.absent()
           : Value(gameStateJson),
+      gameMode: Value(gameMode),
     );
   }
 
@@ -1612,6 +1691,7 @@ class MatchData extends DataClass implements Insertable<MatchData> {
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       playersCount: serializer.fromJson<int>(json['playersCount']),
       gameStateJson: serializer.fromJson<String?>(json['gameStateJson']),
+      gameMode: serializer.fromJson<String>(json['gameMode']),
     );
   }
   @override
@@ -1626,6 +1706,7 @@ class MatchData extends DataClass implements Insertable<MatchData> {
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'playersCount': serializer.toJson<int>(playersCount),
       'gameStateJson': serializer.toJson<String?>(gameStateJson),
+      'gameMode': serializer.toJson<String>(gameMode),
     };
   }
 
@@ -1638,6 +1719,7 @@ class MatchData extends DataClass implements Insertable<MatchData> {
     DateTime? updatedAt,
     int? playersCount,
     Value<String?> gameStateJson = const Value.absent(),
+    String? gameMode,
   }) => MatchData(
     id: id ?? this.id,
     tournamentId: tournamentId ?? this.tournamentId,
@@ -1649,6 +1731,7 @@ class MatchData extends DataClass implements Insertable<MatchData> {
     gameStateJson: gameStateJson.present
         ? gameStateJson.value
         : this.gameStateJson,
+    gameMode: gameMode ?? this.gameMode,
   );
   MatchData copyWithCompanion(MatchesCompanion data) {
     return MatchData(
@@ -1668,6 +1751,7 @@ class MatchData extends DataClass implements Insertable<MatchData> {
       gameStateJson: data.gameStateJson.present
           ? data.gameStateJson.value
           : this.gameStateJson,
+      gameMode: data.gameMode.present ? data.gameMode.value : this.gameMode,
     );
   }
 
@@ -1681,7 +1765,8 @@ class MatchData extends DataClass implements Insertable<MatchData> {
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('playersCount: $playersCount, ')
-          ..write('gameStateJson: $gameStateJson')
+          ..write('gameStateJson: $gameStateJson, ')
+          ..write('gameMode: $gameMode')
           ..write(')'))
         .toString();
   }
@@ -1696,6 +1781,7 @@ class MatchData extends DataClass implements Insertable<MatchData> {
     updatedAt,
     playersCount,
     gameStateJson,
+    gameMode,
   );
   @override
   bool operator ==(Object other) =>
@@ -1708,7 +1794,8 @@ class MatchData extends DataClass implements Insertable<MatchData> {
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.playersCount == this.playersCount &&
-          other.gameStateJson == this.gameStateJson);
+          other.gameStateJson == this.gameStateJson &&
+          other.gameMode == this.gameMode);
 }
 
 class MatchesCompanion extends UpdateCompanion<MatchData> {
@@ -1720,6 +1807,7 @@ class MatchesCompanion extends UpdateCompanion<MatchData> {
   final Value<DateTime> updatedAt;
   final Value<int> playersCount;
   final Value<String?> gameStateJson;
+  final Value<String> gameMode;
   final Value<int> rowid;
   const MatchesCompanion({
     this.id = const Value.absent(),
@@ -1730,6 +1818,7 @@ class MatchesCompanion extends UpdateCompanion<MatchData> {
     this.updatedAt = const Value.absent(),
     this.playersCount = const Value.absent(),
     this.gameStateJson = const Value.absent(),
+    this.gameMode = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   MatchesCompanion.insert({
@@ -1741,6 +1830,7 @@ class MatchesCompanion extends UpdateCompanion<MatchData> {
     this.updatedAt = const Value.absent(),
     this.playersCount = const Value.absent(),
     this.gameStateJson = const Value.absent(),
+    this.gameMode = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        tournamentId = Value(tournamentId),
@@ -1755,6 +1845,7 @@ class MatchesCompanion extends UpdateCompanion<MatchData> {
     Expression<DateTime>? updatedAt,
     Expression<int>? playersCount,
     Expression<String>? gameStateJson,
+    Expression<String>? gameMode,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1766,6 +1857,7 @@ class MatchesCompanion extends UpdateCompanion<MatchData> {
       if (updatedAt != null) 'updated_at': updatedAt,
       if (playersCount != null) 'players_count': playersCount,
       if (gameStateJson != null) 'game_state_json': gameStateJson,
+      if (gameMode != null) 'game_mode': gameMode,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1779,6 +1871,7 @@ class MatchesCompanion extends UpdateCompanion<MatchData> {
     Value<DateTime>? updatedAt,
     Value<int>? playersCount,
     Value<String?>? gameStateJson,
+    Value<String>? gameMode,
     Value<int>? rowid,
   }) {
     return MatchesCompanion(
@@ -1790,6 +1883,7 @@ class MatchesCompanion extends UpdateCompanion<MatchData> {
       updatedAt: updatedAt ?? this.updatedAt,
       playersCount: playersCount ?? this.playersCount,
       gameStateJson: gameStateJson ?? this.gameStateJson,
+      gameMode: gameMode ?? this.gameMode,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1821,6 +1915,9 @@ class MatchesCompanion extends UpdateCompanion<MatchData> {
     if (gameStateJson.present) {
       map['game_state_json'] = Variable<String>(gameStateJson.value);
     }
+    if (gameMode.present) {
+      map['game_mode'] = Variable<String>(gameMode.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1838,6 +1935,7 @@ class MatchesCompanion extends UpdateCompanion<MatchData> {
           ..write('updatedAt: $updatedAt, ')
           ..write('playersCount: $playersCount, ')
           ..write('gameStateJson: $gameStateJson, ')
+          ..write('gameMode: $gameMode, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2868,6 +2966,7 @@ typedef $$TournamentsTableCreateCompanionBuilder =
       required String status,
       required DateTime createdAt,
       required DateTime updatedAt,
+      Value<String> gameModes,
       Value<int> rowid,
     });
 typedef $$TournamentsTableUpdateCompanionBuilder =
@@ -2878,6 +2977,7 @@ typedef $$TournamentsTableUpdateCompanionBuilder =
       Value<String> status,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
+      Value<String> gameModes,
       Value<int> rowid,
     });
 
@@ -2962,6 +3062,11 @@ class $$TournamentsTableFilterComposer
 
   ColumnFilters<DateTime> get updatedAt => $composableBuilder(
     column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get gameModes => $composableBuilder(
+    column: $table.gameModes,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3054,6 +3159,11 @@ class $$TournamentsTableOrderingComposer
     column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get gameModes => $composableBuilder(
+    column: $table.gameModes,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$TournamentsTableAnnotationComposer
@@ -3082,6 +3192,9 @@ class $$TournamentsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get gameModes =>
+      $composableBuilder(column: $table.gameModes, builder: (column) => column);
 
   Expression<T> tournamentPlayersRefs<T extends Object>(
     Expression<T> Function($$TournamentPlayersTableAnnotationComposer a) f,
@@ -3169,6 +3282,7 @@ class $$TournamentsTableTableManager
                 Value<String> status = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
+                Value<String> gameModes = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TournamentsCompanion(
                 id: id,
@@ -3177,6 +3291,7 @@ class $$TournamentsTableTableManager
                 status: status,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
+                gameModes: gameModes,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -3187,6 +3302,7 @@ class $$TournamentsTableTableManager
                 required String status,
                 required DateTime createdAt,
                 required DateTime updatedAt,
+                Value<String> gameModes = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TournamentsCompanion.insert(
                 id: id,
@@ -3195,6 +3311,7 @@ class $$TournamentsTableTableManager
                 status: status,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
+                gameModes: gameModes,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -3691,6 +3808,7 @@ typedef $$MatchesTableCreateCompanionBuilder =
       Value<DateTime> updatedAt,
       Value<int> playersCount,
       Value<String?> gameStateJson,
+      Value<String> gameMode,
       Value<int> rowid,
     });
 typedef $$MatchesTableUpdateCompanionBuilder =
@@ -3703,6 +3821,7 @@ typedef $$MatchesTableUpdateCompanionBuilder =
       Value<DateTime> updatedAt,
       Value<int> playersCount,
       Value<String?> gameStateJson,
+      Value<String> gameMode,
       Value<int> rowid,
     });
 
@@ -3787,6 +3906,11 @@ class $$MatchesTableFilterComposer
 
   ColumnFilters<String> get gameStateJson => $composableBuilder(
     column: $table.gameStateJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get gameMode => $composableBuilder(
+    column: $table.gameMode,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3883,6 +4007,11 @@ class $$MatchesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get gameMode => $composableBuilder(
+    column: $table.gameMode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$TournamentsTableOrderingComposer get tournamentId {
     final $$TournamentsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -3942,6 +4071,9 @@ class $$MatchesTableAnnotationComposer
     column: $table.gameStateJson,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get gameMode =>
+      $composableBuilder(column: $table.gameMode, builder: (column) => column);
 
   $$TournamentsTableAnnotationComposer get tournamentId {
     final $$TournamentsTableAnnotationComposer composer = $composerBuilder(
@@ -4028,6 +4160,7 @@ class $$MatchesTableTableManager
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<int> playersCount = const Value.absent(),
                 Value<String?> gameStateJson = const Value.absent(),
+                Value<String> gameMode = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => MatchesCompanion(
                 id: id,
@@ -4038,6 +4171,7 @@ class $$MatchesTableTableManager
                 updatedAt: updatedAt,
                 playersCount: playersCount,
                 gameStateJson: gameStateJson,
+                gameMode: gameMode,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -4050,6 +4184,7 @@ class $$MatchesTableTableManager
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<int> playersCount = const Value.absent(),
                 Value<String?> gameStateJson = const Value.absent(),
+                Value<String> gameMode = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => MatchesCompanion.insert(
                 id: id,
@@ -4060,6 +4195,7 @@ class $$MatchesTableTableManager
                 updatedAt: updatedAt,
                 playersCount: playersCount,
                 gameStateJson: gameStateJson,
+                gameMode: gameMode,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
 
 enum TournamentStatus {
   draft,
@@ -29,6 +30,10 @@ class Tournament extends Equatable {
 
   final DateTime updatedAt;
 
+  /// The game modes matches of this tournament may use (never empty).
+  /// One mode: every match uses it. Several: each match picks one.
+  final Set<GameMode> gameModes;
+
   const Tournament({
     required this.id,
     required this.name,
@@ -36,7 +41,12 @@ class Tournament extends Equatable {
     required this.rounds,
     required this.createdAt,
     required this.updatedAt,
+    this.gameModes = const {GameMode.fast},
   });
+
+  /// The only allowed mode, or null when a match must pick one.
+  GameMode? get singleGameMode =>
+      gameModes.length == 1 ? gameModes.first : null;
 
   Tournament copyWith({
     String? id,
@@ -45,6 +55,7 @@ class Tournament extends Equatable {
     int? rounds,
     DateTime? createdAt,
     DateTime? updatedAt,
+    Set<GameMode>? gameModes,
   }) {
     return Tournament(
       id: id ?? this.id,
@@ -53,11 +64,20 @@ class Tournament extends Equatable {
       rounds: rounds ?? this.rounds,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      gameModes: gameModes ?? this.gameModes,
     );
   }
 
   @override
-  List<Object?> get props => [id, name, status, rounds, createdAt, updatedAt];
+  List<Object?> get props => [
+    id,
+    name,
+    status,
+    rounds,
+    createdAt,
+    updatedAt,
+    gameModes,
+  ];
 }
 
 /// How many players joined a tournament and how many matches it has

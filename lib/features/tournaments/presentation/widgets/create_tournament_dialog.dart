@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 
 import 'package:ludo_rank/app/app_routes.dart';
+import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
+import 'package:ludo_rank/features/ludo_game/presentation/widgets/game_mode_widgets.dart';
 import 'package:ludo_rank/features/tournaments/domain/entities/tournament.dart';
 import 'package:ludo_rank/features/tournaments/presentation/providers/tournament_provider.dart';
 
@@ -37,6 +39,8 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> {
 
   int _rounds = 5;
 
+  Set<GameMode> _gameModes = {GameMode.defaultMode};
+
   bool _saving = false;
 
   @override
@@ -55,6 +59,7 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> {
       rounds: _rounds,
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
+      gameModes: _gameModes,
     );
 
     setState(() => _saving = true);
@@ -83,50 +88,59 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> {
       content: Form(
         key: _formKey,
 
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
 
-          children: [
-            TextFormField(
-              controller: _nameController,
-              autofocus: true,
-              maxLength: Tournament.maxNameLength,
-              decoration: const InputDecoration(labelText: "اسم البطولة"),
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return "أدخل اسم البطولة";
-                }
-                return null;
-              },
-            ),
+            children: [
+              TextFormField(
+                controller: _nameController,
+                autofocus: true,
+                maxLength: Tournament.maxNameLength,
+                decoration: const InputDecoration(labelText: "اسم البطولة"),
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return "أدخل اسم البطولة";
+                  }
+                  return null;
+                },
+              ),
 
-            const SizedBox(height: 16),
+              const SizedBox(height: 16),
 
-            DropdownButtonFormField<int>(
-              initialValue: _rounds,
+              DropdownButtonFormField<int>(
+                initialValue: _rounds,
 
-              decoration: const InputDecoration(labelText: "عدد الجولات"),
+                decoration: const InputDecoration(labelText: "عدد الجولات"),
 
-              items: const [
-                DropdownMenuItem(value: 1, child: Text("1")),
-                DropdownMenuItem(value: 2, child: Text("2")),
-                DropdownMenuItem(value: 3, child: Text("3")),
-                DropdownMenuItem(value: 4, child: Text("4")),
-                DropdownMenuItem(value: 5, child: Text("5")),
-                DropdownMenuItem(value: 6, child: Text("6")),
-                DropdownMenuItem(value: 7, child: Text("7")),
-                DropdownMenuItem(value: 8, child: Text("8")),
-                DropdownMenuItem(value: 9, child: Text("9")),
-                DropdownMenuItem(value: 10, child: Text("10")),
-              ],
+                items: const [
+                  DropdownMenuItem(value: 1, child: Text("1")),
+                  DropdownMenuItem(value: 2, child: Text("2")),
+                  DropdownMenuItem(value: 3, child: Text("3")),
+                  DropdownMenuItem(value: 4, child: Text("4")),
+                  DropdownMenuItem(value: 5, child: Text("5")),
+                  DropdownMenuItem(value: 6, child: Text("6")),
+                  DropdownMenuItem(value: 7, child: Text("7")),
+                  DropdownMenuItem(value: 8, child: Text("8")),
+                  DropdownMenuItem(value: 9, child: Text("9")),
+                  DropdownMenuItem(value: 10, child: Text("10")),
+                ],
 
-              onChanged: (value) {
-                setState(() {
-                  _rounds = value!;
-                });
-              },
-            ),
-          ],
+                onChanged: (value) {
+                  setState(() {
+                    _rounds = value!;
+                  });
+                },
+              ),
+
+              const SizedBox(height: 16),
+
+              GameModesPicker(
+                selected: _gameModes,
+                onChanged: (modes) => setState(() => _gameModes = modes),
+              ),
+            ],
+          ),
         ),
       ),
 

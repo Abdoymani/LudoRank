@@ -10,7 +10,9 @@ import 'package:ludo_rank/features/ludo_game/domain/entities/position.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/available_rolls.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/turn_state.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/move_option.dart';
+import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
 import 'package:ludo_rank/features/ludo_game/domain/rules/game_rules.dart';
+import 'package:ludo_rank/features/ludo_game/presentation/widgets/game_mode_widgets.dart';
 import 'package:ludo_rank/features/ludo_game/presentation/widgets/ludo_game_result_overlay.dart';
 import 'package:ludo_rank/features/ludo_game/presentation/widgets/match_ui/ludo_match_board.dart';
 import 'package:ludo_rank/features/ludo_game/presentation/widgets/match_ui/ludo_match_player_section.dart';
@@ -196,10 +198,7 @@ class _MatchGamePageState extends State<MatchGamePage> {
               appBar: AppBar(
                 toolbarHeight: 48,
                 centerTitle: true,
-                title: const Text(
-                  'LudoRank',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
-                ),
+                title: const _MatchTitle(),
                 leading: _BackButton(leaving: _leaving, onBack: _handleBack),
                 actions: const <Widget>[_AppBarAction()],
                 bottom: const PreferredSize(
@@ -270,6 +269,39 @@ class _BackButton extends StatelessWidget {
       onPressed: loading || leaving ? null : onBack,
       tooltip: 'رجوع',
       icon: const Icon(Icons.arrow_back_rounded),
+    );
+  }
+}
+
+/// App name plus the match's game mode, so players always know which
+/// rules they are playing.
+class _MatchTitle extends StatelessWidget {
+  const _MatchTitle();
+
+  @override
+  Widget build(BuildContext context) {
+    final rules = context.select<MatchGameProvider, GameRules?>(
+      (p) => p.state?.rules,
+    );
+    final mode = rules == null ? null : GameMode.forRules(rules);
+
+    // Scales down on narrow phones so the title never pushes the
+    // app bar buttons out.
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text(
+            'LudoRank',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+          ),
+          if (mode != null) ...[
+            const SizedBox(width: 8),
+            GameModeLabel(key: const ValueKey('match-mode-label'), mode: mode),
+          ],
+        ],
+      ),
     );
   }
 }
