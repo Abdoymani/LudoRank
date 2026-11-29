@@ -4,7 +4,7 @@
 /// `tool/generate_sounds.py` (pure synthesis, no third-party audio).
 enum GameSound {
   /// One square of token movement.
-  step('audio/step.wav', 0.45),
+  step('audio/step.wav', 0.9),
 
   /// The die is rolled.
   dice('audio/dice.wav', 0.8),
