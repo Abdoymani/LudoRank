@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ludo_rank/core/errors/user_message.dart';
 import 'package:ludo_rank/core/audio/game_sound.dart';
 import 'package:ludo_rank/core/audio/ui_sounds.dart';
 import 'package:ludo_rank/features/players/domain/exceptions/duplicate_player_name_exception.dart';
@@ -12,7 +13,11 @@ import 'package:ludo_rank/features/players/presentation/providers/player_provide
 class AddPlayerDialog extends StatefulWidget {
   final Player? player;
 
-  const AddPlayerDialog({super.key, this.player});
+  /// Shows "مسح اللاعب" (edit mode only); called after the user confirms.
+  /// Null when the player cannot be deleted (they played matches).
+  final Future<void> Function()? onDelete;
+
+  const AddPlayerDialog({super.key, this.player, this.onDelete});
 
   @override
   State<AddPlayerDialog> createState() => _AddPlayerDialogState();
@@ -41,6 +46,48 @@ class _AddPlayerDialogState extends State<AddPlayerDialog> {
     _nicknameController.dispose();
     _notesController.dispose();
     super.dispose();
+  }
+
+  Future<void> _delete() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('مسح اللاعب؟'),
+        content: Text(
+          '"${widget.player!.name}" هيتمسح من التطبيق ومن أي بطولة دخلها. '
+          'ملوش ولا مباراة، فمفيش نتايج هتتأثر.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('رجوع'),
+          ),
+          FilledButton(
+            key: const ValueKey('confirm-delete-player'),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('مسح'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _saving = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await widget.onDelete!();
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(userMessage(e, 'تعذر مسح اللاعب، حاول مرة تانية.')),
+          ),
+        );
+    }
   }
 
   Future<void> _save() async {
@@ -157,6 +204,15 @@ class _AddPlayerDialogState extends State<AddPlayerDialog> {
       ),
 
       actions: [
+        if (_editing && widget.onDelete != null)
+          TextButton(
+            key: const ValueKey('delete-player'),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
+            onPressed: _saving ? null : _delete,
+            child: const Text('مسح اللاعب'),
+          ),
         TextButton(
           onPressed: () {
             Navigator.pop(context);

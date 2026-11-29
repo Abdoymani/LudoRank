@@ -1,3 +1,5 @@
+import 'package:ludo_rank/core/ui/keep_screen_on.dart';
+import 'package:ludo_rank/core/errors/user_message.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:ludo_rank/shared/widgets/sound_toggle_button.dart';
@@ -56,6 +58,9 @@ class _MatchGamePageState extends State<MatchGamePage> {
 
     provider = sl<MatchGameProvider>();
 
+    // Long matches with the phone lying on the table: no screen timeout.
+    keepScreenOn(true);
+
     if (widget.resumeExisting) {
       provider.resumeMatch(matchId: widget.matchId);
     } else {
@@ -68,6 +73,7 @@ class _MatchGamePageState extends State<MatchGamePage> {
 
   @override
   void dispose() {
+    keepScreenOn(false);
     provider.dispose();
     super.dispose();
   }
@@ -159,7 +165,7 @@ class _MatchGamePageState extends State<MatchGamePage> {
             content: Text(
               cancel
                   ? 'تم إلغاء المباراة.'
-                  : 'تم حفظ المباراة. تقدر تكملها من قائمة المباريات بزر "استكمال".',
+                  : 'تم حفظ المباراة. تقدر تكملها من قائمة المباريات بزرار «كمّل».',
             ),
           ),
         );
@@ -171,7 +177,9 @@ class _MatchGamePageState extends State<MatchGamePage> {
         ..showSnackBar(
           SnackBar(
             content: Text(
-              cancel ? 'تعذر إلغاء المباراة: $e' : 'تعذر إيقاف المباراة: $e',
+              cancel
+                  ? userMessage(e, 'تعذر إلغاء المباراة، حاول مرة تانية.')
+                  : userMessage(e, 'تعذر إيقاف المباراة، حاول مرة تانية.'),
             ),
           ),
         );

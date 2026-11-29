@@ -1,0 +1,54 @@
+import 'dart:io';
+
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ludo_rank/core/database/database.dart';
+import 'package:sqlite3/sqlite3.dart' as sqlite;
+
+void main() {
+  test('schema 7 -> 8 drops tournaments.rounds and keeps the data', () async {
+    final dir = await Directory.systemTemp.createTemp('ludorank_v8_');
+    addTearDown(() => dir.delete(recursive: true));
+    final path = '${dir.path}/app.db';
+
+    // A schema 7 database: today's tables plus the old rounds column.
+    final fresh = AppDatabase.forTesting(NativeDatabase(File(path)));
+    await fresh.customSelect('SELECT 1').get();
+    await fresh.close();
+    final raw = sqlite.sqlite3.open(path);
+    raw.execute(
+      'ALTER TABLE tournaments ADD COLUMN rounds INTEGER NOT NULL DEFAULT 5',
+    );
+    raw.execute(
+      "INSERT INTO tournaments (id, name, status, created_at, updated_at, "
+      "game_modes, rounds) VALUES ('t1', 'كأس', 'running', 0, 0, "
+      "'fast,hunter', 3)",
+    );
+    raw.execute(
+      "INSERT INTO matches (id, tournament_id, match_number, status, "
+      "created_at, updated_at, players_count) "
+      "VALUES ('m1', 't1', 1, 'pending', 0, 0, 2)",
+    );
+    raw.execute('PRAGMA user_version = 7');
+    raw.close();
+
+    final db = AppDatabase.forTesting(NativeDatabase(File(path)));
+    addTearDown(db.close);
+
+    final columns = await db
+        .customSelect('PRAGMA table_info(tournaments)')
+        .get();
+    expect(
+      columns.map((c) => c.read<String>('name')),
+      isNot(contains('rounds')),
+    );
+
+    final tournament = await db.select(db.tournaments).getSingle();
+    expect(tournament.name, 'كأس');
+    expect(tournament.gameModes, 'fast,hunter');
+    expect(await db.select(db.matches).get(), hasLength(1));
+    expect(await db.customSelect('PRAGMA foreign_key_check').get(), isEmpty);
+    final version = await db.customSelect('PRAGMA user_version').getSingle();
+    expect(version.read<int>('user_version'), 8);
+  });
+}

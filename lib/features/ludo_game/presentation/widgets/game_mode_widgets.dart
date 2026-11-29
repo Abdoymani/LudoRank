@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 
 import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
 
-/// Picks the game modes a tournament allows: one chip per mode plus
-/// "الكل". At least one mode always stays selected.
+/// Picks the game modes a tournament allows: one card per mode (icon,
+/// name, one-line rule summary, check mark) plus "كل الأنماط".
+/// At least one mode always stays selected.
 class GameModesPicker extends StatelessWidget {
   final Set<GameMode> selected;
   final ValueChanged<Set<GameMode>> onChanged;
@@ -16,12 +17,12 @@ class GameModesPicker extends StatelessWidget {
 
   bool get _all => selected.length == GameMode.values.length;
 
-  void _toggle(GameMode mode, bool on) {
+  void _toggle(GameMode mode) {
     final next = {...selected};
-    if (on) {
+    if (!next.remove(mode)) {
       next.add(mode);
-    } else if (next.length > 1) {
-      next.remove(mode);
+    } else if (next.isEmpty) {
+      return;
     }
     onChanged(GameModeSet.sorted(next));
   }
@@ -37,44 +38,118 @@ class GameModesPicker extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: Text('أنماط اللعب', style: theme.textTheme.titleSmall),
+              child: Text(
+                'أنماط اللعب',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ),
             const GameModesGuideButton(),
           ],
         ),
-        Text(
-          selected.length == 1
-              ? 'كل مباريات البطولة هتبقى ${selected.first.name}.'
-              : 'هتختار نمط كل مباراة وانت بتعملها.',
-          style: theme.textTheme.bodySmall,
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 4,
+        Row(
           children: [
-            FilterChip(
-              key: const ValueKey('game-mode-all'),
-              label: const Text('الكل'),
-              selected: _all,
-              onSelected: (on) => onChanged(
-                on ? GameMode.values.toSet() : {GameMode.defaultMode},
+            Expanded(
+              child: Text(
+                selected.length == 1
+                    ? 'كل مباريات البطولة هتبقى ${selected.first.name}.'
+                    : 'هتختار نمط كل مباراة وانت بتعملها.',
+                style: theme.textTheme.bodySmall,
               ),
             ),
-            for (final mode in GameMode.values)
-              Tooltip(
-                message: mode.description,
-                child: FilterChip(
-                  key: ValueKey('game-mode-${mode.id}'),
-                  avatar: Icon(mode.icon, size: 18, color: mode.color),
-                  label: Text(mode.name),
-                  selected: selected.contains(mode),
-                  onSelected: (on) => _toggle(mode, on),
-                ),
+            TextButton(
+              key: const ValueKey('game-mode-all'),
+              onPressed: () => onChanged(
+                _all ? {GameMode.defaultMode} : GameMode.values.toSet(),
               ),
+              child: Text(_all ? 'نمط واحد' : 'الكل'),
+            ),
           ],
         ),
+        const SizedBox(height: 8),
+        for (final mode in GameMode.values)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: _ModeCheckCard(
+              key: ValueKey('game-mode-${mode.id}'),
+              mode: mode,
+              selected: selected.contains(mode),
+              onTap: () => _toggle(mode),
+            ),
+          ),
       ],
+    );
+  }
+}
+
+/// One mode in [GameModesPicker].
+class _ModeCheckCard extends StatelessWidget {
+  final GameMode mode;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _ModeCheckCard({
+    super.key,
+    required this.mode,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final accent = mode.color;
+
+    return Material(
+      color: selected ? accent.withValues(alpha: 0.12) : Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: selected ? accent : scheme.outlineVariant,
+          width: selected ? 1.5 : 1,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          child: Row(
+            children: [
+              GameModeIcon(mode: mode, size: 34),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      mode.name,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Text(
+                      mode.description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+              Icon(
+                selected
+                    ? Icons.check_circle_rounded
+                    : Icons.radio_button_unchecked_rounded,
+                color: selected ? accent : scheme.outline,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

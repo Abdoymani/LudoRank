@@ -16,7 +16,6 @@ Future<void> _seed(AppDatabase db) async {
           TournamentsCompanion.insert(
             id: id,
             name: id,
-            rounds: 3,
             status: 'draft',
             createdAt: _now,
             updatedAt: _now,

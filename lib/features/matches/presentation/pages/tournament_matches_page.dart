@@ -1,3 +1,4 @@
+import 'package:ludo_rank/core/errors/user_message.dart';
 import 'package:flutter/material.dart';
 import 'package:ludo_rank/core/audio/game_sound.dart';
 import 'package:ludo_rank/core/audio/ui_sounds.dart';
@@ -164,7 +165,13 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('تعذر إلغاء المباراة: $e')));
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              userMessage(e, 'تعذر إلغاء المباراة، حاول مرة تانية.'),
+            ),
+          ),
+        );
     }
   }
 
@@ -225,7 +232,7 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          SnackBar(content: Text('تعذر تحميل نتيجة المباراة: $e')),
+          SnackBar(content: Text(userMessage(e, 'تعذر تحميل نتيجة المباراة.'))),
         );
     }
   }
@@ -319,7 +326,11 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
 
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('تعذر فتح المباراة: $e')));
+        ..showSnackBar(
+          SnackBar(
+            content: Text(userMessage(e, 'تعذر فتح المباراة، حاول مرة تانية.')),
+          ),
+        );
     }
   }
 

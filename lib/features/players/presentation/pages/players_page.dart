@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'package:ludo_rank/core/audio/game_sound.dart';
+import 'package:ludo_rank/core/audio/ui_sounds.dart';
+import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
+import 'package:ludo_rank/features/tournaments/domain/services/tournament_management_service.dart';
+
 import '../providers/player_provider.dart';
 
 import '../../domain/entities/player.dart';
@@ -20,13 +25,36 @@ class PlayersPage extends StatefulWidget {
 }
 
 class _PlayersPageState extends State<PlayersPage> {
+  /// Players who appear in a match: they cannot be deleted.
+  Set<String>? _playedIds;
+
+  TournamentManagementService get _management =>
+      sl<TournamentManagementService>();
+
   @override
   void initState() {
     super.initState();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<PlayerProvider>().loadPlayers();
+      _loadPlayed();
     });
+  }
+
+  Future<void> _loadPlayed() async {
+    try {
+      final ids = await _management.playersInAnyMatch();
+      if (mounted) setState(() => _playedIds = ids);
+    } catch (e) {
+      debugPrint('Could not read who played: $e');
+    }
+  }
+
+  Future<void> _deletePlayer(Player player) async {
+    final provider = context.read<PlayerProvider>();
+    await _management.deletePlayer(player.id);
+    playUiSound(GameSound.uiRemove);
+    await provider.loadPlayers();
   }
 
   @override
@@ -89,7 +117,12 @@ class _PlayersPageState extends State<PlayersPage> {
           child: ListTile(
             onTap: () => showDialog<void>(
               context: context,
-              builder: (_) => AddPlayerDialog(player: player),
+              builder: (_) => AddPlayerDialog(
+                player: player,
+                onDelete: _playedIds == null || _playedIds!.contains(player.id)
+                    ? null
+                    : () => _deletePlayer(player),
+              ),
             ),
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 14,

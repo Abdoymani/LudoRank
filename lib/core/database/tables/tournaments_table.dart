@@ -5,8 +5,6 @@ class Tournaments extends Table {
 
   TextColumn get name => text()();
 
-  IntColumn get rounds => integer()();
-
   TextColumn get status => text()();
 
   DateTimeColumn get createdAt => dateTime()();

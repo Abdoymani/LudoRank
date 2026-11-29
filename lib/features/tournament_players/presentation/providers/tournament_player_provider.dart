@@ -1,3 +1,4 @@
+import 'package:ludo_rank/core/errors/user_message.dart';
 import 'package:flutter/material.dart';
 
 import 'package:ludo_rank/features/tournament_players/domain/entities/tournament_player.dart';
@@ -30,7 +31,7 @@ class TournamentPlayerProvider extends ChangeNotifier {
         ..clear()
         ..addAll(await repository.getTournamentPlayers(tournamentId));
     } catch (e) {
-      _error = e.toString();
+      _error = userMessage(e, 'تعذر تحميل لاعبي البطولة، حاول مرة تانية.');
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -59,7 +60,7 @@ class TournamentPlayerProvider extends ChangeNotifier {
     } catch (e) {
       _error = _isDuplicateError(e)
           ? 'اللاعب موجود بالفعل في هذه البطولة'
-          : e.toString();
+          : userMessage(e, 'تعذر إضافة اللاعب، حاول مرة تانية.');
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -86,9 +87,7 @@ class TournamentPlayerProvider extends ChangeNotifier {
     } catch (e) {
       _error = _isDuplicateError(e)
           ? 'اللاعب موجود بالفعل في هذه البطولة'
-          : e is StateError
-          ? e.message
-          : e.toString();
+          : userMessage(e, 'تعذر إضافة اللاعبين، حاول مرة تانية.');
     } finally {
       _isLoading = false;
       notifyListeners();

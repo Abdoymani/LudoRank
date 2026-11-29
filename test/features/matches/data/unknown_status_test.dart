@@ -26,7 +26,6 @@ void main() {
         id: 't1',
         name: 't1',
         status: TournamentStatus.running,
-        rounds: 1,
         createdAt: _now,
         updatedAt: _now,
       ),

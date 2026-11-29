@@ -91,7 +91,6 @@ void main() {
         id: 't1',
         name: 'T1',
         status: TournamentStatus.draft,
-        rounds: 3,
         createdAt: _now,
         updatedAt: _now,
       ),

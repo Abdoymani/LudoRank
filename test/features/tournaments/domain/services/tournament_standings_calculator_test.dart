@@ -154,7 +154,7 @@ void main() {
       expect(p2.position, 1);
     });
 
-    test('uses competition ranking for tied points', () {
+    test('equal points are separated by wins', () {
       final standings = calculator.calculate(
         participantIds: ['p1', 'p2', 'p3'],
         matches: [makeMatch('m1', MatchStatus.finished)],
@@ -188,12 +188,14 @@ void main() {
       };
 
       expect(positions['p1'], 1);
-      expect(positions['p2'], 1);
+      expect(positions['p2'], 2);
       expect(positions['p3'], 3);
+      expect(standings.first.aheadBy, TieBreaker.wins);
+      expect(standings[1].aheadBy, isNull);
     });
 
-    test('orders tied points by wins, then best rank, then name, while '
-        'they keep the same position', () {
+    test('equal points: wins, then best rank; level players share the '
+        'position and are listed by name', () {
       // Every player ends on 4 points.
       final standings = calculator.calculate(
         participantIds: ['id-z', 'id-y', 'id-x', 'id-w', 'id-v'],
@@ -264,7 +266,66 @@ void main() {
         'id-w', // best rank 2, "Bassem"
         'id-v', // best rank 3
       ]);
-      expect(standings.every((s) => s.position == 1), isTrue);
+      expect(standings.map((s) => s.position), [1, 2, 3, 3, 5]);
+      expect(standings.map((s) => s.aheadBy), [
+        TieBreaker.wins,
+        TieBreaker.wins,
+        null,
+        TieBreaker.bestRank,
+        null,
+      ]);
+      expect(standings.map((s) => s.tiedWithNext), [
+        false,
+        false,
+        true,
+        false,
+        false,
+      ]);
+    });
+
+    test('head-to-head separates players level on points, wins and best '
+        'rank', () {
+      // a and b: one win each and 3 points each. In m3, which both
+      // played, b placed above a.
+      final standings = calculator.calculate(
+        participantIds: ['a', 'b', 'c'],
+        playerNames: const {'a': 'Aaa', 'b': 'Bbb', 'c': 'Ccc'},
+        matches: [
+          for (var i = 1; i <= 3; i++) makeMatch('m$i', MatchStatus.finished),
+        ],
+        matchPlayers: [
+          makeResult(id: '1', matchId: 'm1', playerId: 'a', points: 2, rank: 1),
+          makeResult(id: '2', matchId: 'm1', playerId: 'c', points: 0, rank: 2),
+          makeResult(id: '3', matchId: 'm2', playerId: 'b', points: 2, rank: 1),
+          makeResult(id: '4', matchId: 'm2', playerId: 'c', points: 0, rank: 2),
+          makeResult(id: '5', matchId: 'm3', playerId: 'c', points: 2, rank: 1),
+          makeResult(id: '6', matchId: 'm3', playerId: 'b', points: 1, rank: 2),
+          makeResult(id: '7', matchId: 'm3', playerId: 'a', points: 1, rank: 3),
+        ],
+      );
+
+      expect(standings.map((s) => s.playerId), ['b', 'a', 'c']);
+      expect(standings.map((s) => s.position), [1, 2, 3]);
+      expect(standings.first.aheadBy, TieBreaker.headToHead);
+    });
+
+    test('players who never met stay level after head-to-head', () {
+      final standings = calculator.calculate(
+        participantIds: ['a', 'b'],
+        playerNames: const {'a': 'Aaa', 'b': 'Bbb'},
+        matches: [
+          makeMatch('m1', MatchStatus.finished),
+          makeMatch('m2', MatchStatus.finished),
+        ],
+        matchPlayers: [
+          makeResult(id: '1', matchId: 'm1', playerId: 'b', points: 2, rank: 1),
+          makeResult(id: '2', matchId: 'm2', playerId: 'a', points: 2, rank: 1),
+        ],
+      );
+
+      expect(standings.map((s) => s.playerId), ['a', 'b']);
+      expect(standings.map((s) => s.position), [1, 1]);
+      expect(standings.first.tiedWithNext, isTrue);
     });
 
     test('a player without any rank comes after ranked players on equal '

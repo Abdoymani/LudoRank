@@ -1,3 +1,4 @@
+import 'package:ludo_rank/core/errors/user_message.dart';
 import 'package:ludo_rank/core/transactions/transaction_runner.dart';
 
 import '../entities/match.dart';
@@ -35,7 +36,7 @@ class CancelMatch {
     }
 
     if (!canCancel(match.status)) {
-      throw StateError(
+      throw UserFacingError(
         match.status == MatchStatus.finished
             ? 'لا يمكن إلغاء مباراة منتهية.'
             : 'المباراة ملغاة بالفعل.',
