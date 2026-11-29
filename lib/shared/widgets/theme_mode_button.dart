@@ -84,31 +84,35 @@ class ThemeSheet extends StatelessWidget {
           const SizedBox(height: 20),
           Text('اللون', style: titleStyle),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
+          // One row: every colour fits on a phone, none drops to a lone
+          // second line.
+          Row(
             children: [
               for (final preset in AppThemePreset.all)
-                _Swatch(
-                  preset: preset,
-                  selected: preset.id == controller.preset.id,
-                  onTap: () => controller.setPreset(preset),
+                Expanded(
+                  child: _Swatch(
+                    preset: preset,
+                    selected: preset.id == controller.preset.id,
+                    onTap: () => controller.setPreset(preset),
+                  ),
                 ),
             ],
           ),
           const SizedBox(height: 20),
           Text('الخلفية', style: titleStyle),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
+          Row(
             children: [
-              for (final background in AppBackground.values)
-                _BackgroundTile(
-                  background: background,
-                  selected: background == controller.background,
-                  onTap: () => controller.setBackground(background),
+              for (final (i, background) in AppBackground.values.indexed) ...[
+                if (i > 0) const SizedBox(width: 10),
+                Expanded(
+                  child: _BackgroundTile(
+                    background: background,
+                    selected: background == controller.background,
+                    onTap: () => controller.setBackground(background),
+                  ),
                 ),
+              ],
             ],
           ),
           const SizedBox(height: 20),
@@ -148,12 +152,11 @@ class _Swatch extends StatelessWidget {
         onTap: onTap,
         radius: 36,
         child: SizedBox(
-          width: 64,
           child: Column(
             children: [
               Container(
-                width: 48,
-                height: 48,
+                width: 46,
+                height: 46,
                 decoration: BoxDecoration(
                   color: preset.accent,
                   shape: BoxShape.circle,
@@ -203,11 +206,10 @@ class _BackgroundTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
         child: SizedBox(
-          width: 76,
           child: Column(
             children: [
               Container(
-                width: 76,
+                width: double.infinity,
                 height: 56,
                 clipBehavior: Clip.antiAlias,
                 decoration: BoxDecoration(

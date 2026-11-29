@@ -5,7 +5,7 @@ import '../providers/player_provider.dart';
 
 import '../../domain/entities/player.dart';
 
-import 'package:ludo_rank/shared/widgets/arabic_text.dart';
+import 'package:ludo_rank/shared/widgets/app_ui.dart';
 import 'package:ludo_rank/features/players/presentation/widgets/add_player_dialog.dart';
 import 'package:ludo_rank/shared/widgets/app_empty_state.dart';
 import 'package:ludo_rank/shared/widgets/app_error_widget.dart';
@@ -82,13 +82,7 @@ class _PlayersPageState extends State<PlayersPage> {
         final Player player = provider.players[index];
         final stats = provider.statsFor(player.id);
         final nickname = player.nickname;
-        final details = <String>[
-          if (nickname != null && nickname.isNotEmpty) nickname,
-          stats.matches == 0
-              ? 'لسه ملعبش مباريات'
-              : '${stats.matches} مباراة • ${stats.wins} فوز • '
-                    '${stats.points} نقطة',
-        ];
+        final hasNickname = nickname != null && nickname.isNotEmpty;
 
         return Card(
           key: ValueKey(player.id),
@@ -97,17 +91,52 @@ class _PlayersPageState extends State<PlayersPage> {
               context: context,
               builder: (_) => AddPlayerDialog(player: player),
             ),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 6,
+            ),
             leading: CircleAvatar(
+              radius: 22,
+              backgroundColor: Theme.of(
+                context,
+              ).colorScheme.primary.withValues(alpha: 0.18),
+              foregroundColor: accentInk(context),
               child: Text(
                 player.name.characters.first.toUpperCase(),
-                style: const TextStyle(fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 18,
+                ),
               ),
             ),
             title: Text(
-              player.name,
+              hasNickname ? '${player.name} ($nickname)' : player.name,
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
-            subtitle: ArabicText(details.join('  •  ')),
+            subtitle: Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: stats.matches == 0
+                  ? const Text('لسه ملعبش مباريات')
+                  : Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: [
+                        StatPill(
+                          icon: Icons.sports_esports_rounded,
+                          text: matchesLabel(stats.matches),
+                        ),
+                        StatPill(
+                          icon: Icons.emoji_events_outlined,
+                          text: '${stats.wins} فوز',
+                        ),
+                        StatPill(
+                          icon: Icons.star_rounded,
+                          text: pointsLabel(stats.points),
+                          color: accentInk(context),
+                        ),
+                      ],
+                    ),
+            ),
             trailing: const Icon(Icons.edit_outlined, size: 20),
           ),
         );
