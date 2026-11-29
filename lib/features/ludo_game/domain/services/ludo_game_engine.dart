@@ -13,6 +13,7 @@ import '../models/game_result.dart';
 import '../models/ludo_game_state.dart';
 import '../models/move_option.dart';
 import '../models/turn_state.dart';
+import '../rules/game_rules.dart';
 import 'ludo_move_tracer.dart';
 
 /// نتيجة حساب Destination داخل المسار.
@@ -33,7 +34,8 @@ class _PathDestination {
   const _PathDestination({required this.step, required this.useHomeLane});
 }
 
-/// Core domain engine for a Fast Mode Ludo match.
+/// Core domain engine for a Ludo match, played with the match's
+/// [GameRules] (Fast, Classic, Two tokens, Hunter, ...).
 ///
 /// Responsibilities:
 /// - Game start
@@ -45,9 +47,10 @@ class _PathDestination {
 /// - Safe cells
 /// - Blocks
 /// - Capture
-/// - Capture unlocks Home Lane
+/// - Home locks (captures open the home lane / the finish)
 /// - Capture grants an immediate extra roll
 /// - Exact finish
+/// - Token-home bonus roll (when the rules give it)
 /// - Player ranking
 /// - Game completion
 ///
@@ -70,6 +73,11 @@ class LudoGameEngine {
   /// This flag is consumed immediately by [executeMove]
   /// to grant the capture bonus roll.
   bool _lastMoveWasCapture = false;
+
+  /// Whether the most recently executed move earned the token-home bonus
+  /// roll ([GameRules.bonusRollOnTokenHome]). Consumed like
+  /// [_lastMoveWasCapture].
+  bool _lastMoveEarnedHomeBonus = false;
 
   /// [random] is for tests (a seeded Random gives repeatable dice).
   /// The app uses the platform's cryptographic generator.
@@ -103,12 +111,10 @@ class LudoGameEngine {
   // GAME START
   // ============================================================
 
-  /// Starts a Fast Mode match.
+  /// Starts the match.
   ///
-  /// Fast Mode:
-  /// - Token #0 starts outside Home.
-  /// - It starts on the player's own Starting Cell.
-  /// - Tokens #1..#3 remain inside Home.
+  /// Tokens #0..#(startTokensOut - 1) start on the player's own Starting
+  /// Cell (Fast: token #0; Classic: none). The others stay inside Home.
   LudoGameState startGame() {
     if (_state.isStarted) {
       return _state;
@@ -118,9 +124,9 @@ class LudoGameEngine {
       throw StateError('لا يمكن بدء اللعبة بدون لاعبين.');
     }
 
-    final players = _state.players
-        .map(_prepareFastModePlayer)
-        .toList(growable: false);
+    _state.rules.validate();
+
+    final players = _state.players.map(_preparePlayer).toList(growable: false);
 
     final firstPlayer = players.first;
 
@@ -134,6 +140,7 @@ class LudoGameEngine {
     );
 
     _lastMoveWasCapture = false;
+    _lastMoveEarnedHomeBonus = false;
 
     return _state;
   }
@@ -403,6 +410,7 @@ class LudoGameEngine {
     }
 
     _lastMoveWasCapture = false;
+    _lastMoveEarnedHomeBonus = false;
 
     // ==========================================================
     // EXECUTE ACTUAL MOVE
@@ -429,7 +437,7 @@ class LudoGameEngine {
     final playerFinished = _hasPlayerFinished(updatedPlayer);
 
     if (playerFinished) {
-      // أول Token وصل Finish.
+      // اللاعب وصّل عدد القطع المطلوب (tokensToFinish).
       //
       // جميع Tokens الأخرى الخاصة بهذا اللاعب
       // تعود فورًا إلى Home.
@@ -451,7 +459,7 @@ class LudoGameEngine {
     // MATCH END
     // ==========================================================
     //
-    // Fast Mode:
+    // كل الأنماط:
     //
     // 2 players -> 1 finisher
     // 3 players -> 2 finishers
@@ -470,6 +478,7 @@ class LudoGameEngine {
       );
 
       _lastMoveWasCapture = false;
+      _lastMoveEarnedHomeBonus = false;
 
       return _state;
     }
@@ -480,20 +489,25 @@ class LudoGameEngine {
 
     if (playerFinished) {
       _lastMoveWasCapture = false;
+      _lastMoveEarnedHomeBonus = false;
 
       return _moveToNextPlayer();
     }
 
     // ==========================================================
-    // CAPTURE BONUS
+    // CAPTURE BONUS / TOKEN-HOME BONUS
     // ==========================================================
+    //
+    // رمية زيادة على طول. عدّاد الستات ما بيتصفرش
+    // (نفس قاعدة رمية الأكل).
 
-    if (_lastMoveWasCapture) {
+    if (_lastMoveWasCapture || _lastMoveEarnedHomeBonus) {
       _state = _state.copyWith(
         turnState: updatedTurn.copyWith(phase: TurnPhase.rolling),
       );
 
       _lastMoveWasCapture = false;
+      _lastMoveEarnedHomeBonus = false;
 
       return _state;
     }
@@ -609,6 +623,15 @@ class LudoGameEngine {
       return null;
     }
 
+    if (destinationIsHomeLane &&
+        _wouldLockInLastOutsideToken(
+          player: player,
+          token: token,
+          path: path,
+        )) {
+      return null;
+    }
+
     return MoveToken(
       tokenId: token.id,
       steps: roll.value,
@@ -629,7 +652,8 @@ class LudoGameEngine {
     // المنطق كله في LudoMoveTracer عشان الأنيميشن يستخدم نفس الحساب.
     final trace = LudoMoveTracer.trace(
       path: path,
-      hasCaptured: player.hasCaptured,
+      homeLaneOpen: _state.homeLaneOpenFor(player),
+      finishOpen: _state.finishOpenFor(player),
       token: token,
       steps: steps,
     );
@@ -701,6 +725,41 @@ class LudoGameEngine {
     }
 
     return false;
+  }
+
+  // ============================================================
+  // FINISH LOCK: NO SELF-TRAP
+  // ============================================================
+
+  /// While the finish is locked (Hunter), tokens in the home lane can never
+  /// capture, so a player whose every token is in the lane could never
+  /// open the finish and the match could never end. The last token that is
+  /// still outside the lane (on the board or at home) may not enter it.
+  bool _wouldLockInLastOutsideToken({
+    required LudoPlayer player,
+    required LudoToken token,
+    required LudoPath path,
+  }) {
+    if (_state.finishOpenFor(player)) return false;
+
+    if (path.isInsideHomeLane(
+      step: token.positionInPath,
+      position: token.position,
+    )) {
+      return false;
+    }
+
+    final othersOutside = player.tokens.where(
+      (other) =>
+          other.id != token.id &&
+          !other.isFinished &&
+          !path.isInsideHomeLane(
+            step: other.positionInPath,
+            position: other.position,
+          ),
+    );
+
+    return othersOutside.isEmpty;
   }
 
   // ============================================================
@@ -825,14 +884,28 @@ class LudoGameEngine {
 
     _lastMoveWasCapture = captureOccurred;
 
+    final rules = _state.rules;
+
+    final nextCaptureCount = captureOccurred
+        ? rules.clampCaptures(player.captureCount + 1)
+        : player.captureCount;
+
+    final homeLaneWasOpen = rules.homeLaneOpen(player.captureCount);
+    final homeLaneOpensNow = rules.homeLaneOpen(nextCaptureCount);
+
+    // A token reaching the finish earns a bonus roll in modes that give
+    // one; when it also finishes the player, the turn ends instead.
+    _lastMoveEarnedHomeBonus = reachesFinish && rules.bonusRollOnTokenHome;
+
     // ==========================================================
     // HOME ENTRY PENDING
     // ==========================================================
     //
     // Special rule:
     //
-    // If THIS token performs the FIRST capture on Main Loop
-    // Step 51, it does NOT immediately enter Home Lane.
+    // If THIS token performs the capture that OPENS the home lane
+    // (the first capture in Fast mode) on Main Loop Step 51, it does
+    // NOT immediately enter Home Lane.
     //
     // Instead:
     //
@@ -848,7 +921,8 @@ class LudoGameEngine {
     //
     final shouldDelayHomeEntry =
         captureOccurred &&
-        !player.hasCaptured &&
+        !homeLaneWasOpen &&
+        homeLaneOpensNow &&
         newPathIndex == LudoPath.lastMainLoopStep &&
         !isHomeLane;
 
@@ -889,7 +963,8 @@ class LudoGameEngine {
     //
     // Player-level state:
     //
-    // hasCaptured = "this player has unlocked Home Lane"
+    // captureCount = captures toward the home locks
+    //                (rules decide which lock each count opens)
     //
     // Token-level state:
     //
@@ -898,7 +973,7 @@ class LudoGameEngine {
     //
     final updatedPlayer = player.copyWith(
       tokens: updatedTokens,
-      hasCaptured: player.hasCaptured || captureOccurred,
+      captureCount: nextCaptureCount,
     );
 
     final updatedPlayers = [..._state.players];
@@ -988,7 +1063,27 @@ class LudoGameEngine {
 
       updatedTokens[tokenIndex] = resetToken;
 
-      final updatedPlayer = player.copyWith(tokens: updatedTokens);
+      // Hunter: being captured closes one home lock again
+      // (the upper one first, then the lower one).
+      final rules = _state.rules;
+      final nextCaptureCount = rules.loseCaptureWhenCaptured
+          ? rules.clampCaptures(player.captureCount - 1)
+          : player.captureCount;
+
+      // When the home lane closes again, "must finish one more lap"
+      // means nothing any more (the lane is closed for every token).
+      final laneClosedNow =
+          rules.homeLaneOpen(player.captureCount) &&
+          !rules.homeLaneOpen(nextCaptureCount);
+
+      final updatedPlayer = player.copyWith(
+        tokens: laneClosedNow
+            ? updatedTokens
+                  .map((token) => token.copyWith(homeEntryPending: false))
+                  .toList(growable: false)
+            : updatedTokens,
+        captureCount: nextCaptureCount,
+      );
 
       final updatedPlayers = [..._state.players];
 
@@ -1006,11 +1101,10 @@ class LudoGameEngine {
   // PLAYER FINISH / RANKING
   // ============================================================
 
-  /// In Fast Mode:
-  /// the first finished token is enough
-  /// to rank the player.
+  /// A player finishes when [GameRules.tokensToFinish] of their tokens
+  /// reached the finish (Fast: the first one; Classic: all four).
   bool _hasPlayerFinished(LudoPlayer player) {
-    return player.tokens.any((token) => token.isFinished);
+    return _state.finishedTokensOf(player) >= _state.rules.tokensToFinish;
   }
 
   /// Registers the next player rank.
@@ -1046,7 +1140,7 @@ class LudoGameEngine {
     return _state.finishedPlayerIds.length >= _requiredFinishedPlayers;
   }
 
-  /// بعد وصول أول Token للاعب إلى Finish:
+  /// بعد ما اللاعب يخلص (وصّل عدد القطع المطلوب):
   /// جميع Tokens الأخرى تعود إلى Home.
   ///
   /// الـ Token الذي وصل Finish يظل كما هو.
@@ -1097,6 +1191,7 @@ class LudoGameEngine {
 
   LudoGameState _cancelTurnAndMoveNext() {
     _lastMoveWasCapture = false;
+    _lastMoveEarnedHomeBonus = false;
 
     return _moveToNextPlayer();
   }
@@ -1140,6 +1235,7 @@ class LudoGameEngine {
       );
 
       _lastMoveWasCapture = false;
+      _lastMoveEarnedHomeBonus = false;
 
       return _state;
     }
@@ -1202,36 +1298,36 @@ class LudoGameEngine {
   }
 
   // ============================================================
-  // FAST MODE PREPARATION
+  // MATCH PREPARATION
   // ============================================================
 
-  /// Prepares a player for Fast Mode.
-  ///
-  /// Token #0 starts outside Home.
-  /// Tokens #1..#3 remain Initial.
-  LudoPlayer _prepareFastModePlayer(LudoPlayer player) {
+  /// Puts tokens #0..#(startTokensOut - 1) on the Starting Cell
+  /// (Fast: token #0; Classic: none). The others remain Initial.
+  LudoPlayer _preparePlayer(LudoPlayer player) {
     if (player.tokens.isEmpty) {
       throw StateError('اللاعب ${player.playerId} لا يملك أي Token.');
     }
 
     final path = _pathFor(player.color);
-
-    final firstTokenIndex = player.tokens.indexWhere(
-      (token) => token.tokenIndex == 0,
-    );
-
-    if (firstTokenIndex == -1) {
-      throw StateError('اللاعب ${player.playerId} لا يملك Token رقم 0.');
-    }
+    final startingPosition = path.startingPosition;
+    final startOut = _state.rules.startTokensOut;
 
     final updatedTokens = [...player.tokens];
 
-    final firstToken = updatedTokens[firstTokenIndex];
+    for (var index = 0; index < startOut; index++) {
+      final tokenListIndex = updatedTokens.indexWhere(
+        (token) => token.tokenIndex == index,
+      );
 
-    if (firstToken.isInitial) {
-      final startingPosition = path.startingPosition;
+      if (tokenListIndex == -1) {
+        throw StateError('اللاعب ${player.playerId} لا يملك Token رقم $index.');
+      }
 
-      updatedTokens[firstTokenIndex] = firstToken.copyWith(
+      final token = updatedTokens[tokenListIndex];
+
+      if (!token.isInitial) continue;
+
+      updatedTokens[tokenListIndex] = token.copyWith(
         position: startingPosition,
         positionInPath: 0,
         state: SafeCells.contains(startingPosition)
@@ -1241,7 +1337,10 @@ class LudoGameEngine {
       );
     }
 
-    return player.copyWith(tokens: updatedTokens);
+    return player.copyWith(
+      tokens: updatedTokens,
+      captureCount: _state.rules.clampCaptures(player.captureCount),
+    );
   }
 
   // ============================================================

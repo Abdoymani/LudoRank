@@ -29,10 +29,15 @@ class LudoMoveTracer {
   /// وآخر عنصر هو مكان الوصول.
   ///
   /// بيرجّع null لو الحركة مش ممكنة (بتعدّي خانة النهاية، أو القطعة
-  /// مش على المسار).
+  /// مش على المسار، أو بتوصل النهاية وقفل النهاية مقفول).
+  ///
+  /// [homeLaneOpen]: القفل اللي تحت (مدخل ممر البيت) مفتوح للاعب ده.
+  /// [finishOpen]: القفل اللي فوق (خانة النهاية) مفتوح للاعب ده.
+  /// الاتنين من LudoGameState.homeLaneOpenFor / finishOpenFor.
   static List<LudoPathStep>? trace({
     required LudoPath path,
-    required bool hasCaptured,
+    required bool homeLaneOpen,
+    required bool finishOpen,
     required LudoToken token,
     required int steps,
   }) {
@@ -58,6 +63,13 @@ class LudoMoveTracer {
           position: token.position,
         );
 
+    // قطعة جوه ممر البيت بالفعل بتكمّل جوه الممر حتى لو القفل اللي تحت
+    // اتقفل تاني بعد ما دخلت (الصياد): القفل بيمنع الدخول بس، مش بيطلّع.
+    var insideHomeLane = path.isInsideHomeLane(
+      step: token.positionInPath,
+      position: token.position,
+    );
+
     final result = <LudoPathStep>[];
 
     for (var i = 0; i < steps; i++) {
@@ -66,13 +78,14 @@ class LudoMoveTracer {
         return null;
       }
 
-      // قبل الأكل: 51 = Main Loop.
-      // بعد الأكل: 51 = Home Lane،
+      // قبل فتح البيت: 51 = Main Loop.
+      // بعد فتح البيت: 51 = Home Lane،
       // إلا لو القطعة نفسها على 51 Main ومعاها homeEntryPending،
       // ساعتها: 51(Main) -> 0.
       final useHomeLane =
-          hasCaptured &&
-          !(homeEntryPending && step == LudoPath.lastMainLoopStep);
+          insideHomeLane ||
+          (homeLaneOpen &&
+              !(homeEntryPending && step == LudoPath.lastMainLoopStep));
 
       final nextStep = path.nextStep(
         currentStep: step,
@@ -85,6 +98,15 @@ class LudoMoveTracer {
       // أول ما توصل 51 Home Lane تكون كمّلت اللفة المطلوبة.
       if (nextUsesHomeLane && nextStep == LudoPath.homeLaneStartStep) {
         homeEntryPending = false;
+      }
+
+      // القفل اللي فوق: ما ينفعش تقف على النهاية ولا تعدّيها وهو مقفول.
+      if (nextStep == LudoPath.finishStep && !finishOpen) {
+        return null;
+      }
+
+      if (nextUsesHomeLane) {
+        insideHomeLane = true;
       }
 
       step = nextStep;

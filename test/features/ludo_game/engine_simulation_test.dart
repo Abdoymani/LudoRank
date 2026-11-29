@@ -180,7 +180,8 @@ void _checkTracerMatchesPreview(
   final token = player.tokens.firstWhere((t) => t.id == move.tokenId);
   final trace = LudoMoveTracer.trace(
     path: LudoPaths.forColor(player.color),
-    hasCaptured: player.hasCaptured,
+    homeLaneOpen: engine.state.homeLaneOpenFor(player),
+    finishOpen: engine.state.finishOpenFor(player),
     token: token,
     steps: move.steps,
   );
@@ -218,7 +219,7 @@ void _checkInvariants(LudoGameState state, int seed) {
 
       final inHomeLane = path.homePath.contains(token.position);
       if (inHomeLane) {
-        expect(player.hasCaptured, isTrue, reason: 'seed $seed home lane');
+        expect(player.captureCount, greaterThan(0), reason: 'seed $seed home lane');
       }
 
       final shouldBeSafe = inHomeLane || SafeCells.contains(token.position);

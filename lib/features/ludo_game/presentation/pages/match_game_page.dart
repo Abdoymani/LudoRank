@@ -10,6 +10,7 @@ import 'package:ludo_rank/features/ludo_game/domain/entities/position.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/available_rolls.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/turn_state.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/move_option.dart';
+import 'package:ludo_rank/features/ludo_game/domain/rules/game_rules.dart';
 import 'package:ludo_rank/features/ludo_game/presentation/widgets/ludo_game_result_overlay.dart';
 import 'package:ludo_rank/features/ludo_game/presentation/widgets/match_ui/ludo_match_board.dart';
 import 'package:ludo_rank/features/ludo_game/presentation/widgets/match_ui/ludo_match_player_section.dart';
@@ -684,6 +685,7 @@ class _BoardSlot extends StatelessWidget {
     final board = context.select<MatchGameProvider, _BoardData>(
       (p) => (
         players: p.players,
+        rules: p.rules,
         currentPlayerId: p.currentPlayerId,
         moves: p.availableMoves,
         selectedTokenId: p.selectedTokenId,
@@ -697,6 +699,7 @@ class _BoardSlot extends StatelessWidget {
 
     return LudoMatchBoard(
       players: board.players,
+      rules: board.rules,
       currentPlayerId: board.currentPlayerId,
       availableMoves: board.moves,
       selectedTokenId: board.selectedTokenId,
@@ -720,6 +723,7 @@ class _BoardSlot extends StatelessWidget {
 /// identity, which the provider keeps stable per engine state).
 typedef _BoardData = ({
   List<LudoPlayer> players,
+  GameRules rules,
   String? currentPlayerId,
   List<MoveOption> moves,
   String? selectedTokenId,

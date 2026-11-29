@@ -146,7 +146,7 @@ void main() {
       engine.executeMove(
         const MoveToken(tokenId: 'a-token-1', steps: 4, rollSequence: 1),
       );
-      expect(engine.state.players[0].hasCaptured, isTrue);
+      expect(engine.state.players[0].captureCount, greaterThan(0));
 
       // Capture bonus roll.
       engine.registerDiceRoll(value: 1, sequence: 2);
@@ -171,7 +171,7 @@ void main() {
               name: 'a',
               color: LudoPlayerColor.green,
               seat: 1,
-              hasCaptured: true,
+              captureCount: 1,
               tokens: [
                 _onMainLoop(green, 'a', 0, 49),
                 _token('a', 1),
@@ -255,7 +255,7 @@ void main() {
       engine.executeMove(
         const MoveToken(tokenId: 'a-token-1', steps: 4, rollSequence: 3),
       );
-      expect(engine.state.players[0].hasCaptured, isTrue);
+      expect(engine.state.players[0].captureCount, greaterThan(0));
       expect(engine.state.turnState.phase, TurnPhase.rolling);
       expect(engine.currentPlayer.playerId, 'a');
 

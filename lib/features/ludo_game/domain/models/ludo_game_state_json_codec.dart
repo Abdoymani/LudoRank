@@ -4,6 +4,7 @@ import '../constants/safe_cells.dart';
 import '../entities/ludo_player.dart';
 import '../entities/ludo_token.dart';
 import '../entities/position.dart';
+import '../rules/game_rules.dart';
 import 'available_rolls.dart';
 import 'dice_roll.dart';
 import 'ludo_game_state.dart';
@@ -15,7 +16,10 @@ import 'turn_state.dart';
 class LudoGameStateJsonCodec {
   LudoGameStateJsonCodec._();
 
-  static const int formatVersion = 1;
+  /// 2 = rules + captureCount (game modes). 1 = Fast mode only, with a
+  /// `hasCaptured` flag per player; still read, never written.
+  static const int formatVersion = 2;
+  static const int _legacyFormatVersion = 1;
 
   /// يحول حالة اللعبة إلى JSON String.
   static String encode(LudoGameState state) {
@@ -36,11 +40,14 @@ class LudoGameStateJsonCodec {
 
       final version = _asInt(root['formatVersion'], 'formatVersion');
 
-      if (version != formatVersion) {
+      if (version != formatVersion && version != _legacyFormatVersion) {
         throw FormatException('إصدار بيانات اللعبة غير مدعوم: $version');
       }
 
-      return _stateFromJson(_asMap(root['state'], 'state'));
+      return _stateFromJson(
+        _asMap(root['state'], 'state'),
+        legacy: version == _legacyFormatVersion,
+      );
     } on FormatException {
       rethrow;
     } catch (error) {
@@ -60,13 +67,29 @@ class LudoGameStateJsonCodec {
       'isStarted': state.isStarted,
       'isFinished': state.isFinished,
       'finishedPlayerIds': state.finishedPlayerIds,
+      'rules': state.rules.toJson(),
     };
   }
 
-  static LudoGameState _stateFromJson(Map<String, dynamic> json) {
+  static LudoGameState _stateFromJson(
+    Map<String, dynamic> json, {
+    required bool legacy,
+  }) {
+    // Version 1 snapshots were all Fast mode.
+    final rules = legacy
+        ? GameRules.fast
+        : GameRules.fromJson(_asMap(json['rules'], 'rules'));
+
     return LudoGameState(
+      rules: rules,
       players: _asList(json['players'], 'players')
-          .map((item) => _playerFromJson(_asMap(item, 'players[]')))
+          .map(
+            (item) => _playerFromJson(
+              _asMap(item, 'players[]'),
+              legacy: legacy,
+              rules: rules,
+            ),
+          )
           .toList(growable: false),
       currentPlayerIndex: _asInt(
         json['currentPlayerIndex'],
@@ -93,11 +116,23 @@ class LudoGameStateJsonCodec {
       'color': player.color.name,
       'seat': player.seat,
       'tokens': player.tokens.map(_tokenToJson).toList(),
-      'hasCaptured': player.hasCaptured,
+      'captureCount': player.captureCount,
     };
   }
 
-  static LudoPlayer _playerFromJson(Map<String, dynamic> json) {
+  static LudoPlayer _playerFromJson(
+    Map<String, dynamic> json, {
+    required bool legacy,
+    required GameRules rules,
+  }) {
+    final captureCount = legacy
+        ? (_asBool(json['hasCaptured'], 'player.hasCaptured') ? 1 : 0)
+        : _asInt(json['captureCount'], 'player.captureCount');
+
+    if (captureCount < 0 || captureCount > rules.captureCap) {
+      throw FormatException('player.captureCount خارج المدى: $captureCount');
+    }
+
     return LudoPlayer(
       id: _asString(json['id'], 'player.id'),
       playerId: _asString(json['playerId'], 'player.playerId'),
@@ -107,7 +142,7 @@ class LudoGameStateJsonCodec {
       tokens: _asList(json['tokens'], 'player.tokens')
           .map((item) => _tokenFromJson(_asMap(item, 'player.tokens[]')))
           .toList(growable: false),
-      hasCaptured: _asBool(json['hasCaptured'], 'player.hasCaptured'),
+      captureCount: captureCount,
     );
   }
 

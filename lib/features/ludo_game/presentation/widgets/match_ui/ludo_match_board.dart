@@ -12,6 +12,7 @@ import 'package:ludo_rank/features/ludo_game/domain/entities/ludo_token.dart';
 import 'package:ludo_rank/features/ludo_game/domain/entities/position.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/available_rolls.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/move_option.dart';
+import 'package:ludo_rank/features/ludo_game/domain/rules/game_rules.dart';
 import 'package:ludo_rank/features/ludo_game/domain/services/ludo_move_tracer.dart';
 import 'package:ludo_rank/features/ludo_game/presentation/geometry/ludo_board_geometry.dart';
 import 'package:ludo_rank/features/ludo_game/presentation/geometry/ludo_token_layout.dart';
@@ -49,6 +50,9 @@ class LudoMatchBoard extends StatefulWidget {
   final AvailableRolls selectableRolls;
   final ValueChanged<int> onAvailableRollTap;
 
+  /// The match rules (home locks, and the move path the animation follows).
+  final GameRules rules;
+
   /// Plays the per-square step sound during the move animation.
   final GameSoundPlayer? sounds;
 
@@ -64,6 +68,7 @@ class LudoMatchBoard extends StatefulWidget {
   const LudoMatchBoard({
     super.key,
     required this.players,
+    this.rules = GameRules.fast,
     required this.currentPlayerId,
     required this.availableMoves,
     required this.selectedTokenId,
@@ -235,6 +240,7 @@ class _LudoMatchBoardState extends State<LudoMatchBoard>
                   child: RepaintBoundary(
                     child: LudoMatchBoardArt(
                       players: widget.players,
+                      rules: widget.rules,
                       hiddenTokenIds: <String>{
                         ?_animatingTokenId,
                         for (final token in _returning) token.tokenId,
@@ -618,7 +624,8 @@ class _LudoMatchBoardState extends State<LudoMatchBoard>
       // ما يمشيش في طريق والقطعة تقف في مكان تاني.
       final trace = LudoMoveTracer.trace(
         path: path,
-        hasCaptured: player.hasCaptured,
+        homeLaneOpen: widget.rules.homeLaneOpen(player.captureCount),
+        finishOpen: widget.rules.finishOpen(player.captureCount),
         token: token,
         steps: move.steps,
       );

@@ -17,7 +17,7 @@ void main() {
       LudoTokenState state = LudoTokenState.initial,
       int positionInPath = -1,
       Position? position,
-      bool hasCaptured = false,
+      int captureCount = 0,
       bool homeEntryPending = false,
     }) {
       return LudoToken(
@@ -36,7 +36,7 @@ void main() {
       required int seat,
       required LudoPlayerColor color,
       List<LudoToken>? tokens,
-      bool hasCaptured = false,
+      int captureCount = 0,
     }) {
       return LudoPlayer(
         id: playerId,
@@ -44,7 +44,7 @@ void main() {
         name: playerId,
         color: color,
         seat: seat,
-        hasCaptured: hasCaptured,
+        captureCount: captureCount,
         tokens:
             tokens ??
             List.generate(
@@ -175,7 +175,7 @@ void main() {
             playerId: 'player-1',
             seat: 1,
             color: LudoPlayerColor.green,
-            hasCaptured: true,
+            captureCount: 1,
             tokens: [
               greenFinisher,
               ...List.generate(
@@ -189,7 +189,7 @@ void main() {
             playerId: 'player-2',
             seat: 2,
             color: LudoPlayerColor.yellow,
-            hasCaptured: true,
+            captureCount: 1,
             tokens: [
               yellowFinisher,
               ...List.generate(
@@ -441,7 +441,7 @@ void main() {
       expect(attacker.positionInPath, 51);
       expect(attacker.position, LudoPaths.green.mainLoopPath[51]);
 
-      expect(attackerPlayer.hasCaptured, isTrue);
+      expect(attackerPlayer.captureCount, greaterThan(0));
       expect(attacker.homeEntryPending, isTrue);
 
       expect(defender.positionInPath, -1);
@@ -495,7 +495,7 @@ void main() {
               playerId: 'player-1',
               seat: 1,
               color: LudoPlayerColor.green,
-              hasCaptured: true,
+              captureCount: 1,
               tokens: [
                 token,
                 ...List.generate(
@@ -579,7 +579,7 @@ void main() {
             playerId: 'player-1',
             seat: 1,
             color: LudoPlayerColor.green,
-            hasCaptured: false,
+            captureCount: 0,
             tokens: [
               token,
               ...List.generate(
@@ -636,7 +636,7 @@ void main() {
             playerId: 'player-1',
             seat: 1,
             color: LudoPlayerColor.green,
-            hasCaptured: true,
+            captureCount: 1,
             tokens: [
               exactFinishToken,
               ...List.generate(
@@ -679,7 +679,7 @@ void main() {
             playerId: 'player-1',
             seat: 1,
             color: LudoPlayerColor.green,
-            hasCaptured: true,
+            captureCount: 1,
             tokens: [
               overshootToken,
               ...List.generate(
@@ -953,7 +953,7 @@ void main() {
         (token) => token.tokenIndex == 0,
       );
 
-      expect(attacker.hasCaptured, isTrue);
+      expect(attacker.captureCount, greaterThan(0));
       expect(attackerToken.positionInPath, 9);
       //    expect(defenderToken.positionInPath, -1);
       //  expect(
@@ -1038,7 +1038,7 @@ void main() {
             playerId: 'player-1',
             seat: 1,
             color: LudoPlayerColor.green,
-            hasCaptured: true,
+            captureCount: 1,
             tokens: [
               token,
               ...List.generate(
@@ -1156,7 +1156,7 @@ void main() {
               playerId: 'player-1',
               seat: 1,
               color: LudoPlayerColor.green,
-              hasCaptured: true,
+              captureCount: 1,
               tokens: [
                 finishingToken,
                 activeToken1,
@@ -1252,7 +1252,7 @@ void main() {
             playerId: 'player-1',
             seat: 1,
             color: LudoPlayerColor.green,
-            hasCaptured: true,
+            captureCount: 1,
             tokens: [
               player1Token,
               ...List.generate(
@@ -1266,7 +1266,7 @@ void main() {
             playerId: 'player-2',
             seat: 2,
             color: LudoPlayerColor.yellow,
-            hasCaptured: true,
+            captureCount: 1,
             tokens: [
               player2Token,
               ...List.generate(
@@ -1353,7 +1353,7 @@ void main() {
           playerId: playerId,
           seat: index + 1,
           color: color,
-          hasCaptured: true,
+          captureCount: 1,
           tokens: [
             finishingToken,
             ...List.generate(
