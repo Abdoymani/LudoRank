@@ -154,6 +154,14 @@ class LudoPath {
         position != homePath.first;
   }
 
+  /// True when a token is physically inside this color's home lane
+  /// (steps 51..55 on the lane cells, not main-loop step 51).
+  bool isInsideHomeLane({required int step, required Position position}) {
+    return step >= homeLaneStartStep &&
+        step < finishStep &&
+        position == positionAt(step: step, useHomeLane: true);
+  }
+
   // ============================================================
   // STEP TRANSITION
   // ============================================================

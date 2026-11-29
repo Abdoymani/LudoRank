@@ -117,6 +117,18 @@ class MatchGameStateValidator {
       _fail('Snapshot النهائية لا تشير إلى أن اللعبة انتهت.');
     }
 
+    if (!state.rules.isValid) {
+      _fail('قواعد المباراة في Snapshot غير صالحة.');
+    }
+
+    final mode = match.gameMode;
+    if (mode == null) {
+      _fail('نمط المباراة غير معروف.');
+    }
+    if (state.rules != mode.rules) {
+      _fail('قواعد Snapshot لا تطابق نمط المباراة.');
+    }
+
     if (state.players.length != match.playersCount) {
       _fail('عدد لاعبي Snapshot لا يطابق عدد لاعبي المباراة.');
     }
@@ -221,10 +233,20 @@ class MatchGameStateValidator {
         _fail('أرقام قطع اللاعب ${player.playerId} غير صحيحة.');
       }
 
+      if (player.captureCount < 0 ||
+          player.captureCount > state.rules.captureCap) {
+        _fail('عدد أكلات اللاعب ${player.playerId} خارج المدى.');
+      }
+
       final path = LudoPaths.forColor(player.color);
 
       for (final token in player.tokens) {
-        _validateTokenPosition(player: player, token: token, path: path);
+        _validateTokenPosition(
+          state: state,
+          player: player,
+          token: token,
+          path: path,
+        );
       }
     }
 
@@ -264,6 +286,7 @@ class MatchGameStateValidator {
   }
 
   void _validateTokenPosition({
+    required LudoGameState state,
     required LudoPlayer player,
     required LudoToken token,
     required LudoPath path,
@@ -300,8 +323,13 @@ class MatchGameStateValidator {
       _fail('مكان القطعة ${token.id} لا يطابق خطوتها $step.');
     }
 
-    if (onHomeLane && !onMainLoop && !player.hasCaptured) {
-      _fail('القطعة ${token.id} في ممر البيت قبل أول أكلة.');
+    // A closed lower lock only stops tokens from entering. When being
+    // captured can close it again (Hunter), tokens already inside stay.
+    if (onHomeLane &&
+        !onMainLoop &&
+        !state.homeLaneOpenFor(player) &&
+        !state.rules.loseCaptureWhenCaptured) {
+      _fail('القطعة ${token.id} في ممر البيت والبيت مقفول.');
     }
   }
 
@@ -322,24 +350,34 @@ class MatchGameStateValidator {
         (item) => item.playerId == playerId,
       );
 
-      if (!player.tokens.any((token) => token.isFinished)) {
-        _fail('اللاعب $playerId مسجل كمنتهٍ دون Token في Finish.');
+      // A player finishes with exactly tokensToFinish tokens home; the
+      // engine sends every other token back home at that moment.
+      if (state.finishedTokensOf(player) != state.rules.tokensToFinish) {
+        _fail(
+          'اللاعب $playerId مسجل كمنتهٍ لكن عدد قطعه في Finish '
+          'لا يساوي ${state.rules.tokensToFinish}.',
+        );
+      }
+
+      if (player.tokens.any((token) => !token.isFinished && !token.isInitial)) {
+        _fail('اللاعب $playerId منتهٍ لكن له قطعة على البورد.');
       }
     }
 
     for (final player in state.players) {
       final isRegisteredFinished = finishedIds.contains(player.playerId);
-      final hasFinishedToken = player.tokens.any((token) => token.isFinished);
 
-      if (hasFinishedToken && !isRegisteredFinished) {
+      // Classic / two tokens: tokens home before the player finishes.
+      if (!isRegisteredFinished &&
+          state.finishedTokensOf(player) >= state.rules.tokensToFinish) {
         _fail(
-          'اللاعب ${player.playerId} لديه Token في Finish '
+          'اللاعب ${player.playerId} وصّل القطع المطلوبة '
           'لكنه غير مسجل في finishedPlayerIds.',
         );
       }
     }
 
-    // Fast Mode ends when playersCount - 1 players have finished.
+    // Every mode ends when playersCount - 1 players have finished.
     // Therefore an active match must have fewer finishers than that,
     // and a finished one exactly that many.
     if (finished) {

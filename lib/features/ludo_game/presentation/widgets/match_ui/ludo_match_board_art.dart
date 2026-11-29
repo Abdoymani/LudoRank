@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:ludo_rank/features/ludo_game/domain/constants/ludo_paths.dart';
 import 'package:ludo_rank/features/ludo_game/domain/entities/ludo_player.dart';
+import 'package:ludo_rank/features/ludo_game/domain/entities/position.dart';
+import 'package:ludo_rank/features/ludo_game/domain/rules/game_rules.dart';
 import 'package:ludo_rank/features/ludo_game/presentation/geometry/ludo_board_geometry.dart';
 import 'package:ludo_rank/features/ludo_game/presentation/geometry/ludo_token_layout.dart';
 import 'package:ludo_rank/features/ludo_game/presentation/widgets/match_ui/match_ui_colors.dart';
@@ -16,12 +18,16 @@ import 'package:ludo_rank/features/ludo_game/presentation/widgets/match_ui/match
 class LudoMatchBoardArt extends StatelessWidget {
   final List<LudoPlayer> players;
 
+  /// The match rules: they decide which home locks are drawn.
+  final GameRules rules;
+
   /// Tokens drawn by an animation layer instead (moving or sent home).
   final Set<String> hiddenTokenIds;
 
   const LudoMatchBoardArt({
     super.key,
     required this.players,
+    this.rules = GameRules.fast,
     this.hiddenTokenIds = const <String>{},
   });
 
@@ -88,6 +94,7 @@ class LudoMatchBoardArt extends StatelessWidget {
                           size: Size.square(innerSide),
                           painter: _MatchBoardPainter.tokens(
                             players: players,
+                            rules: rules,
                             hiddenTokenIds: hiddenTokenIds,
                           ),
                         ),
@@ -106,6 +113,7 @@ class LudoMatchBoardArt extends StatelessWidget {
 
 class _MatchBoardPainter extends CustomPainter {
   final List<LudoPlayer> players;
+  final GameRules rules;
   final Set<String> hiddenTokenIds;
 
   /// True: static board art. False: tokens, lane locks and the outer edge.
@@ -115,11 +123,13 @@ class _MatchBoardPainter extends CustomPainter {
 
   const _MatchBoardPainter.background()
     : players = const <LudoPlayer>[],
+      rules = GameRules.fast,
       hiddenTokenIds = const <String>{},
       paintsBackground = true;
 
   const _MatchBoardPainter.tokens({
     required this.players,
+    required this.rules,
     required this.hiddenTokenIds,
   }) : paintsBackground = false;
 
@@ -472,9 +482,12 @@ class _MatchBoardPainter extends CustomPainter {
     }
   }
 
+  /// The lower lock sits on the home-lane entry, the upper lock (Hunter)
+  /// on the finish cell. A lock is drawn only while it is closed, so a
+  /// lock that closes again after a capture shows up again at once.
   void _paintHomeLaneLocks(Canvas canvas, double side, double cell) {
-    // Always show the lock marker on all four home-lane entry cells, even in a
-    // 2- or 3-player match. Missing players default to locked in this preview.
+    // Always show the locks of all four colours, even in a 2- or 3-player
+    // match. Missing players default to locked in this preview.
     for (final color in LudoPlayerColor.values) {
       LudoPlayer? owner;
       for (final candidate in players) {
@@ -483,71 +496,85 @@ class _MatchBoardPainter extends CustomPainter {
           break;
         }
       }
-      // Once this player has captured at least once, remove the marker
-      // completely. The Home Lane remains visually open without an icon.
-      if (owner?.hasCaptured ?? false) continue;
 
-      final entry = _pathFor(color).homePath.first;
-      final center = geometry.cellCenter(entry, side);
-      final tone = matchUiColorFor(color);
-      final darkTone = Color.lerp(tone, Colors.black, .44)!;
-      final radius = cell * .31;
+      final captures = owner?.captureCount ?? 0;
+      final path = _pathFor(color);
 
-      // Contrast badge keeps the lock visible on the solid colored first lane.
-      canvas.drawCircle(
-        center,
-        radius * 1.14,
-        Paint()..color = const Color(0xFFFFF8E8),
-      );
-      canvas.drawCircle(center, radius, Paint()..color = darkTone);
-      canvas.drawCircle(
-        center,
-        radius,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = math.max(.8, cell * .035).toDouble()
-          ..color = Colors.white.withValues(alpha: .82),
-      );
+      if (!rules.homeLaneOpen(captures)) {
+        _paintLock(canvas, side, cell, color, path.homePath.first);
+      }
 
-      final w = cell * .24;
-      final bodyRect = Rect.fromCenter(
-        center: center + Offset(0, cell * .07),
-        width: w,
-        height: cell * .19,
-      );
-      final iconPaint = Paint()
-        ..color = const Color(0xFFFFF9EC)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = math.max(1.15, cell * .055).toDouble()
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round;
-
-      final shackle = Path()
-        ..moveTo(center.dx - w * .30, center.dy + cell * .015)
-        ..lineTo(center.dx - w * .30, center.dy - cell * .075)
-        ..cubicTo(
-          center.dx - w * .30,
-          center.dy - cell * .22,
-          center.dx + w * .30,
-          center.dy - cell * .22,
-          center.dx + w * .30,
-          center.dy - cell * .075,
-        );
-      // This badge is drawn only while the lane is locked, so always draw
-      // the closed shackle here. After the first capture, the loop continues
-      // above and no badge is painted for this player.
-      shackle.lineTo(center.dx + w * .30, center.dy + cell * .015);
-      canvas.drawPath(shackle, iconPaint);
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(bodyRect, Radius.circular(cell * .035)),
-        Paint()..color = const Color(0xFFFFF9EC),
-      );
-      canvas.drawCircle(
-        center + Offset(0, cell * .055),
-        cell * .022,
-        Paint()..color = darkTone,
-      );
+      if (!rules.finishOpen(captures)) {
+        _paintLock(canvas, side, cell, color, path.finishPosition);
+      }
     }
+  }
+
+  void _paintLock(
+    Canvas canvas,
+    double side,
+    double cell,
+    LudoPlayerColor color,
+    Position cellPosition,
+  ) {
+    final center = geometry.cellCenter(cellPosition, side);
+    final tone = matchUiColorFor(color);
+    final darkTone = Color.lerp(tone, Colors.black, .44)!;
+    final radius = cell * .31;
+
+    // Contrast badge keeps the lock visible on the solid colored first lane.
+    canvas.drawCircle(
+      center,
+      radius * 1.14,
+      Paint()..color = const Color(0xFFFFF8E8),
+    );
+    canvas.drawCircle(center, radius, Paint()..color = darkTone);
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(.8, cell * .035).toDouble()
+        ..color = Colors.white.withValues(alpha: .82),
+    );
+
+    final w = cell * .24;
+    final bodyRect = Rect.fromCenter(
+      center: center + Offset(0, cell * .07),
+      width: w,
+      height: cell * .19,
+    );
+    final iconPaint = Paint()
+      ..color = const Color(0xFFFFF9EC)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = math.max(1.15, cell * .055).toDouble()
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    final shackle = Path()
+      ..moveTo(center.dx - w * .30, center.dy + cell * .015)
+      ..lineTo(center.dx - w * .30, center.dy - cell * .075)
+      ..cubicTo(
+        center.dx - w * .30,
+        center.dy - cell * .22,
+        center.dx + w * .30,
+        center.dy - cell * .22,
+        center.dx + w * .30,
+        center.dy - cell * .075,
+      );
+    // This badge is drawn only while the lock is closed, so always draw
+    // the closed shackle here.
+    shackle.lineTo(center.dx + w * .30, center.dy + cell * .015);
+    canvas.drawPath(shackle, iconPaint);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(bodyRect, Radius.circular(cell * .035)),
+      Paint()..color = const Color(0xFFFFF9EC),
+    );
+    canvas.drawCircle(
+      center + Offset(0, cell * .055),
+      cell * .022,
+      Paint()..color = darkTone,
+    );
   }
 
   void _paintStar(Canvas canvas, Offset center, double radius) {
@@ -589,6 +616,7 @@ class _MatchBoardPainter extends CustomPainter {
     if (paintsBackground && oldDelegate.paintsBackground) return false;
     return oldDelegate.paintsBackground != paintsBackground ||
         oldDelegate.players != players ||
+        oldDelegate.rules != rules ||
         !setEquals(oldDelegate.hiddenTokenIds, hiddenTokenIds);
   }
 }

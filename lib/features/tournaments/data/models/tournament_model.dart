@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 
 import 'package:ludo_rank/core/database/database.dart' as db;
+import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
 import 'package:ludo_rank/features/tournaments/domain/entities/tournament.dart';
 
 class TournamentModel extends Tournament {
@@ -12,6 +13,7 @@ class TournamentModel extends Tournament {
     required super.rounds,
     required super.createdAt,
     required super.updatedAt,
+    super.gameModes,
   });
 
   factory TournamentModel.fromDrift(db.Tournament row) {
@@ -22,6 +24,7 @@ class TournamentModel extends Tournament {
       rounds: row.rounds,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
+      gameModes: GameModeSet.decode(row.gameModes),
     );
   }
 
@@ -45,12 +48,17 @@ class TournamentModel extends Tournament {
       rounds: entity.rounds,
       createdAt: entity.createdAt,
       updatedAt: entity.updatedAt,
+      gameModes: entity.gameModes,
     );
   }
 
   db.TournamentsCompanion toCompanion() {
     if (status == TournamentStatus.unknown) {
       throw StateError('لا يمكن حفظ بطولة حالتها غير معروفة.');
+    }
+
+    if (gameModes.isEmpty) {
+      throw StateError('البطولة لازم يكون لها نمط لعب واحد على الأقل.');
     }
 
     return db.TournamentsCompanion(
@@ -60,6 +68,7 @@ class TournamentModel extends Tournament {
       rounds: Value(rounds),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
+      gameModes: Value(GameModeSet.encode(gameModes)),
     );
   }
 }

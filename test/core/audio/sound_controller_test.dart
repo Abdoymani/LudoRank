@@ -88,6 +88,35 @@ void main() {
       expect(SoundController.preloadedPlayersFor(GameSound.dice), 1);
     });
 
+    test('pool players are created one after the other', () async {
+      final log = <String>[];
+      Future<int> make(int n) async {
+        log.add('start $n');
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        log.add('end $n');
+        return n;
+      }
+
+      final first = SoundController.afterPrevious(null, () => make(0));
+      final second = SoundController.afterPrevious(first, () => make(1));
+      final third = SoundController.afterPrevious(second, () => make(2));
+      await Future.wait([first, second, third]);
+
+      expect(log, [
+        'start 0', 'end 0', 'start 1', 'end 1', 'start 2', 'end 2', //
+      ]);
+    });
+
+    test('a failed player does not block the next one', () async {
+      final failed = SoundController.afterPrevious<int>(
+        null,
+        () async => throw StateError('load failed'),
+      );
+      final next = SoundController.afterPrevious(failed, () async => 7);
+      expect(await next, 7);
+      await expectLater(failed, throwsStateError);
+    });
+
     test('the effects context never takes audio focus from other apps', () {
       expect(
         SoundController.effectsAudioContext.android.audioFocus.name,

@@ -10,6 +10,7 @@ import 'package:ludo_rank/features/ludo_game/domain/models/ludo_game_state.dart'
 import 'package:ludo_rank/features/ludo_game/domain/models/ludo_game_state_json_codec.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/move_option.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/turn_state.dart';
+import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
 import 'package:ludo_rank/features/ludo_game/domain/services/ludo_game_engine.dart';
 import 'package:ludo_rank/features/ludo_game/domain/services/ludo_game_state_normalizer.dart';
 import 'package:ludo_rank/features/ludo_game/domain/services/ludo_move_tracer.dart';
@@ -25,10 +26,36 @@ void main() {
   const gamesCount = 1000;
 
   test('random full games keep every rule invariant', () {
+    final turns = <int>[];
     for (var seed = 0; seed < gamesCount; seed++) {
-      _playOneGame(seed);
+      turns.add(_playOneGame(seed));
     }
+    turns.sort();
+    // ignore: avoid_print
+    print(
+      'fast: $gamesCount games, turns median '
+      '${turns[turns.length ~/ 2]}, max ${turns.last}',
+    );
   });
+
+  // Every other mode: 600 games each (200 per players count).
+  const modeGamesCount = 600;
+
+  for (final mode in GameMode.values.where((m) => m != GameMode.fast)) {
+    test('${mode.id}: random full games keep every rule invariant', () {
+      final turns = <int>[];
+      for (var seed = 0; seed < modeGamesCount; seed++) {
+        turns.add(_playOneGame(seed, mode: mode));
+      }
+      turns.sort();
+      // Reported, not asserted: how long a match of this mode runs.
+      // ignore: avoid_print
+      print(
+        '${mode.id}: $modeGamesCount games, turns median '
+        '${turns[turns.length ~/ 2]}, max ${turns.last}',
+      );
+    });
+  }
 
   test('all four colors share one loop and have separate home lanes', () {
     const colors = LudoPlayerColor.values;
@@ -61,7 +88,8 @@ void main() {
   });
 }
 
-void _playOneGame(int seed) {
+/// Plays one random game and returns how many turns it took.
+int _playOneGame(int seed, {GameMode mode = GameMode.fast}) {
   final playersCount = 2 + seed % 3;
   final colors = playersCount == 2
       ? const [LudoPlayerColor.green, LudoPlayerColor.blue]
@@ -84,6 +112,7 @@ void _playOneGame(int seed) {
     status: MatchStatus.playing,
     createdAt: now,
     updatedAt: now,
+    gameModeId: mode.id,
   );
   final matchPlayers = [
     for (final p in players)
@@ -99,15 +128,22 @@ void _playOneGame(int seed) {
 
   final choice = Random(seed);
   final engine = LudoGameEngine(
-    initialState: LudoGameState.initial(players: players),
+    initialState: LudoGameState.initial(players: players, rules: mode.rules),
     random: Random(seed * 7 + 1),
   )..startGame();
 
   var actions = 0;
+  var turns = 0;
 
   while (!engine.isFinished) {
     actions++;
-    expect(actions, lessThan(20000), reason: 'seed $seed never ends');
+    expect(
+      actions,
+      lessThan(100000),
+      reason: '${mode.id} seed $seed never ends',
+    );
+
+    if (engine.state.turnState.rolls.isEmpty) turns++;
 
     final phase = engine.state.turnState.phase;
 
@@ -167,6 +203,8 @@ void _playOneGame(int seed) {
 
   final ranks = engine.getResult().players.map((p) => p.rank).toList()..sort();
   expect(ranks, [for (var i = 1; i <= playersCount; i++) i]);
+
+  return turns;
 }
 
 void _checkTracerMatchesPreview(
@@ -180,7 +218,8 @@ void _checkTracerMatchesPreview(
   final token = player.tokens.firstWhere((t) => t.id == move.tokenId);
   final trace = LudoMoveTracer.trace(
     path: LudoPaths.forColor(player.color),
-    hasCaptured: player.hasCaptured,
+    homeLaneOpen: engine.state.homeLaneOpenForToken(player, token),
+    finishOpen: engine.state.finishOpenFor(player),
     token: token,
     steps: move.steps,
   );
@@ -200,11 +239,40 @@ void _checkInvariants(LudoGameState state, int seed) {
   for (final player in state.players) {
     final path = LudoPaths.forColor(player.color);
     final finished = player.tokens.where((t) => t.isFinished).length;
+    final rules = state.rules;
 
-    expect(finished, lessThanOrEqualTo(1), reason: 'seed $seed');
+    expect(
+      finished,
+      lessThanOrEqualTo(rules.tokensToFinish),
+      reason: 'seed $seed',
+    );
+    expect(
+      player.captureCount,
+      inInclusiveRange(0, rules.captureCap),
+      reason: 'seed $seed capture count',
+    );
 
-    if (finished == 1) {
-      // Fast Mode: أول قطعة توصل تنهي اللاعب، والباقي يرجع البيت.
+    if (finished < rules.tokensToFinish) {
+      expect(state.finishedPlayerIds, isNot(contains(player.playerId)));
+    }
+
+    // Hunter: while the finish is locked a player always keeps a token
+    // outside the home lane (it could otherwise never capture again).
+    if (!state.finishOpenFor(player) && finished < rules.tokensToFinish) {
+      expect(
+        player.tokens.any(
+          (t) => !path.isInsideHomeLane(
+            step: t.positionInPath,
+            position: t.position,
+          ),
+        ),
+        isTrue,
+        reason: 'seed $seed every token locked in the home lane',
+      );
+    }
+
+    if (finished == rules.tokensToFinish) {
+      // اللاعب خلص، والباقي يرجع البيت.
       expect(
         player.tokens.where((t) => !t.isFinished).every((t) => t.isInitial),
         isTrue,
@@ -217,8 +285,12 @@ void _checkInvariants(LudoGameState state, int seed) {
       if (token.isInitial || token.isFinished) continue;
 
       final inHomeLane = path.homePath.contains(token.position);
-      if (inHomeLane) {
-        expect(player.hasCaptured, isTrue, reason: 'seed $seed home lane');
+      if (inHomeLane && !rules.loseCaptureWhenCaptured) {
+        expect(
+          state.homeLaneOpenFor(player),
+          isTrue,
+          reason: 'seed $seed home lane',
+        );
       }
 
       final shouldBeSafe = inHomeLane || SafeCells.contains(token.position);

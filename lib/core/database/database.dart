@@ -38,7 +38,7 @@ class AppDatabase extends _$AppDatabase {
   /// Constructor used by database migration tests.
   AppDatabase.forTesting(super.executor);
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   /// Writes every committed change from the WAL file into the main file
   /// and empties the WAL (see DatabaseCheckpointer).
@@ -111,6 +111,14 @@ class AppDatabase extends _$AppDatabase {
     // Migration 5 -> 6: constraints the old schemas never had.
     if (from < 6) {
       await _migrateTo6(m);
+    }
+
+    // Migration 6 -> 7: game modes. Every existing tournament and match
+    // was played in Fast mode, which is the columns' default. (From
+    // schema < 6 the rebuild above already created both columns.)
+    if (from < 7) {
+      await _addColumnIfMissing(m, tournaments, tournaments.gameModes);
+      await _addColumnIfMissing(m, matches, matches.gameMode);
     }
   }
 

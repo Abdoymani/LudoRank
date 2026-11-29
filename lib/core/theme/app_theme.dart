@@ -1,32 +1,32 @@
 import 'package:flutter/material.dart';
 import 'app_colors.dart';
+import 'app_theme_preset.dart';
 
 abstract final class AppTheme {
   // =========================
-  // Light Theme
+  // Default look (gold)
   // =========================
-  static ThemeData get light {
-    return _buildTheme(
-      brightness: Brightness.light,
-      background: AppColors.lightBackground,
-      surface: AppColors.lightSurface,
-      text: AppColors.lightText,
-      secondaryText: AppColors.lightTextSecondary,
-      border: AppColors.lightBorder,
-    );
-  }
+  static ThemeData get light =>
+      forPreset(AppThemePreset.gold, Brightness.light);
+
+  static ThemeData get dark => forPreset(AppThemePreset.gold, Brightness.dark);
 
   // =========================
-  // Dark Theme
+  // Any colour preset
   // =========================
-  static ThemeData get dark {
+  static ThemeData forPreset(AppThemePreset preset, Brightness brightness) {
+    final isDark = brightness == Brightness.dark;
+
     return _buildTheme(
-      brightness: Brightness.dark,
-      background: AppColors.darkBackground,
-      surface: AppColors.darkSurface,
-      text: AppColors.darkText,
-      secondaryText: AppColors.darkTextSecondary,
-      border: AppColors.darkBorder,
+      preset: preset,
+      brightness: brightness,
+      background: preset.background(brightness),
+      surface: preset.surface(brightness),
+      text: isDark ? AppColors.darkText : AppColors.lightText,
+      secondaryText: isDark
+          ? AppColors.darkTextSecondary
+          : AppColors.lightTextSecondary,
+      border: preset.border(brightness),
     );
   }
 
@@ -34,6 +34,7 @@ abstract final class AppTheme {
   // Shared Theme Builder
   // =========================
   static ThemeData _buildTheme({
+    required AppThemePreset preset,
     required Brightness brightness,
     required Color background,
     required Color surface,
@@ -45,21 +46,19 @@ abstract final class AppTheme {
 
     final colorScheme = ColorScheme(
       brightness: brightness,
-      primary: AppColors.gold,
-      onPrimary: AppColors.navy,
-      secondary: AppColors.goldDark,
+      primary: preset.accent,
+      onPrimary: preset.onAccent,
+      secondary: preset.accentDark,
       onSecondary: Colors.white,
       error: const Color(0xFFE45B64),
       onError: Colors.white,
       surface: surface,
       onSurface: text,
       // Supporting colors for Material components.
-      primaryContainer: isDark
-          ? const Color(0xFF493B25)
-          : const Color(0xFFFFE8B8),
+      primaryContainer: isDark ? preset.darkContainer : preset.lightContainer,
       onPrimaryContainer: isDark
-          ? const Color(0xFFFFE8B8)
-          : const Color(0xFF493B25),
+          ? preset.onDarkContainer
+          : preset.onLightContainer,
       secondaryContainer: isDark
           ? const Color(0xFF303B50)
           : const Color(0xFFE8EDF5),
@@ -78,8 +77,8 @@ abstract final class AppTheme {
       scrim: Colors.black54,
       inverseSurface: isDark ? AppColors.lightSurface : AppColors.darkSurface,
       onInverseSurface: isDark ? AppColors.lightText : AppColors.darkText,
-      inversePrimary: AppColors.goldDark,
-      surfaceTint: AppColors.gold,
+      inversePrimary: preset.accentDark,
+      surfaceTint: preset.accent,
     );
 
     return ThemeData(
@@ -145,8 +144,8 @@ abstract final class AppTheme {
       // Elevated Buttons
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.gold,
-          foregroundColor: AppColors.navy,
+          backgroundColor: preset.accent,
+          foregroundColor: preset.onAccent,
           elevation: 0,
           minimumSize: const Size(48, 48),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
@@ -191,7 +190,7 @@ abstract final class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.gold, width: 1.5),
+          borderSide: BorderSide(color: preset.accent, width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
@@ -203,9 +202,9 @@ abstract final class AppTheme {
       dividerTheme: DividerThemeData(color: border, thickness: 1, space: 1),
 
       // Floating Action Button
-      floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: AppColors.gold,
-        foregroundColor: AppColors.navy,
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: preset.accent,
+        foregroundColor: preset.onAccent,
         elevation: 2,
       ),
 

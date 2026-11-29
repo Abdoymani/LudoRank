@@ -13,6 +13,7 @@ import 'package:ludo_rank/features/ludo_game/domain/models/available_rolls.dart'
 import 'package:ludo_rank/features/ludo_game/domain/models/dice_roll.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/game_result.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/ludo_game_state.dart';
+import 'package:ludo_rank/features/ludo_game/domain/rules/game_rules.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/move_option.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/turn_state.dart';
 
@@ -195,6 +196,9 @@ class MatchGameProvider extends ChangeNotifier {
   LudoPlayer? get currentPlayer {
     return _session?.engine.currentPlayer;
   }
+
+  /// The rules of the open match (Fast until a match is loaded).
+  GameRules get rules => _session?.state.rules ?? GameRules.fast;
 
   String? get currentPlayerId {
     return _session?.currentPlayerId;

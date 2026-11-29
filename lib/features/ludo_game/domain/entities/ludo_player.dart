@@ -18,7 +18,12 @@ class LudoPlayer extends Equatable {
 
   /// الـ tokens الخاصة باللاعب
   final List<LudoToken> tokens;
-  final bool hasCaptured;
+
+  /// Captures that count toward the home locks, kept between 0 and the
+  /// match rules' captureCap (GameRules.clampCaptures). Whether a lock is
+  /// open depends on the rules: use LudoGameState.homeLaneOpenFor /
+  /// finishOpenFor, never this number alone.
+  final int captureCount;
 
   const LudoPlayer({
     required this.id,
@@ -27,7 +32,7 @@ class LudoPlayer extends Equatable {
     required this.color,
     required this.seat,
     required this.tokens,
-    this.hasCaptured = false,
+    this.captureCount = 0,
   });
 
   LudoPlayer copyWith({
@@ -37,7 +42,7 @@ class LudoPlayer extends Equatable {
     LudoPlayerColor? color,
     int? seat,
     List<LudoToken>? tokens,
-    bool? hasCaptured,
+    int? captureCount,
   }) {
     return LudoPlayer(
       id: id ?? this.id,
@@ -46,7 +51,7 @@ class LudoPlayer extends Equatable {
       color: color ?? this.color,
       seat: seat ?? this.seat,
       tokens: tokens ?? this.tokens,
-      hasCaptured: hasCaptured ?? this.hasCaptured,
+      captureCount: captureCount ?? this.captureCount,
     );
   }
 
@@ -58,7 +63,7 @@ class LudoPlayer extends Equatable {
     color,
     seat,
     tokens,
-    hasCaptured,
+    captureCount,
   ];
 }
 

@@ -1,13 +1,15 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Small key-value settings store for user preferences
-/// (theme mode, sound on/off).
+/// (theme mode, colours, background, sound on/off).
 ///
 /// Backed by `shared_preferences`, which replaced Hive in this app.
 /// Game data itself lives in the Drift database, not here.
 class AppSettings {
   static const String themeModeKey = 'theme_mode';
   static const String soundEnabledKey = 'sound_enabled';
+  static const String themePresetKey = 'theme_preset';
+  static const String themeBackgroundKey = 'theme_background';
 
   final SharedPreferences _prefs;
 
@@ -22,6 +24,18 @@ class AppSettings {
 
   Future<void> setThemeMode(String value) =>
       _prefs.setString(themeModeKey, value);
+
+  /// Id of the colour preset (see `AppThemePreset`), 'gold' by default.
+  String get themePreset => _prefs.getString(themePresetKey) ?? 'gold';
+
+  Future<void> setThemePreset(String value) =>
+      _prefs.setString(themePresetKey, value);
+
+  /// Id of the background pattern (see `AppBackground`), 'none' by default.
+  String get themeBackground => _prefs.getString(themeBackgroundKey) ?? 'none';
+
+  Future<void> setThemeBackground(String value) =>
+      _prefs.setString(themeBackgroundKey, value);
 
   bool get soundEnabled => _prefs.getBool(soundEnabledKey) ?? true;
 
