@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 import 'package:ludo_rank/app/app_routes.dart';
 import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
 import 'package:ludo_rank/features/backup/data/data_export_service.dart';
@@ -178,7 +179,7 @@ class _ResumeMatchCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  Text(
+                  ArabicText(
                     '${match.title} • ${match.tournamentName}',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
@@ -254,7 +255,7 @@ class _LastTournamentCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 8),
-              Text(
+              ArabicText(
                 '${summary.counts.matches} مباراة • '
                 '${summary.counts.players} لاعب',
                 style: theme.textTheme.bodyMedium,

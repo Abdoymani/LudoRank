@@ -5,12 +5,12 @@ import '../providers/player_provider.dart';
 
 import '../../domain/entities/player.dart';
 
-import 'package:ludo_rank/features/players/presentation/widgets/app_app_bar.dart';
-import 'package:ludo_rank/features/players/presentation/widgets/app_empty_state.dart';
-import 'package:ludo_rank/features/players/presentation/widgets/app_error_widget.dart';
-import 'package:ludo_rank/features/players/presentation/widgets/app_loading.dart';
-import 'package:ludo_rank/features/players/presentation/widgets/app_scaffold.dart';
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 import 'package:ludo_rank/features/players/presentation/widgets/add_player_dialog.dart';
+import 'package:ludo_rank/shared/widgets/app_empty_state.dart';
+import 'package:ludo_rank/shared/widgets/app_error_widget.dart';
+import 'package:ludo_rank/shared/widgets/app_loading.dart';
+import 'package:ludo_rank/shared/widgets/app_scaffold.dart';
 
 class PlayersPage extends StatefulWidget {
   const PlayersPage({super.key});
@@ -34,7 +34,7 @@ class _PlayersPageState extends State<PlayersPage> {
     return Consumer<PlayerProvider>(
       builder: (context, provider, child) {
         return AppScaffold(
-          appBar: const AppAppBar(title: 'اللاعبون'),
+          title: 'اللاعبون',
 
           floatingActionButton: FloatingActionButton(
             onPressed: () async {
@@ -58,7 +58,7 @@ class _PlayersPageState extends State<PlayersPage> {
     }
 
     if (provider.error != null) {
-      return AppErrorView(
+      return AppErrorWidget(
         message: provider.error!,
         onRetry: provider.loadPlayers,
       );
@@ -107,7 +107,7 @@ class _PlayersPageState extends State<PlayersPage> {
               player.name,
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
-            subtitle: Text(details.join('  •  ')),
+            subtitle: ArabicText(details.join('  •  ')),
             trailing: const Icon(Icons.edit_outlined, size: 20),
           ),
         );
