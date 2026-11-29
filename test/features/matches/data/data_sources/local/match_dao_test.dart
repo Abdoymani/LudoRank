@@ -18,7 +18,6 @@ void main() {
           TournamentsCompanion.insert(
             id: 'tournament-1',
             name: 'Test Tournament',
-            rounds: 1,
             status: 'active',
             createdAt: DateTime(2026, 1, 1),
             updatedAt: DateTime(2026, 1, 1),

@@ -1,3 +1,4 @@
+import 'package:ludo_rank/core/errors/user_message.dart';
 import 'package:flutter/material.dart';
 
 import 'package:ludo_rank/features/match_players/domain/entities/match_player.dart';
@@ -33,7 +34,7 @@ class MatchPlayerProvider extends ChangeNotifier {
         ..clear()
         ..addAll(result);
     } catch (e) {
-      _error = e.toString();
+      _error = userMessage(e, 'تعذر تحميل البيانات، حاول مرة تانية.');
     } finally {
       _isLoading = false;
       notifyListeners();

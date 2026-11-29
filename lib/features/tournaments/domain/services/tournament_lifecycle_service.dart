@@ -1,3 +1,4 @@
+import 'package:ludo_rank/core/errors/user_message.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
 import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
 import 'package:ludo_rank/features/matches/domain/repositories/match_repository.dart';
@@ -85,11 +86,11 @@ class TournamentLifecycleService {
     final tournament = await _load(tournamentId);
 
     if (gameMode != null && !tournament.gameModes.contains(gameMode)) {
-      throw StateError('نمط "${gameMode.name}" مش من أنماط البطولة دي.');
+      throw UserFacingError('نمط "${gameMode.name}" مش من أنماط البطولة دي.');
     }
 
     if (!TournamentStatusTransitions.isOpen(tournament.status)) {
-      throw StateError(switch (tournament.status) {
+      throw UserFacingError(switch (tournament.status) {
         TournamentStatus.finished =>
           'البطولة منتهية، لا يمكن إضافة مباريات جديدة.',
         TournamentStatus.cancelled =>
@@ -147,13 +148,15 @@ class TournamentLifecycleService {
       case null:
         break;
       case TournamentFinishBlocker.notRunning:
-        throw StateError('لا يمكن إنهاء بطولة غير جارية.');
+        throw UserFacingError('لا يمكن إنهاء بطولة غير جارية.');
       case TournamentFinishBlocker.noFinishedMatches:
-        throw StateError(
+        throw UserFacingError(
           'لا يمكن إنهاء البطولة قبل انتهاء مباراة واحدة على الأقل.',
         );
       case TournamentFinishBlocker.unfinishedMatches:
-        throw StateError('توجد مباريات لم تنته بعد. أنهِها أو ألغِها أولاً.');
+        throw UserFacingError(
+          'توجد مباريات لم تنته بعد. أنهِها أو ألغِها أولاً.',
+        );
     }
 
     return _transition(await _load(tournamentId), TournamentStatus.finished);

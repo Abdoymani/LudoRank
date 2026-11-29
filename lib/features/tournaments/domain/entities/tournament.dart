@@ -24,8 +24,6 @@ class Tournament extends Equatable {
 
   final TournamentStatus status;
 
-  final int rounds;
-
   final DateTime createdAt;
 
   final DateTime updatedAt;
@@ -38,7 +36,6 @@ class Tournament extends Equatable {
     required this.id,
     required this.name,
     required this.status,
-    required this.rounds,
     required this.createdAt,
     required this.updatedAt,
     this.gameModes = const {GameMode.fast},
@@ -52,7 +49,6 @@ class Tournament extends Equatable {
     String? id,
     String? name,
     TournamentStatus? status,
-    int? rounds,
     DateTime? createdAt,
     DateTime? updatedAt,
     Set<GameMode>? gameModes,
@@ -61,7 +57,6 @@ class Tournament extends Equatable {
       id: id ?? this.id,
       name: name ?? this.name,
       status: status ?? this.status,
-      rounds: rounds ?? this.rounds,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       gameModes: gameModes ?? this.gameModes,
@@ -73,7 +68,6 @@ class Tournament extends Equatable {
     id,
     name,
     status,
-    rounds,
     createdAt,
     updatedAt,
     gameModes,

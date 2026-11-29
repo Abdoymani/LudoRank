@@ -1,3 +1,4 @@
+import 'package:ludo_rank/core/errors/user_message.dart';
 import 'dart:async';
 import 'dart:math';
 
@@ -495,7 +496,7 @@ class MatchGameProvider extends ChangeNotifier {
 
       _matchStatus = createdSession.match.status;
     } catch (e) {
-      _error = e.toString();
+      _error = userMessage(e, 'تعذر بدء المباراة، حاول مرة تانية.');
     } finally {
       _setLoading(false);
     }
@@ -655,12 +656,12 @@ class MatchGameProvider extends ChangeNotifier {
         _isSavingSnapshot = false;
         _snapshotSaveFailed = true;
 
-        _error = 'تعذر حفظ حالة الرمية: $e';
+        _error = userMessage(e, 'تعذر حفظ الرمية. دوس "إعادة المحاولة".');
 
         notifyListeners();
       }
     } catch (e) {
-      _error = e.toString();
+      _error = userMessage(e, 'حصلت مشكلة في الرمية، جرّب تاني.');
       _pendingAutoMove = null;
 
       notifyListeners();
@@ -685,7 +686,7 @@ class MatchGameProvider extends ChangeNotifier {
       _error = null;
     } catch (e) {
       _snapshotSaveFailed = true;
-      _error = 'فشلت إعادة حفظ حالة الرمية: $e';
+      _error = userMessage(e, 'لسه مقدرناش نحفظ. جرّب تاني.');
     } finally {
       _isSavingSnapshot = false;
       notifyListeners();
@@ -938,7 +939,7 @@ class MatchGameProvider extends ChangeNotifier {
       } catch (e) {
         _isSavingSnapshot = false;
         _snapshotSaveFailed = true;
-        _error = 'تعذر حفظ حالة الحركة: $e';
+        _error = userMessage(e, 'تعذر حفظ الحركة. دوس "إعادة المحاولة".');
       }
 
       notifyListeners();
@@ -956,7 +957,7 @@ class MatchGameProvider extends ChangeNotifier {
         );
       }
     } catch (e) {
-      _error = e.toString();
+      _error = userMessage(e, 'حصلت مشكلة في الحركة، جرّب تاني.');
       notifyListeners();
     }
   }
@@ -1042,7 +1043,11 @@ class MatchGameProvider extends ChangeNotifier {
 
       _matchStatus = MatchStatus.finished;
     } catch (e) {
-      _error = e.toString();
+      _error = userMessage(
+        e,
+        'تعذر حفظ نتيجة المباراة. اخرج وادخل تاني من «كمّل» '
+        'والنتيجة هتتحفظ.',
+      );
     } finally {
       _setLoading(false);
     }

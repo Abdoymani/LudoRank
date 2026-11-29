@@ -7,6 +7,7 @@ import 'package:ludo_rank/core/audio/sound_controller.dart';
 import 'package:ludo_rank/core/settings/app_settings.dart';
 import 'package:ludo_rank/features/matches/domain/Use-cases/cancel_match.dart';
 import 'package:ludo_rank/features/tournaments/domain/services/tournament_lifecycle_service.dart';
+import 'package:ludo_rank/features/tournaments/domain/services/tournament_management_service.dart';
 
 import 'package:ludo_rank/core/database/database.dart';
 import 'package:ludo_rank/core/database/database_checkpointer.dart';
@@ -99,6 +100,10 @@ Future<void> initDependencies({
         p.join((await getApplicationDocumentsDirectory()).path, 'backups'),
       ),
     ),
+  );
+
+  sl.registerLazySingleton<TournamentManagementService>(
+    () => TournamentManagementService(sl<AppDatabase>()),
   );
 
   // UseCase

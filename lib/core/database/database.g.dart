@@ -594,15 +594,6 @@ class $TournamentsTable extends Tournaments
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _roundsMeta = const VerificationMeta('rounds');
-  @override
-  late final GeneratedColumn<int> rounds = GeneratedColumn<int>(
-    'rounds',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: true,
-  );
   static const VerificationMeta _statusMeta = const VerificationMeta('status');
   @override
   late final GeneratedColumn<String> status = GeneratedColumn<String>(
@@ -650,7 +641,6 @@ class $TournamentsTable extends Tournaments
   List<GeneratedColumn> get $columns => [
     id,
     name,
-    rounds,
     status,
     createdAt,
     updatedAt,
@@ -680,14 +670,6 @@ class $TournamentsTable extends Tournaments
       );
     } else if (isInserting) {
       context.missing(_nameMeta);
-    }
-    if (data.containsKey('rounds')) {
-      context.handle(
-        _roundsMeta,
-        rounds.isAcceptableOrUnknown(data['rounds']!, _roundsMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_roundsMeta);
     }
     if (data.containsKey('status')) {
       context.handle(
@@ -736,10 +718,6 @@ class $TournamentsTable extends Tournaments
         DriftSqlType.string,
         data['${effectivePrefix}name'],
       )!,
-      rounds: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}rounds'],
-      )!,
       status: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}status'],
@@ -768,7 +746,6 @@ class $TournamentsTable extends Tournaments
 class Tournament extends DataClass implements Insertable<Tournament> {
   final String id;
   final String name;
-  final int rounds;
   final String status;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -780,7 +757,6 @@ class Tournament extends DataClass implements Insertable<Tournament> {
   const Tournament({
     required this.id,
     required this.name,
-    required this.rounds,
     required this.status,
     required this.createdAt,
     required this.updatedAt,
@@ -791,7 +767,6 @@ class Tournament extends DataClass implements Insertable<Tournament> {
     final map = <String, Expression>{};
     map['id'] = Variable<String>(id);
     map['name'] = Variable<String>(name);
-    map['rounds'] = Variable<int>(rounds);
     map['status'] = Variable<String>(status);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
@@ -803,7 +778,6 @@ class Tournament extends DataClass implements Insertable<Tournament> {
     return TournamentsCompanion(
       id: Value(id),
       name: Value(name),
-      rounds: Value(rounds),
       status: Value(status),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
@@ -819,7 +793,6 @@ class Tournament extends DataClass implements Insertable<Tournament> {
     return Tournament(
       id: serializer.fromJson<String>(json['id']),
       name: serializer.fromJson<String>(json['name']),
-      rounds: serializer.fromJson<int>(json['rounds']),
       status: serializer.fromJson<String>(json['status']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
@@ -832,7 +805,6 @@ class Tournament extends DataClass implements Insertable<Tournament> {
     return <String, dynamic>{
       'id': serializer.toJson<String>(id),
       'name': serializer.toJson<String>(name),
-      'rounds': serializer.toJson<int>(rounds),
       'status': serializer.toJson<String>(status),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
@@ -843,7 +815,6 @@ class Tournament extends DataClass implements Insertable<Tournament> {
   Tournament copyWith({
     String? id,
     String? name,
-    int? rounds,
     String? status,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -851,7 +822,6 @@ class Tournament extends DataClass implements Insertable<Tournament> {
   }) => Tournament(
     id: id ?? this.id,
     name: name ?? this.name,
-    rounds: rounds ?? this.rounds,
     status: status ?? this.status,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -861,7 +831,6 @@ class Tournament extends DataClass implements Insertable<Tournament> {
     return Tournament(
       id: data.id.present ? data.id.value : this.id,
       name: data.name.present ? data.name.value : this.name,
-      rounds: data.rounds.present ? data.rounds.value : this.rounds,
       status: data.status.present ? data.status.value : this.status,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
@@ -874,7 +843,6 @@ class Tournament extends DataClass implements Insertable<Tournament> {
     return (StringBuffer('Tournament(')
           ..write('id: $id, ')
           ..write('name: $name, ')
-          ..write('rounds: $rounds, ')
           ..write('status: $status, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -885,14 +853,13 @@ class Tournament extends DataClass implements Insertable<Tournament> {
 
   @override
   int get hashCode =>
-      Object.hash(id, name, rounds, status, createdAt, updatedAt, gameModes);
+      Object.hash(id, name, status, createdAt, updatedAt, gameModes);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is Tournament &&
           other.id == this.id &&
           other.name == this.name &&
-          other.rounds == this.rounds &&
           other.status == this.status &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
@@ -902,7 +869,6 @@ class Tournament extends DataClass implements Insertable<Tournament> {
 class TournamentsCompanion extends UpdateCompanion<Tournament> {
   final Value<String> id;
   final Value<String> name;
-  final Value<int> rounds;
   final Value<String> status;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
@@ -911,7 +877,6 @@ class TournamentsCompanion extends UpdateCompanion<Tournament> {
   const TournamentsCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
-    this.rounds = const Value.absent(),
     this.status = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -921,7 +886,6 @@ class TournamentsCompanion extends UpdateCompanion<Tournament> {
   TournamentsCompanion.insert({
     required String id,
     required String name,
-    required int rounds,
     required String status,
     required DateTime createdAt,
     required DateTime updatedAt,
@@ -929,14 +893,12 @@ class TournamentsCompanion extends UpdateCompanion<Tournament> {
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        name = Value(name),
-       rounds = Value(rounds),
        status = Value(status),
        createdAt = Value(createdAt),
        updatedAt = Value(updatedAt);
   static Insertable<Tournament> custom({
     Expression<String>? id,
     Expression<String>? name,
-    Expression<int>? rounds,
     Expression<String>? status,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
@@ -946,7 +908,6 @@ class TournamentsCompanion extends UpdateCompanion<Tournament> {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (name != null) 'name': name,
-      if (rounds != null) 'rounds': rounds,
       if (status != null) 'status': status,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -958,7 +919,6 @@ class TournamentsCompanion extends UpdateCompanion<Tournament> {
   TournamentsCompanion copyWith({
     Value<String>? id,
     Value<String>? name,
-    Value<int>? rounds,
     Value<String>? status,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
@@ -968,7 +928,6 @@ class TournamentsCompanion extends UpdateCompanion<Tournament> {
     return TournamentsCompanion(
       id: id ?? this.id,
       name: name ?? this.name,
-      rounds: rounds ?? this.rounds,
       status: status ?? this.status,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -985,9 +944,6 @@ class TournamentsCompanion extends UpdateCompanion<Tournament> {
     }
     if (name.present) {
       map['name'] = Variable<String>(name.value);
-    }
-    if (rounds.present) {
-      map['rounds'] = Variable<int>(rounds.value);
     }
     if (status.present) {
       map['status'] = Variable<String>(status.value);
@@ -1012,7 +968,6 @@ class TournamentsCompanion extends UpdateCompanion<Tournament> {
     return (StringBuffer('TournamentsCompanion(')
           ..write('id: $id, ')
           ..write('name: $name, ')
-          ..write('rounds: $rounds, ')
           ..write('status: $status, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -2962,7 +2917,6 @@ typedef $$TournamentsTableCreateCompanionBuilder =
     TournamentsCompanion Function({
       required String id,
       required String name,
-      required int rounds,
       required String status,
       required DateTime createdAt,
       required DateTime updatedAt,
@@ -2973,7 +2927,6 @@ typedef $$TournamentsTableUpdateCompanionBuilder =
     TournamentsCompanion Function({
       Value<String> id,
       Value<String> name,
-      Value<int> rounds,
       Value<String> status,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
@@ -3042,11 +2995,6 @@ class $$TournamentsTableFilterComposer
 
   ColumnFilters<String> get name => $composableBuilder(
     column: $table.name,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<int> get rounds => $composableBuilder(
-    column: $table.rounds,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3140,11 +3088,6 @@ class $$TournamentsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get rounds => $composableBuilder(
-    column: $table.rounds,
-    builder: (column) => ColumnOrderings(column),
-  );
-
   ColumnOrderings<String> get status => $composableBuilder(
     column: $table.status,
     builder: (column) => ColumnOrderings(column),
@@ -3180,9 +3123,6 @@ class $$TournamentsTableAnnotationComposer
 
   GeneratedColumn<String> get name =>
       $composableBuilder(column: $table.name, builder: (column) => column);
-
-  GeneratedColumn<int> get rounds =>
-      $composableBuilder(column: $table.rounds, builder: (column) => column);
 
   GeneratedColumn<String> get status =>
       $composableBuilder(column: $table.status, builder: (column) => column);
@@ -3278,7 +3218,6 @@ class $$TournamentsTableTableManager
               ({
                 Value<String> id = const Value.absent(),
                 Value<String> name = const Value.absent(),
-                Value<int> rounds = const Value.absent(),
                 Value<String> status = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -3287,7 +3226,6 @@ class $$TournamentsTableTableManager
               }) => TournamentsCompanion(
                 id: id,
                 name: name,
-                rounds: rounds,
                 status: status,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -3298,7 +3236,6 @@ class $$TournamentsTableTableManager
               ({
                 required String id,
                 required String name,
-                required int rounds,
                 required String status,
                 required DateTime createdAt,
                 required DateTime updatedAt,
@@ -3307,7 +3244,6 @@ class $$TournamentsTableTableManager
               }) => TournamentsCompanion.insert(
                 id: id,
                 name: name,
-                rounds: rounds,
                 status: status,
                 createdAt: createdAt,
                 updatedAt: updatedAt,

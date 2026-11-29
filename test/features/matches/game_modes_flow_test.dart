@@ -194,8 +194,8 @@ void main() {
       raw.execute('ALTER TABLE tournaments DROP COLUMN game_modes');
       raw.execute('ALTER TABLE matches DROP COLUMN game_mode');
       raw.execute(
-        "INSERT INTO tournaments (id, name, rounds, status, created_at, "
-        "updated_at) VALUES ('t1', 'قديمة', 1, 'running', 0, 0)",
+        "INSERT INTO tournaments (id, name, status, created_at, "
+        "updated_at) VALUES ('t1', 'قديمة', 'running', 0, 0)",
       );
       raw.execute(
         "INSERT INTO matches (id, tournament_id, match_number, status, "
@@ -214,7 +214,7 @@ void main() {
       expect(match.gameMode, 'fast');
 
       final version = await db.customSelect('PRAGMA user_version').getSingle();
-      expect(version.read<int>('user_version'), 7);
+      expect(version.read<int>('user_version'), fresh.schemaVersion);
     });
   });
 }

@@ -38,7 +38,7 @@ class AppDatabase extends _$AppDatabase {
   /// Constructor used by database migration tests.
   AppDatabase.forTesting(super.executor);
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   /// Writes every committed change from the WAL file into the main file
   /// and empties the WAL (see DatabaseCheckpointer).
@@ -119,6 +119,12 @@ class AppDatabase extends _$AppDatabase {
     if (from < 7) {
       await _addColumnIfMissing(m, tournaments, tournaments.gameModes);
       await _addColumnIfMissing(m, matches, matches.gameMode);
+    }
+
+    // Migration 7 -> 8: tournaments.rounds is gone (it was asked for but
+    // never used). Rebuilding the table from its definition drops it.
+    if (from < 8 && await _hasColumn('tournaments', 'rounds')) {
+      await m.alterTable(TableMigration(tournaments));
     }
   }
 

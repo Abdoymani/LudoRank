@@ -17,7 +17,6 @@ void main() {
         TournamentsCompanion.insert(
           id: id,
           name: id,
-          rounds: 1,
           status: 'draft',
           createdAt: createdAt,
           updatedAt: createdAt,

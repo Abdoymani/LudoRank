@@ -31,7 +31,6 @@ void main() {
             TournamentsCompanion.insert(
               id: id,
               name: id,
-              rounds: 3,
               status: status,
               createdAt: _now,
               updatedAt: _now,

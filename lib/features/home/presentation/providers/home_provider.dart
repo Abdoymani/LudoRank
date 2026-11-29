@@ -1,3 +1,4 @@
+import 'package:ludo_rank/core/errors/user_message.dart';
 import 'package:flutter/material.dart';
 
 import 'package:ludo_rank/features/home/domain/entities/dashboard_summary.dart';
@@ -28,7 +29,7 @@ class HomeProvider extends ChangeNotifier {
 
       _dashboard = await getDashboard();
     } catch (e) {
-      _error = e.toString();
+      _error = userMessage(e, 'تعذر تحميل الصفحة الرئيسية، حاول مرة تانية.');
     } finally {
       _isLoading = false;
       notifyListeners();

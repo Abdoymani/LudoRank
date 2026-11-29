@@ -1,3 +1,4 @@
+import 'package:ludo_rank/core/errors/user_message.dart';
 import 'package:flutter/material.dart';
 import 'package:ludo_rank/features/players/domain/exceptions/duplicate_player_name_exception.dart';
 
@@ -73,7 +74,7 @@ class PlayerProvider extends ChangeNotifier {
         _stats = const {};
       }
     } catch (e) {
-      _error = e.toString();
+      _error = userMessage(e, 'تعذر تحميل اللاعبين، حاول مرة تانية.');
     } finally {
       _isLoading = false;
 
@@ -150,7 +151,7 @@ class PlayerProvider extends ChangeNotifier {
 
       await loadPlayers();
     } catch (e) {
-      _error = e.toString();
+      _error = userMessage(e, 'تعذر مسح اللاعب، حاول مرة تانية.');
 
       _isLoading = false;
 

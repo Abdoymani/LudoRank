@@ -1,3 +1,4 @@
+import 'package:ludo_rank/core/errors/user_message.dart';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -214,9 +215,11 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('فشل إنشاء المباراة: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(userMessage(e, 'تعذر إنشاء المباراة، حاول مرة تانية.')),
+        ),
+      );
     } finally {
       if (mounted) {
         setState(() {
