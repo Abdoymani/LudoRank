@@ -55,6 +55,7 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
 
   /// The tournament's allowed modes (null while loading).
   Set<GameMode>? _allowedModes;
+  bool _modesLoadFailed = false;
 
   /// The match's mode: set automatically when the tournament allows one
   /// mode, otherwise null until the user picks one.
@@ -70,21 +71,24 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
   }
 
   Future<void> _loadGameModes() async {
-    Set<GameMode> modes;
+    if (_modesLoadFailed) setState(() => _modesLoadFailed = false);
+
+    Set<GameMode>? modes;
     try {
       final tournament = await sl<TournamentRepository>().getTournamentById(
         widget.tournamentId,
       );
-      modes = tournament?.gameModes ?? {GameMode.defaultMode};
+      modes = tournament?.gameModes;
     } catch (e) {
       debugPrint('Tournament game modes load failed: $e');
-      modes = {GameMode.defaultMode};
     }
 
     if (!mounted) return;
     setState(() {
+      // No guessing on failure: the match waits until the real modes load.
+      _modesLoadFailed = modes == null;
       _allowedModes = modes;
-      _gameMode = modes.length == 1 ? modes.single : null;
+      _gameMode = modes != null && modes.length == 1 ? modes.single : null;
     });
   }
 
@@ -331,6 +335,8 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
 
                 _GameModeSection(
                   allowed: _allowedModes,
+                  loadFailed: _modesLoadFailed,
+                  onRetry: _loadGameModes,
                   selected: _gameMode,
                   onChanged: (mode) => setState(() => _gameMode = mode),
                 ),
@@ -516,11 +522,15 @@ class _PlayersCountButton extends StatelessWidget {
 /// mode, a required choice when it allows several.
 class _GameModeSection extends StatelessWidget {
   final Set<GameMode>? allowed;
+  final bool loadFailed;
+  final VoidCallback onRetry;
   final GameMode? selected;
   final ValueChanged<GameMode> onChanged;
 
   const _GameModeSection({
     required this.allowed,
+    required this.loadFailed,
+    required this.onRetry,
     required this.selected,
     required this.onChanged,
   });
@@ -528,7 +538,23 @@ class _GameModeSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final modes = allowed;
-    if (modes == null) return const SizedBox.shrink();
+    if (modes == null) {
+      if (!loadFailed) return const SizedBox.shrink();
+      final theme = Theme.of(context);
+      return Row(
+        children: [
+          Expanded(
+            child: Text(
+              'معرفناش نحمّل أنماط البطولة.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.error,
+              ),
+            ),
+          ),
+          TextButton(onPressed: onRetry, child: const Text('حاول تاني')),
+        ],
+      );
+    }
 
     if (modes.length > 1) {
       return GameModeChoice(

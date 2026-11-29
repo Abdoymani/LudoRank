@@ -121,6 +121,14 @@ class MatchGameStateValidator {
       _fail('قواعد المباراة في Snapshot غير صالحة.');
     }
 
+    final mode = match.gameMode;
+    if (mode == null) {
+      _fail('نمط المباراة غير معروف.');
+    }
+    if (state.rules != mode.rules) {
+      _fail('قواعد Snapshot لا تطابق نمط المباراة.');
+    }
+
     if (state.players.length != match.playersCount) {
       _fail('عدد لاعبي Snapshot لا يطابق عدد لاعبي المباراة.');
     }

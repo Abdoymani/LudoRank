@@ -5,6 +5,7 @@ import 'package:ludo_rank/features/ludo_game/domain/entities/ludo_player.dart';
 import 'package:ludo_rank/features/ludo_game/domain/entities/ludo_token.dart';
 import 'package:ludo_rank/features/ludo_game/domain/entities/position.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/ludo_game_state.dart';
+import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
 import 'package:ludo_rank/features/ludo_game/domain/rules/game_rules.dart';
 import 'package:ludo_rank/features/ludo_game/domain/services/ludo_game_engine.dart';
 import 'package:ludo_rank/features/match_players/domain/entities/match_player.dart';
@@ -88,13 +89,18 @@ void main() {
     expect(_verdict(state), isNotNull);
   });
 
+  test('rules that differ from the match\'s mode are rejected', () {
+    final state = started(GameRules.hunter);
+    expect(_verdict(state, modeId: 'fast'), contains('نمط المباراة'));
+  });
+
   test('a capture count above the rules is rejected', () {
     final state = withA(started(GameRules.fast), captures: 2);
     expect(_verdict(state), contains('أكلات'));
   });
 }
 
-String? _verdict(LudoGameState s) {
+String? _verdict(LudoGameState s, {String? modeId}) {
   final now = DateTime(2026);
   try {
     const MatchGameStateValidator().validate(
@@ -105,6 +111,7 @@ String? _verdict(LudoGameState s) {
         status: MatchStatus.playing,
         createdAt: now,
         updatedAt: now,
+        gameModeId: modeId ?? GameMode.forRules(s.rules)!.id,
       ),
       matchPlayers: [
         for (final p in s.players)
