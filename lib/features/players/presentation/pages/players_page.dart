@@ -12,6 +12,8 @@ import '../../domain/entities/player.dart';
 
 import 'package:ludo_rank/shared/widgets/app_ui.dart';
 import 'package:ludo_rank/features/players/presentation/widgets/add_player_dialog.dart';
+import 'package:ludo_rank/features/players/domain/services/player_insights_service.dart';
+import 'package:ludo_rank/features/players/presentation/widgets/player_stats_sheet.dart';
 import 'package:ludo_rank/shared/widgets/app_empty_state.dart';
 import 'package:ludo_rank/shared/widgets/app_error_widget.dart';
 import 'package:ludo_rank/shared/widgets/app_loading.dart';
@@ -170,7 +172,26 @@ class _PlayersPageState extends State<PlayersPage> {
                       ],
                     ),
             ),
-            trailing: const Icon(Icons.edit_outlined, size: 20),
+            trailing: stats.matches == 0
+                ? const Icon(Icons.edit_outlined, size: 20)
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        key: ValueKey('player-stats-${player.id}'),
+                        tooltip: 'إحصائيات',
+                        icon: const Icon(Icons.bar_chart_rounded),
+                        onPressed: () => showPlayerStatsSheet(
+                          context,
+                          player: player,
+                          load: () =>
+                              sl<PlayerInsightsService>().load(player.id),
+                          nameOf: provider.getPlayerName,
+                        ),
+                      ),
+                      const Icon(Icons.edit_outlined, size: 20),
+                    ],
+                  ),
           ),
         );
       },

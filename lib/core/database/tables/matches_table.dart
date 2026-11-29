@@ -44,6 +44,17 @@ class Matches extends Table {
   /// matches are Fast. Declared last (ALTER TABLE ADD COLUMN appends).
   TextColumn get gameMode => text().withDefault(const Constant('fast'))();
 
+  /// Optional length limit (schema 9): full rounds, or minutes of play.
+  /// Null = no limit.
+  IntColumn get limitRounds => integer().nullable()();
+
+  IntColumn get limitMinutes => integer().nullable()();
+
+  /// The match log, written when the match finishes (schema 9): rounds,
+  /// turns, play time, whether the limit ended it, and its notable
+  /// moments. Null for matches finished before.
+  TextColumn get summaryJson => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }

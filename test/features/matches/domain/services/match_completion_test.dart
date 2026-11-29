@@ -12,6 +12,7 @@ import 'package:ludo_rank/features/ludo_game/domain/models/turn_state.dart';
 import 'package:ludo_rank/features/match_players/data/repositories/match_player_repository_impl.dart';
 import 'package:ludo_rank/features/match_players/domain/entities/match_player.dart';
 import 'package:ludo_rank/features/matches/data/repositories/match_game_state_repository_impl.dart';
+import 'package:ludo_rank/features/matches/data/repositories/match_record_repository_impl.dart';
 import 'package:ludo_rank/features/matches/data/repositories/match_repository_impl.dart';
 import 'package:ludo_rank/features/matches/domain/Use-cases/create_match.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match.dart';
@@ -80,6 +81,7 @@ void main() {
       matchPlayerRepository: matchPlayers,
       gameStateRepository: gameStates,
       transactionRunner: DriftTransactionRunner(database),
+      recordRepository: MatchRecordRepositoryImpl(database),
     );
 
     final players = PlayerRepositoryImpl(database.playerDao);
@@ -211,6 +213,58 @@ void main() {
       'm1',
     )).map((p) => p.points).toList()..sort();
     expect(points, [1, 2, 3]);
+  });
+
+  test('completion stores the match log and the counts per player', () async {
+    matches.crash = false;
+    final session = await finishedSession();
+    final record = session.engine.state.record;
+
+    await service.completeMatch(session);
+
+    final summary = await MatchRecordRepositoryImpl(database).getSummary('m1');
+    expect(summary, isNotNull);
+    expect(summary!.rounds, record.rounds);
+    expect(summary.events, record.events);
+    expect(summary.endedByLimit, isFalse);
+    expect(summary.tallies.keys.toSet(), names.keys.toSet());
+    for (final id in names.keys) {
+      expect(summary.tallies[id], record.tallyOf(id));
+    }
+  });
+
+  test('a crash while saving the result stores no log either', () async {
+    final session = await finishedSession();
+    await expectLater(service.completeMatch(session), throwsStateError);
+    expect(await MatchRecordRepositoryImpl(database).getSummary('m1'), isNull);
+    final stats = await database.select(database.matchPlayerStats).get();
+    expect(stats, isEmpty);
+  });
+
+  test('a match with a rounds limit ends by it and saves every rank', () async {
+    matches.crash = false;
+    await database.customStatement(
+      "UPDATE matches SET limit_rounds = 4 WHERE id = 'm1'",
+    );
+    final session = await service.startMatch(
+      matchId: 'm1',
+      playerNames: names,
+      random: Random(3),
+    );
+    expect(session.engine.state.limit.rounds, 4);
+    playToEnd(session);
+    expect(session.engine.state.endedByLimit, isTrue);
+
+    await service.completeMatch(session);
+
+    expect((await matches.getById('m1'))!.status, MatchStatus.finished);
+    final ranks = (await matchPlayers.getMatchPlayers(
+      'm1',
+    )).map((p) => p.rank).toList()..sort();
+    expect(ranks, [1, 2, 3]);
+    final summary = await MatchRecordRepositoryImpl(database).getSummary('m1');
+    expect(summary!.endedByLimit, isTrue);
+    expect(summary.limit.rounds, 4);
   });
 
   test('completeMatchFromResult rolls back points when the status write '

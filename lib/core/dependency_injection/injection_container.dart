@@ -1,3 +1,4 @@
+import 'package:ludo_rank/features/players/domain/services/player_insights_service.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -27,6 +28,8 @@ import 'package:ludo_rank/features/match_players/domain/repositories/match_playe
 import 'package:ludo_rank/features/match_players/presentation/providers/match_player_provider.dart';
 import 'package:ludo_rank/features/matches/data/repositories/match_game_state_repository_impl.dart';
 import 'package:ludo_rank/features/matches/domain/repositories/match_game_state_repository.dart';
+import 'package:ludo_rank/features/matches/data/repositories/match_record_repository_impl.dart';
+import 'package:ludo_rank/features/matches/domain/repositories/match_record_repository.dart';
 import 'package:ludo_rank/features/matches/domain/services/match_game_service.dart';
 import 'package:ludo_rank/features/matches/presentation/providers/match_game_provider.dart';
 
@@ -102,6 +105,9 @@ Future<void> initDependencies({
     ),
   );
 
+  sl.registerLazySingleton<PlayerInsightsService>(
+    () => PlayerInsightsService(sl<AppDatabase>()),
+  );
   sl.registerLazySingleton<TournamentManagementService>(
     () => TournamentManagementService(sl<AppDatabase>()),
   );
@@ -168,8 +174,13 @@ Future<void> initDependencies({
     () => HomeRepositoryImpl(sl<HomeDao>()),
   );
 
+  sl.registerLazySingleton<MatchRecordRepository>(
+    () => MatchRecordRepositoryImpl(sl<AppDatabase>()),
+  );
+
   sl.registerLazySingleton<MatchGameService>(
     () => MatchGameService(
+      recordRepository: sl<MatchRecordRepository>(),
       matchRepository: sl<MatchRepository>(),
       matchPlayerRepository: sl<MatchPlayerRepository>(),
       gameStateRepository: sl<MatchGameStateRepository>(),

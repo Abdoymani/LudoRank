@@ -19,6 +19,7 @@ import 'package:ludo_rank/features/tournaments/domain/entities/tournament.dart';
 import 'package:ludo_rank/features/tournaments/domain/services/tournament_lifecycle_service.dart';
 import 'package:ludo_rank/features/tournaments/presentation/providers/tournament_provider.dart';
 import 'package:ludo_rank/features/tournaments/presentation/providers/tournament_standings_provider.dart';
+import 'package:ludo_rank/features/tournaments/presentation/widgets/share_results.dart';
 import 'package:ludo_rank/features/tournaments/presentation/widgets/tournament_card.dart';
 import 'package:ludo_rank/shared/widgets/app_scaffold.dart';
 
@@ -245,6 +246,38 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
       ),
     );
     return confirmed == true && mounted;
+  }
+
+  /// Share the standings (or the champion) as a picture or text, once a
+  /// match has finished.
+  Widget _buildShareButton() {
+    return ListenableBuilder(
+      listenable: Listenable.merge([tournamentProvider, standingsProvider]),
+      builder: (context, _) {
+        final snapshot = standingsProvider.snapshot;
+        final tournament = tournamentProvider.currentTournament;
+        final ready =
+            snapshot != null &&
+            tournament != null &&
+            snapshot.completedMatches > 0 &&
+            snapshot.standings.isNotEmpty;
+        return IconButton(
+          key: const ValueKey('share-results'),
+          tooltip: 'مشاركة النتيجة',
+          icon: const Icon(Icons.share_rounded),
+          onPressed: !ready
+              ? null
+              : () => showShareResultsDialog(
+                  context,
+                  tournamentName: tournament.name,
+                  finished: tournament.status == TournamentStatus.finished,
+                  completedMatches: snapshot.completedMatches,
+                  standings: snapshot.standings,
+                  nameOf: playerProvider.getPlayerName,
+                ),
+        );
+      },
+    );
   }
 
   Widget _buildMenu() {
@@ -949,7 +982,7 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
   Widget build(BuildContext context) {
     return AppScaffold(
       title: 'تفاصيل البطولة',
-      actions: [_buildMenu()],
+      actions: [_buildShareButton(), _buildMenu()],
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         child: Column(

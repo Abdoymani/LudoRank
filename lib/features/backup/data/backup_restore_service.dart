@@ -157,6 +157,7 @@ class BackupRestoreService {
     db.tournamentPlayers,
     db.matches,
     db.matchPlayers,
+    db.matchPlayerStats,
   ];
 
   // ==========================================================
@@ -376,6 +377,14 @@ class BackupRestoreService {
         [
           for (final json in list('matchPlayers'))
             MatchPlayer.fromJson(json, serializer: serializer),
+        ],
+      ));
+      // Exports before schema 9 have no per-player match stats.
+      rows.add((
+        db.matchPlayerStats,
+        [
+          for (final json in list('matchPlayerStats'))
+            MatchPlayerStatsData.fromJson(json, serializer: serializer),
         ],
       ));
 

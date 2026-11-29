@@ -49,6 +49,41 @@ void main() {
     expect(await db.select(db.matches).get(), hasLength(1));
     expect(await db.customSelect('PRAGMA foreign_key_check').get(), isEmpty);
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 8);
+    expect(version.read<int>('user_version'), db.schemaVersion);
+  });
+
+  test('schema 8 -> 9 adds the match limit, log and stats table', () async {
+    final dir = await Directory.systemTemp.createTemp('ludorank_v9_');
+    addTearDown(() => dir.delete(recursive: true));
+    final path = '${dir.path}/app.db';
+
+    final fresh = AppDatabase.forTesting(NativeDatabase(File(path)));
+    await fresh.customSelect('SELECT 1').get();
+    await fresh.close();
+    final raw = sqlite.sqlite3.open(path);
+    raw.execute('DROP TABLE match_player_stats');
+    raw.execute('ALTER TABLE matches DROP COLUMN limit_rounds');
+    raw.execute('ALTER TABLE matches DROP COLUMN limit_minutes');
+    raw.execute('ALTER TABLE matches DROP COLUMN summary_json');
+    raw.execute(
+      "INSERT INTO tournaments (id, name, status, created_at, updated_at) "
+      "VALUES ('t1', 'كأس', 'running', 0, 0)",
+    );
+    raw.execute(
+      "INSERT INTO matches (id, tournament_id, match_number, status, "
+      "created_at, updated_at, players_count) "
+      "VALUES ('m1', 't1', 1, 'finished', 0, 0, 2)",
+    );
+    raw.execute('PRAGMA user_version = 8');
+    raw.close();
+
+    final db = AppDatabase.forTesting(NativeDatabase(File(path)));
+    addTearDown(db.close);
+
+    final match = await db.select(db.matches).getSingle();
+    expect(match.limitRounds, isNull);
+    expect(match.limitMinutes, isNull);
+    expect(match.summaryJson, isNull);
+    expect(await db.select(db.matchPlayerStats).get(), isEmpty);
   });
 }

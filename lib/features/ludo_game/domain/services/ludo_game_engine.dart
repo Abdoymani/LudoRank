@@ -10,6 +10,7 @@ import '../entities/position.dart';
 import '../models/available_rolls.dart';
 import '../models/dice_roll.dart';
 import '../models/game_result.dart';
+import '../models/match_record.dart';
 import '../models/ludo_game_state.dart';
 import '../models/move_option.dart';
 import '../models/turn_state.dart';
@@ -228,6 +229,17 @@ class LudoGameEngine {
     final roll = DiceRoll(value: value, sequence: sequence);
     _lastRolledValue = value;
 
+    final roller = _state.currentPlayer.playerId;
+    _record(
+      (r) => r.updateTally(
+        roller,
+        (t) => t.copyWith(
+          rolls: t.rolls + 1,
+          sixes: t.sixes + (value == 6 ? 1 : 0),
+        ),
+      ),
+    );
+
     final updatedRolls = [...turn.rolls, roll];
 
     // ==========================================================
@@ -241,6 +253,15 @@ class LudoGameEngine {
     // ==========================================================
 
     if (sixRollCount >= 3) {
+      _record(
+        (r) => r.addEvent(
+          MatchEvent(
+            type: MatchEventType.threeSixes,
+            turn: r.turns,
+            playerId: roller,
+          ),
+        ),
+      );
       _state = _state.copyWith(
         turnState: turn.copyWith(
           rolls: updatedRolls,
@@ -412,6 +433,9 @@ class LudoGameEngine {
     _lastMoveWasCapture = false;
     _lastMoveEarnedHomeBonus = false;
 
+    final mover = _state.currentPlayer.playerId;
+    final homeBefore = _state.finishedTokensOf(_state.currentPlayer);
+
     // ==========================================================
     // EXECUTE ACTUAL MOVE
     // ==========================================================
@@ -430,6 +454,20 @@ class LudoGameEngine {
 
     final updatedPlayer = _state.currentPlayer;
 
+    if (_state.finishedTokensOf(updatedPlayer) > homeBefore) {
+      _record(
+        (r) => r
+            .updateTally(mover, (t) => t.copyWith(tokensHome: t.tokensHome + 1))
+            .addEvent(
+              MatchEvent(
+                type: MatchEventType.tokenHome,
+                turn: r.turns,
+                playerId: mover,
+              ),
+            ),
+      );
+    }
+
     // ==========================================================
     // PLAYER FINISH
     // ==========================================================
@@ -445,6 +483,15 @@ class LudoGameEngine {
 
       // تسجيل Rank الحقيقي للاعب الذي وصل Finish.
       _registerPlayerFinished(updatedPlayer.playerId);
+      _record(
+        (r) => r.addEvent(
+          MatchEvent(
+            type: MatchEventType.playerFinished,
+            turn: r.turns,
+            playerId: mover,
+          ),
+        ),
+      );
     }
 
     // ==========================================================
@@ -1047,6 +1094,27 @@ class LudoGameEngine {
 
       _state = _state.copyWith(players: updatedPlayers);
 
+      final defender = player.playerId;
+      _record(
+        (r) => r
+            .updateTally(
+              attackerPlayerId,
+              (t) => t.copyWith(captures: t.captures + 1),
+            )
+            .updateTally(
+              defender,
+              (t) => t.copyWith(timesCaptured: t.timesCaptured + 1),
+            )
+            .addEvent(
+              MatchEvent(
+                type: MatchEventType.capture,
+                turn: r.turns,
+                playerId: attackerPlayerId,
+                otherPlayerId: defender,
+              ),
+            ),
+      );
+
       return true;
     }
 
@@ -1185,6 +1253,20 @@ class LudoGameEngine {
         continue;
       }
 
+      // Back to an earlier seat: every remaining player had a turn.
+      final roundDone = nextIndex <= _state.currentPlayerIndex;
+      _record(
+        (r) => r.copyWith(
+          turns: r.turns + 1,
+          rounds: roundDone ? r.rounds + 1 : r.rounds,
+        ),
+      );
+
+      if (_state.limitReached) {
+        _endByLimit();
+        return _state;
+      }
+
       _state = _state.copyWith(
         currentPlayerIndex: nextIndex,
         turnState: TurnState.initial(nextPlayer.playerId),
@@ -1205,6 +1287,61 @@ class LudoGameEngine {
     _lastMoveWasCapture = false;
 
     return _state;
+  }
+
+  // ============================================================
+  // MATCH RECORD / LENGTH LIMIT
+  // ============================================================
+
+  void _record(MatchRecord Function(MatchRecord record) update) {
+    _state = _state.copyWith(record: update(_state.record));
+  }
+
+  /// Counts [seconds] more of play toward a time limit. When the limit is
+  /// reached the match ends at the end of the current turn.
+  void addPlayTime(int seconds) {
+    if (seconds <= 0 || !_state.isStarted || _state.isFinished) return;
+    _record((r) => r.copyWith(playSeconds: r.playSeconds + seconds));
+  }
+
+  /// Ends the match because the length limit was reached. Players who did
+  /// not finish are ranked by progress in [getResult].
+  void _endByLimit() {
+    _record(
+      (r) => r.addEvent(
+        MatchEvent(type: MatchEventType.limitReached, turn: r.turns),
+      ),
+    );
+    _state = _state.copyWith(
+      isFinished: true,
+      endedByLimit: true,
+      turnState: _state.turnState.copyWith(
+        availableRolls: const AvailableRolls(),
+        phase: TurnPhase.completed,
+      ),
+    );
+    _lastMoveWasCapture = false;
+    _lastMoveEarnedHomeBonus = false;
+  }
+
+  /// How far [player] got: tokens home first, then the distance of their
+  /// best tokens (as many as the mode needs to finish). Higher is better.
+  (int, int) progressOf(LudoPlayer player) {
+    final distances =
+        player.tokens
+            .map(
+              (token) => token.isFinished
+                  ? LudoPath.totalLength
+                  : token.isInitial
+                  ? 0
+                  : token.positionInPath + 1,
+            )
+            .toList()
+          ..sort((a, b) => b.compareTo(a));
+    final best = distances
+        .take(_state.rules.tokensToFinish)
+        .fold<int>(0, (sum, d) => sum + d);
+    return (_state.finishedTokensOf(player), best);
   }
 
   // ============================================================
@@ -1339,7 +1476,20 @@ class LudoGameEngine {
     if (_state.isFinished) {
       var nextRank = results.length + 1;
 
-      for (final player in _state.players) {
+      final remaining = _state.players
+          .where((player) => !rankedPlayerIds.contains(player.playerId))
+          .toList();
+      if (_state.endedByLimit) {
+        remaining.sort((a, b) {
+          final pa = progressOf(a);
+          final pb = progressOf(b);
+          if (pa.$1 != pb.$1) return pb.$1.compareTo(pa.$1);
+          if (pa.$2 != pb.$2) return pb.$2.compareTo(pa.$2);
+          return a.seat.compareTo(b.seat);
+        });
+      }
+
+      for (final player in remaining) {
         if (rankedPlayerIds.contains(player.playerId)) {
           continue;
         }

@@ -23,6 +23,7 @@ import 'package:ludo_rank/features/match_players/domain/entities/match_player.da
 import '../../domain/entities/match.dart';
 import '../../domain/entities/match_status.dart';
 import '../../domain/services/match_game_service.dart';
+import 'package:ludo_rank/features/ludo_game/domain/models/match_record.dart';
 import '../../domain/services/match_game_session.dart';
 import 'package:ludo_rank/features/ludo_game/domain/entities/ludo_token.dart';
 import 'package:ludo_rank/features/ludo_game/domain/entities/position.dart';
@@ -151,8 +152,73 @@ class MatchGameProvider extends ChangeNotifier {
     super.notifyListeners();
   }
 
+  // ============================================================
+  // LENGTH LIMIT CLOCK
+  // ============================================================
+
+  Timer? _clock;
+  bool _clockWanted = false;
+
+  /// Seconds of play counted toward a time limit, for the limit chip
+  /// (updated every second without rebuilding the whole screen).
+  final ValueNotifier<int> playSeconds = ValueNotifier<int>(0);
+
+  /// The match length limit, if any.
+  MatchLimit get limit => _session?.state.limit ?? MatchLimit.none;
+
+  /// Full rounds played so far.
+  int get roundsPlayed => _session?.state.record.rounds ?? 0;
+
+  /// The limit was reached: this turn is the last one.
+  bool get isLastTurn {
+    final state = _session?.state;
+    return state != null && !state.isFinished && state.limitReached;
+  }
+
+  /// Whether the match ended because its limit was reached.
+  bool get endedByLimit => _session?.state.endedByLimit ?? false;
+
+  /// The page calls this when it is shown or hidden (app in the
+  /// background, pause sheet open). Time counts only while it runs.
+  void setClockRunning(bool running) {
+    _clockWanted = running;
+    _syncClock();
+  }
+
+  void _syncClock() {
+    final session = _session;
+    final shouldRun =
+        _clockWanted &&
+        !_disposed &&
+        session != null &&
+        session.state.limit.minutes != null &&
+        !session.isFinished;
+    if (shouldRun && _clock == null) {
+      _clock = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+    } else if (!shouldRun && _clock != null) {
+      _clock!.cancel();
+      _clock = null;
+    }
+  }
+
+  void _tick() {
+    final session = _session;
+    if (session == null || session.isFinished) {
+      _syncClock();
+      return;
+    }
+    final wasReached = session.state.limitReached;
+    session.engine.addPlayTime(1);
+    playSeconds.value = session.state.record.playSeconds;
+    // The last turn starts: show it once.
+    if (!wasReached && session.state.limitReached) notifyListeners();
+  }
+
   @override
   void dispose() {
+    _clock?.cancel();
+    _clock = null;
+    playSeconds.dispose();
     _disposed = true;
     checkpointer?.removePendingSaveWaiter(waitForPendingSave);
     _rollNoticeTimer?.cancel();
@@ -495,6 +561,8 @@ class MatchGameProvider extends ChangeNotifier {
       _session = createdSession;
 
       _matchStatus = createdSession.match.status;
+      playSeconds.value = createdSession.state.record.playSeconds;
+      _syncClock();
     } catch (e) {
       _error = userMessage(e, 'تعذر بدء المباراة، حاول مرة تانية.');
     } finally {
@@ -539,6 +607,8 @@ class MatchGameProvider extends ChangeNotifier {
 
       _session = restoredSession;
       _matchStatus = restoredSession.match.status;
+      playSeconds.value = restoredSession.state.record.playSeconds;
+      _syncClock();
 
       // The match may have been left right after a roll with only one legal
       // move; restore the automatic move so the board doesn't look frozen.
@@ -617,6 +687,17 @@ class MatchGameProvider extends ChangeNotifier {
         GameSoundEvents.forRoll(stateBeforeRoll, currentSession.engine.state),
       );
       _startDiceAnimation(stateBeforeRoll, currentSession);
+
+      // The turn passed without a move and the length limit was reached:
+      // the match ends here.
+      if (currentSession.isFinished) {
+        notifyListeners();
+        if (_matchStatus != MatchStatus.finished) {
+          await _completeFinishedMatch();
+        }
+        _syncClock();
+        return;
+      }
 
       // الحركة الوحيدة تتنفذ تلقائيًا، لكن بعد ما اللاعب يشوف النرد.
       final legalMoves = availableMoves;
@@ -1042,6 +1123,7 @@ class MatchGameProvider extends ChangeNotifier {
         ..addAll(updatedPlayers);
 
       _matchStatus = MatchStatus.finished;
+      _syncClock();
     } catch (e) {
       _error = userMessage(
         e,
