@@ -1,4 +1,7 @@
 import 'package:go_router/go_router.dart';
+import 'package:ludo_rank/core/audio/sound_controller.dart';
+import 'package:ludo_rank/core/audio/ui_sounds.dart';
+import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
 import 'package:ludo_rank/features/splash/presentation/pages/splash_page.dart';
 import 'package:ludo_rank/features/players/presentation/pages/players_page.dart';
 
@@ -16,6 +19,14 @@ final GoRouter appRouter = createAppRouter();
 GoRouter createAppRouter({String initialLocation = AppRoutes.splash}) =>
     GoRouter(
       initialLocation: initialLocation,
+
+      // Page, dialog and sheet sounds.
+      observers: [
+        UiSoundObserver(
+          sounds: () =>
+              sl.isRegistered<SoundController>() ? sl<SoundController>() : null,
+        ),
+      ],
 
       routes: [
         GoRoute(

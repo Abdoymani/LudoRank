@@ -16,7 +16,8 @@ abstract interface class GameSoundPlayer {
   void haptic(GameHaptic kind);
 }
 
-/// App-wide sound effects with a persisted on/off switch.
+/// App-wide sound effects with persisted on/off switches: one for every
+/// sound, and one more for the interface sounds outside the match.
 ///
 /// Sounds are played as short effects that mix with whatever the user is
 /// already listening to: on Android no audio focus is requested (so Spotify,
@@ -36,15 +37,52 @@ class SoundController extends ChangeNotifier implements GameSoundPlayer {
     iOS: AudioContextIOS(category: AVAudioSessionCategory.ambient),
   );
 
+  /// How long a heavier interface sound keeps lighter ones quiet.
+  static const Duration uiQuietWindow = Duration(milliseconds: 300);
+
   final AppSettings _settings;
+  final DateTime Function() _now;
+  final bool _playsAudio;
   final Map<GameSound, List<Future<AudioPlayer>>> _players = {};
   final Map<GameSound, int> _next = {};
   bool _enabled;
+  bool _uiEnabled;
   bool _disposed = false;
+  GameSound? _lastUi;
+  DateTime? _lastUiAt;
 
-  SoundController(this._settings) : _enabled = _settings.soundEnabled;
+  /// Sounds that passed every switch, in order. Only kept when
+  /// [playsAudio] is false (tests, which have no audio plugin).
+  @visibleForTesting
+  final List<GameSound> debugPlayed = [];
 
+  /// With [playsAudio] false nothing reaches the audio plugin: sounds are
+  /// only recorded in [debugPlayed]. Widget tests use that.
+  SoundController(
+    this._settings, {
+    bool playsAudio = true,
+    @visibleForTesting DateTime Function()? now,
+  }) : _playsAudio = playsAudio,
+       _now = now ?? DateTime.now,
+       _enabled = _settings.soundEnabled,
+       _uiEnabled = _settings.uiSoundEnabled;
+
+  /// The main switch: every sound and vibration.
   bool get enabled => _enabled;
+
+  /// The interface sounds switch (buttons, pages, sheets, events outside
+  /// the match). Only matters while [enabled] is on.
+  bool get uiEnabled => _uiEnabled;
+
+  /// Whether interface sounds actually play now.
+  bool get uiSoundsOn => _enabled && _uiEnabled;
+
+  Future<void> setUiEnabled(bool value) async {
+    if (_uiEnabled == value) return;
+    _uiEnabled = value;
+    notifyListeners();
+    await _settings.setUiSoundEnabled(value);
+  }
 
   Future<void> setEnabled(bool value) async {
     if (_enabled == value) return;
@@ -59,7 +97,31 @@ class SoundController extends ChangeNotifier implements GameSoundPlayer {
   @override
   void play(GameSound sound) {
     if (!_enabled || _disposed) return;
+    if (sound.ui && !_admitUi(sound)) return;
+    if (!_playsAudio) {
+      debugPlayed.add(sound);
+      return;
+    }
     unawaited(_play(sound));
+  }
+
+  /// Interface sounds stay light: they follow their own switch, and one is
+  /// skipped when a heavier one started within [uiQuietWindow] (the dialog
+  /// closing right after "saved", the page sound right after the intro).
+  bool _admitUi(GameSound sound) {
+    if (!_uiEnabled) return false;
+    final now = _now();
+    final last = _lastUi;
+    final lastAt = _lastUiAt;
+    if (last != null &&
+        lastAt != null &&
+        sound.weight < last.weight &&
+        now.difference(lastAt) < uiQuietWindow) {
+      return false;
+    }
+    _lastUi = sound;
+    _lastUiAt = now;
+    return true;
   }
 
   @override
@@ -84,15 +146,30 @@ class SoundController extends ChangeNotifier implements GameSoundPlayer {
   /// How many players [preload] loads for [sound]. Steps play in quick
   /// succession and rotate through the whole pool during the first move,
   /// so all of their players are loaded up front.
+  /// Button taps can come just as fast, so theirs are loaded too.
   @visibleForTesting
   static int preloadedPlayersFor(GameSound sound) {
-    return sound == GameSound.step ? _playersPerSound : 1;
+    return sound == GameSound.step || sound == GameSound.uiTap
+        ? _playersPerSound
+        : 1;
   }
+
+  /// The order [preload] loads sounds in: the splash's intro first (it
+  /// plays right away), then button taps, then the rest.
+  @visibleForTesting
+  static List<GameSound> get preloadOrder => [
+    GameSound.uiIntro,
+    GameSound.uiTap,
+    for (final sound in GameSound.values)
+      if (sound != GameSound.uiIntro && sound != GameSound.uiTap) sound,
+  ];
 
   /// Loads every sound once (asset copy + native decode), so the first roll
   /// and the first token steps play on time instead of after a load.
+  /// Sounds load one after another, never at the same time.
   Future<void> preload() async {
-    for (final sound in GameSound.values) {
+    if (!_playsAudio) return;
+    for (final sound in preloadOrder) {
       if (_disposed) return;
       try {
         await _playerAt(sound, preloadedPlayersFor(sound) - 1);

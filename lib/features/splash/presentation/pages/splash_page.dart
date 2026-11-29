@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:ludo_rank/app/app_routes.dart';
+import 'package:ludo_rank/core/audio/game_sound.dart';
+import 'package:ludo_rank/core/audio/ui_sounds.dart';
 import 'package:ludo_rank/core/database/database.dart';
 import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
 
@@ -105,6 +107,7 @@ class _SplashPageState extends State<SplashPage>
       _intro.duration = widget.reducedMotionDuration;
     }
     _intro.forward();
+    playUiSound(GameSound.uiIntro);
   }
 
   Future<void> _warmUp() async {
