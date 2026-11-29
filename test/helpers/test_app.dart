@@ -10,6 +10,7 @@ import 'package:ludo_rank/app/app_router.dart';
 import 'package:ludo_rank/app/app_routes.dart';
 import 'package:ludo_rank/core/database/database.dart' show AppDatabase;
 import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
+import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
 import 'package:ludo_rank/features/match_players/domain/entities/match_player.dart';
 import 'package:ludo_rank/features/match_players/domain/repositories/match_player_repository.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match.dart';
@@ -90,6 +91,7 @@ class TestApp {
     TournamentStatus status = TournamentStatus.draft,
     required DateTime createdAt,
     List<String> playerIds = const [],
+    Set<GameMode> gameModes = const {GameMode.fast},
   }) async {
     final id = _nextId('t');
     await sl<TournamentRepository>().addTournament(
@@ -102,6 +104,7 @@ class TestApp {
         rounds: 1,
         createdAt: createdAt,
         updatedAt: createdAt,
+        gameModes: gameModes,
       ),
     );
     if (playerIds.isNotEmpty) {
@@ -125,6 +128,7 @@ class TestApp {
     required List<String> playerIds,
     MatchStatus status = MatchStatus.pending,
     DateTime? updatedAt,
+    GameMode gameMode = GameMode.fast,
   }) async {
     final id = _nextId('m');
     final time = updatedAt ?? DateTime(2026, 1, 2);
@@ -136,6 +140,7 @@ class TestApp {
         status: status,
         createdAt: time,
         updatedAt: time,
+        gameModeId: gameMode.id,
       ),
     );
     await sl<MatchPlayerRepository>().addPlayers([
