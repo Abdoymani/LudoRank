@@ -10,7 +10,9 @@ import 'package:ludo_rank/features/backup/presentation/widgets/export_data_butto
 import 'package:ludo_rank/features/home/domain/entities/dashboard_summary.dart';
 import 'package:ludo_rank/features/home/presentation/match_resumer.dart';
 import 'package:ludo_rank/features/home/presentation/providers/home_provider.dart';
-import 'package:ludo_rank/features/home/presentation/widgets/dashboard_card.dart';
+import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
+import 'package:ludo_rank/features/ludo_game/presentation/widgets/game_mode_widgets.dart';
+import 'package:ludo_rank/shared/widgets/app_ui.dart';
 import 'package:ludo_rank/features/tournaments/domain/entities/tournament.dart';
 import 'package:ludo_rank/features/tournaments/presentation/widgets/create_tournament_dialog.dart';
 import 'package:ludo_rank/features/tournaments/presentation/widgets/tournament_card.dart';
@@ -98,36 +100,39 @@ class _HomePageState extends State<HomePage> {
             onPressed: _createTournament,
             icon: const Icon(Icons.emoji_events),
             label: const Text('إنشاء بطولة جديدة'),
+            style: ElevatedButton.styleFrom(
+              minimumSize: const Size.fromHeight(54),
+            ),
           ),
 
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
 
           // One short row of counts that open their lists.
           Row(
             children: [
               Expanded(
-                child: DashboardCard(
-                  icon: Icons.people,
-                  title: 'اللاعبون',
-                  value: provider.playersCount,
+                child: StatTile(
+                  icon: Icons.people_alt_rounded,
+                  label: 'اللاعبون',
+                  value: '${provider.playersCount}',
                   onTap: () => _open(AppRoutes.players),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: DashboardCard(
-                  icon: Icons.emoji_events,
-                  title: 'البطولات',
-                  value: provider.tournamentsCount,
+                child: StatTile(
+                  icon: Icons.emoji_events_rounded,
+                  label: 'البطولات',
+                  value: '${provider.tournamentsCount}',
                   onTap: () => _open(AppRoutes.tournaments),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: DashboardCard(
-                  icon: Icons.sports_esports,
-                  title: 'المباريات',
-                  value: provider.matchesCount,
+                child: StatTile(
+                  icon: Icons.sports_esports_rounded,
+                  label: 'المباريات',
+                  value: '${provider.matchesCount}',
                   onTap: () => _open(AppRoutes.matches),
                 ),
               ),
@@ -141,13 +146,18 @@ class _HomePageState extends State<HomePage> {
             onOpen: (id) => _open('${AppRoutes.tournaments}/$id'),
             onCreate: _createTournament,
           ),
+
+          const SizedBox(height: 12),
+
+          const _ModesGuideCard(),
         ],
       ),
     );
   }
 }
 
-/// Welcome banner at the top of the home page.
+/// Welcome banner at the top of the home page: the logo on a soft wash of
+/// the theme's accent.
 class _HomeHero extends StatelessWidget {
   const _HomeHero();
 
@@ -156,24 +166,127 @@ class _HomeHero extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        color: scheme.primaryContainer,
+        borderRadius: BorderRadius.circular(20),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            scheme.primary.withValues(alpha: 0.30),
+            scheme.primary.withValues(alpha: 0.08),
+          ],
+        ),
+        border: Border.all(color: scheme.primary.withValues(alpha: 0.35)),
       ),
       child: Row(
         children: [
-          Icon(Icons.casino_rounded, size: 36, color: scheme.primary),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              'نظّم بطولات لودو، سجّل النتائج وتابع الترتيب',
-              style: theme.textTheme.titleSmall?.copyWith(
-                color: scheme.onPrimaryContainer,
+          ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: SizedBox(
+              width: 68,
+              height: 68,
+              // The artwork has a thin frame; zoom in a little to hide it.
+              child: Transform.scale(
+                scale: 1.12,
+                child: Image.asset(
+                  'assets/images/branding/ludorank_logo.png',
+                  fit: BoxFit.cover,
+                  semanticLabel: 'LudoRank',
+                ),
               ),
             ),
           ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'LudoRank',
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w900,
+                    color: scheme.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'نظّم بطولات لودو، سجّل النتائج وتابع الترتيب',
+                  style: theme.textTheme.bodyMedium,
+                ),
+              ],
+            ),
+          ),
         ],
+      ),
+    );
+  }
+}
+
+/// Opens the game modes guide.
+class _ModesGuideCard extends StatelessWidget {
+  const _ModesGuideCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => showGameModesGuide(context),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: accentInk(context).withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(Icons.menu_book_rounded, color: accentInk(context)),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'أنماط اللعب',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        for (final mode in GameMode.values) ...[
+                          Icon(mode.icon, size: 16, color: mode.color),
+                          const SizedBox(width: 3),
+                          Flexible(
+                            child: Text(
+                              mode.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -190,6 +303,7 @@ class _ResumeMatchCard extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
 
     return Card(
+      margin: EdgeInsets.zero,
       color: colors.primaryContainer,
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -248,6 +362,7 @@ class _LastTournamentCard extends StatelessWidget {
     final summary = this.summary;
 
     return Card(
+      margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -257,9 +372,12 @@ class _LastTournamentCard extends StatelessWidget {
               summary?.tournament.status == TournamentStatus.running
                   ? 'البطولة الحالية'
                   : 'آخر بطولة',
-              style: theme.textTheme.titleLarge,
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: accentInk(context),
+                fontWeight: FontWeight.bold,
+              ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             if (summary == null) ...[
               const Text('لسه مفيش بطولات.'),
               const SizedBox(height: 8),
@@ -279,7 +397,7 @@ class _LastTournamentCard extends StatelessWidget {
                       summary.tournament.name,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium?.copyWith(
+                      style: theme.textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -290,11 +408,13 @@ class _LastTournamentCard extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               ArabicText(
-                '${summary.counts.matches} مباراة • '
-                '${summary.counts.players} لاعب',
+                '${matchesLabel(summary.counts.matches)} • '
+                '${playersLabel(summary.counts.players)}',
                 style: theme.textTheme.bodyMedium,
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
+              GameModeLabels(modes: summary.tournament.gameModes),
+              const SizedBox(height: 12),
               Align(
                 alignment: AlignmentDirectional.centerEnd,
                 child: FilledButton.icon(

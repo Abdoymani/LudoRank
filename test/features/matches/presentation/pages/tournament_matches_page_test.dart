@@ -70,9 +70,10 @@ void main() {
       'مباراة رقم 3',
       'مباراة رقم 5',
     ]);
-    expect(find.text('عدد المباريات: 5 • مفتوحة: 2'), findsOneWidget);
+    expect(find.text('5 مباريات'), findsOneWidget);
+    expect(find.text('2 مفتوحة'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'كمّل'), findsOneWidget);
-    expect(find.widgetWithText(OutlinedButton, 'ابدأ'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'ابدأ'), findsOneWidget);
     expect(
       find.widgetWithText(FloatingActionButton, 'مباراة جديدة'),
       findsOneWidget,

@@ -40,8 +40,12 @@ void main() {
     await app.pump(tester, location: AppRoutes.players);
     await tester.pumpAndSettle();
 
-    expect(find.text('1 مباراة • 1 فوز • 2 نقطة'), findsOneWidget);
-    expect(find.text('1 مباراة • 0 فوز • 1 نقطة'), findsOneWidget);
+    // Each record is three pills: matches, wins, points.
+    expect(find.text('1 مباراة'), findsNWidgets(2));
+    expect(find.text('1 فوز'), findsOneWidget);
+    expect(find.text('0 فوز'), findsOneWidget);
+    expect(find.text('2 نقطة'), findsOneWidget);
+    expect(find.text('1 نقطة'), findsOneWidget);
     expect(find.text('لسه ملعبش مباريات'), findsOneWidget);
 
     await tester.tap(find.text('سارة'));

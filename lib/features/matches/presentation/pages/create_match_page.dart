@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:ludo_rank/shared/widgets/app_ui.dart';
 import 'package:uuid/uuid.dart';
 
 import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
@@ -251,10 +252,7 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  'عدد اللاعبين في المباراة',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                ),
+                const _StepTitle(number: 1, title: 'عدد اللاعبين في المباراة'),
 
                 const SizedBox(height: 12),
 
@@ -292,12 +290,27 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
                   ],
                 ),
 
-                const SizedBox(height: 20),
+                const SizedBox(height: 24),
 
-                const Text(
-                  'ترتيب المقاعد',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                _StepTitle(
+                  number: 2,
+                  title: 'نمط المباراة',
+                  trailing: GameModesGuideButton(highlight: _allowedModes),
                 ),
+
+                const SizedBox(height: 10),
+
+                _GameModeSection(
+                  allowed: _allowedModes,
+                  loadFailed: _modesLoadFailed,
+                  onRetry: _loadGameModes,
+                  selected: _gameMode,
+                  onChanged: (mode) => setState(() => _gameMode = mode),
+                ),
+
+                const SizedBox(height: 16),
+
+                const _StepTitle(number: 3, title: 'ترتيب المقاعد'),
 
                 const SizedBox(height: 12),
 
@@ -331,30 +344,20 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
 
-                const SizedBox(height: 20),
-
-                _GameModeSection(
-                  allowed: _allowedModes,
-                  loadFailed: _modesLoadFailed,
-                  onRetry: _loadGameModes,
-                  selected: _gameMode,
-                  onChanged: (mode) => setState(() => _gameMode = mode),
-                ),
-
                 const SizedBox(height: 24),
 
-                if (_playersCount == null)
-                  const Text(
-                    'اختار عدد اللاعبين أولاً',
-                    textAlign: TextAlign.center,
-                  ),
+                if (_playersCount == null) const _ChooseCountHint(),
 
                 if (_playersCount != null) ...[
-                  Text(
-                    'اختار $_playersCount لاعبين',
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
+                  _StepTitle(
+                    number: 4,
+                    title: 'اختار $_playersCount لاعبين',
+                    trailing: Text(
+                      '${_selectedPlayerIds.length}/$_playersCount',
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: accentInk(context),
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
 
@@ -567,13 +570,114 @@ class _GameModeSection extends StatelessWidget {
     final mode = modes.single;
     final theme = Theme.of(context);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: mode.color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: mode.color.withValues(alpha: 0.45)),
+      ),
+      child: Row(
+        children: [
+          GameModeIcon(mode: mode, size: 40),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'نمط المباراة: ${mode.name}',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(mode.description, style: theme.textTheme.bodySmall),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A numbered step heading ("1  عدد اللاعبين في المباراة").
+class _StepTitle extends StatelessWidget {
+  final int number;
+  final String title;
+  final Widget? trailing;
+
+  const _StepTitle({required this.number, required this.title, this.trailing});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Row(
       children: [
-        Text('نمط المباراة: ${mode.name}', style: theme.textTheme.titleSmall),
-        const SizedBox(height: 4),
-        Text(mode.description, style: theme.textTheme.bodySmall),
+        Container(
+          width: 26,
+          height: 26,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: scheme.primary,
+            shape: BoxShape.circle,
+          ),
+          child: Text(
+            '$number',
+            style: TextStyle(
+              color: scheme.onPrimary,
+              fontWeight: FontWeight.bold,
+              fontSize: 13,
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            title,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+        ?trailing,
       ],
+    );
+  }
+}
+
+/// Shown instead of the player list until a players count is chosen.
+class _ChooseCountHint extends StatelessWidget {
+  const _ChooseCountHint();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 22),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+      ),
+      child: Column(
+        children: [
+          Icon(Icons.groups_2_outlined, size: 40, color: accentInk(context)),
+          const SizedBox(height: 8),
+          const Text(
+            'اختار عدد اللاعبين أولاً',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'بعدها هتختار مين هيلعب من لاعبين البطولة.',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall,
+          ),
+        ],
+      ),
     );
   }
 }
