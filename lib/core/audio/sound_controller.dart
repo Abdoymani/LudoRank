@@ -127,7 +127,12 @@ class SoundController extends ChangeNotifier implements GameSoundPlayer {
   }
 
   Future<AudioPlayer> _createPlayer(GameSound sound) async {
-    final player = AudioPlayer();
+    final player = AudioPlayer()
+      // Effects never read their position. The default updater asks the
+      // platform for it on every frame while "playing" (and low-latency
+      // players never report completion), which kept the app drawing
+      // frames non-stop: that is lag and battery for nothing.
+      ..positionUpdater = null;
     await player.setAudioContext(effectsAudioContext);
     await player.setReleaseMode(ReleaseMode.stop);
     await player.setPlayerMode(PlayerMode.lowLatency);
@@ -145,6 +150,9 @@ class SoundController extends ChangeNotifier implements GameSoundPlayer {
       if (!_enabled || _disposed) return;
       // Low-latency players never report completion, so always stop first:
       // it rewinds the loaded sound and lets resume() start a fresh stream.
+      // stop() must finish before resume(): AudioPlayer.stop() skips the
+      // native stop when a resume() was asked for meanwhile, and the
+      // sound would then never play again.
       await player.stop();
       await player.resume();
     } catch (error) {
