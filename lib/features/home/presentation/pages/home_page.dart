@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 import 'package:ludo_rank/app/app_routes.dart';
 import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
 import 'package:ludo_rank/features/backup/data/data_export_service.dart';
@@ -83,6 +84,8 @@ class _HomePageState extends State<HomePage> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          const _HomeHero(),
+          const SizedBox(height: 16),
           if (resumable != null) ...[
             _ResumeMatchCard(
               match: resumable,
@@ -144,6 +147,38 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
+/// Welcome banner at the top of the home page.
+class _HomeHero extends StatelessWidget {
+  const _HomeHero();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        color: scheme.primaryContainer,
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.casino_rounded, size: 36, color: scheme.primary),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'نظّم بطولات لودو، سجّل النتائج وتابع الترتيب',
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: scheme.onPrimaryContainer,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _ResumeMatchCard extends StatelessWidget {
   final MatchOverview match;
   final VoidCallback onResume;
@@ -178,7 +213,7 @@ class _ResumeMatchCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  Text(
+                  ArabicText(
                     '${match.title} • ${match.tournamentName}',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
@@ -254,7 +289,7 @@ class _LastTournamentCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 8),
-              Text(
+              ArabicText(
                 '${summary.counts.matches} مباراة • '
                 '${summary.counts.players} لاعب',
                 style: theme.textTheme.bodyMedium,

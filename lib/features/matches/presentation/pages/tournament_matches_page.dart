@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
 
 import 'package:ludo_rank/features/matches/domain/Use-cases/cancel_match.dart';
@@ -480,7 +481,7 @@ class _MatchesHeader extends StatelessWidget {
 
                   const SizedBox(height: 4),
 
-                  Text(
+                  ArabicText(
                     openCount > 0
                         ? 'عدد المباريات: $matchesCount • مفتوحة: $openCount'
                         : 'عدد المباريات: $matchesCount',

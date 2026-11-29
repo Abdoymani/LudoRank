@@ -75,7 +75,7 @@ void main() {
     await harness.pump(tester, pulse: true);
 
     await harness.roll(tester);
-    for (var i = 0; i < 5 && harness.played.sounds.length < 1; i++) {
+    for (var i = 0; i < 5 && harness.played.sounds.isEmpty; i++) {
       await tester.pump();
     }
     // Five hops of 210ms, watched with a few very slow frames (400ms each,

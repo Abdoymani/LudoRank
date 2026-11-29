@@ -29,15 +29,64 @@ void main() {
     await tester.pumpWidget(MaterialApp.router(routerConfig: router));
   }
 
-  testWidgets('opens home after the minimum time once warm-up is done', (
+  testWidgets('plays its introduction, then opens home once warm-up is '
+      'done', (tester) async {
+    await pumpSplash(tester, () async {});
+
+    await tester.pump(const Duration(milliseconds: 1500));
+    expect(find.text('home'), findsNothing);
+    final bar = tester.widget<LinearProgressIndicator>(
+      find.byKey(const ValueKey<String>('splash-progress')),
+    );
+    expect(bar.value, inExclusiveRange(.3, .9));
+
+    await tester.pump(SplashPage.defaultDuration);
+    await tester.pumpAndSettle();
+    expect(find.text('home'), findsOneWidget);
+  });
+
+  testWidgets('a tap skips the introduction once the app is ready', (
     tester,
   ) async {
     await pumpSplash(tester, () async {});
+    await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byType(SplashPage));
+    await tester.pumpAndSettle();
+    expect(find.text('home'), findsOneWidget);
+  });
+
+  testWidgets('a tap does nothing while the app is still loading', (
+    tester,
+  ) async {
+    final warmUp = Completer<void>();
+    await pumpSplash(tester, () => warmUp.future);
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.tap(find.byType(SplashPage));
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('home'), findsNothing);
 
-    await tester.pump(const Duration(milliseconds: 150));
+    warmUp.complete();
+    await tester.pump();
+    await tester.tap(find.byType(SplashPage));
+    await tester.pumpAndSettle();
+    expect(find.text('home'), findsOneWidget);
+  });
+
+  testWidgets('reduced motion shows everything at once and stays 1 s', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await pumpSplash(tester, () async {});
+
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(find.text('home'), findsNothing);
+    expect(find.text('LudoRank'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 200));
     await tester.pumpAndSettle();
     expect(find.text('home'), findsOneWidget);
   });
@@ -48,8 +97,12 @@ void main() {
     final warmUp = Completer<void>();
     await pumpSplash(tester, () => warmUp.future);
 
-    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(seconds: 4));
     expect(find.text('home'), findsNothing);
+    final bar = tester.widget<LinearProgressIndicator>(
+      find.byKey(const ValueKey<String>('splash-progress')),
+    );
+    expect(bar.value, .95, reason: 'holds near the end until ready');
 
     warmUp.completeError(StateError('disk'));
     await tester.pumpAndSettle();
