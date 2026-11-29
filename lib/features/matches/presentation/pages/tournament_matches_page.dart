@@ -21,6 +21,7 @@ import 'package:ludo_rank/features/players/domain/entities/player.dart';
 import 'package:ludo_rank/features/players/domain/repositories/player_repository.dart';
 import 'package:ludo_rank/features/matches/presentation/seat_colors.dart';
 import 'package:ludo_rank/features/matches/presentation/widgets/match_status_chip.dart';
+import 'package:ludo_rank/features/ludo_game/presentation/widgets/game_mode_widgets.dart';
 import 'package:ludo_rank/features/tournaments/domain/entities/tournament.dart';
 import 'package:ludo_rank/features/tournaments/domain/repositories/tournament_repository.dart';
 import 'package:ludo_rank/features/tournaments/domain/services/tournament_lifecycle_service.dart';
@@ -555,7 +556,15 @@ class _MatchCard extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(height: 4),
-                            Text('عدد اللاعبين: ${match.playersCount}'),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text('عدد اللاعبين: ${match.playersCount}'),
+                                GameModeLabel(mode: match.gameMode),
+                              ],
+                            ),
                           ],
                         ),
                       ),

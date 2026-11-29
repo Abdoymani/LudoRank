@@ -66,6 +66,12 @@ class TournamentCard extends StatelessWidget {
                           icon: Icons.sports_esports_rounded,
                           text: '${counts.matches} مباراة',
                         ),
+                        _CountLabel(
+                          icon: Icons.casino_outlined,
+                          text: tournament.gameModes
+                              .map((mode) => mode.name)
+                              .join(' · '),
+                        ),
                       ],
                     ),
                   ),

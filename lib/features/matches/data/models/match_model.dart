@@ -14,6 +14,7 @@ class MatchModel extends Match {
     required super.status,
     required super.createdAt,
     required super.updatedAt,
+    super.gameModeId,
   });
 
   factory MatchModel.fromDrift(MatchData row) {
@@ -26,6 +27,7 @@ class MatchModel extends Match {
       status: parseStatus(row.status),
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
+      gameModeId: row.gameMode,
     );
   }
 
@@ -48,6 +50,7 @@ class MatchModel extends Match {
       status: match.status,
       createdAt: match.createdAt,
       updatedAt: match.updatedAt,
+      gameModeId: match.gameModeId,
     );
   }
 
@@ -64,6 +67,7 @@ class MatchModel extends Match {
       status: Value(status.name),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
+      gameMode: Value(gameModeId),
     );
   }
 }

@@ -1,4 +1,5 @@
 import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
+import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
 import 'package:ludo_rank/features/matches/domain/repositories/match_repository.dart';
 import 'package:ludo_rank/features/tournaments/domain/entities/tournament.dart';
 import 'package:ludo_rank/features/tournaments/domain/repositories/tournament_repository.dart';
@@ -75,9 +76,17 @@ class TournamentLifecycleService {
     return tournament;
   }
 
-  /// Throws when the tournament no longer accepts new matches.
-  Future<void> ensureCanCreateMatch(String tournamentId) async {
+  /// Throws when the tournament no longer accepts new matches, or when
+  /// [gameMode] is given and the tournament does not allow it.
+  Future<void> ensureCanCreateMatch(
+    String tournamentId, {
+    GameMode? gameMode,
+  }) async {
     final tournament = await _load(tournamentId);
+
+    if (gameMode != null && !tournament.gameModes.contains(gameMode)) {
+      throw StateError('نمط "${gameMode.name}" مش من أنماط البطولة دي.');
+    }
 
     if (!TournamentStatusTransitions.isOpen(tournament.status)) {
       throw StateError(switch (tournament.status) {

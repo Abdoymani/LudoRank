@@ -236,7 +236,9 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
                       ),
                       const SizedBox(height: 5),
                       Text(
-                        'بطولة LudoRank',
+                        tournament == null
+                            ? 'بطولة LudoRank'
+                            : 'الأنماط: ${tournament.gameModes.map((m) => m.name).join(' · ')}',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ],

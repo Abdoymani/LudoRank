@@ -97,7 +97,18 @@ class MatchGameService {
       playersCount: match.playersCount,
     );
 
-    final initialState = LudoGameState.initial(players: ludoPlayers);
+    final gameMode = match.gameMode;
+
+    if (gameMode == null) {
+      throw StateError(
+        'نمط اللعب "${match.gameModeId}" غير معروف في النسخة دي من التطبيق.',
+      );
+    }
+
+    final initialState = LudoGameState.initial(
+      players: ludoPlayers,
+      rules: gameMode.rules,
+    );
 
     final engine = LudoGameEngine(initialState: initialState, random: random);
 

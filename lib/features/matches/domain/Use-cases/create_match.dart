@@ -41,7 +41,10 @@ class CreateMatch {
     _validatePlayers(match, players);
 
     await transactionRunner.run(() async {
-      await tournamentLifecycle?.ensureCanCreateMatch(match.tournamentId);
+      await tournamentLifecycle?.ensureCanCreateMatch(
+        match.tournamentId,
+        gameMode: match.gameMode,
+      );
       await _ensurePlayersAreMembers(match, players);
 
       await matchRepository.create(match);
@@ -72,6 +75,10 @@ class CreateMatch {
   }
 
   void _validateMatch(Match match) {
+    if (match.gameMode == null) {
+      throw ArgumentError('نمط اللعب "${match.gameModeId}" غير معروف.');
+    }
+
     const allowedPlayersCount = {2, 3, 4};
 
     if (!allowedPlayersCount.contains(match.playersCount)) {

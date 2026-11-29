@@ -40,6 +40,10 @@ class Matches extends Table {
   /// Null for matches that do not have a saved game state yet.
   TextColumn get gameStateJson => text().nullable()();
 
+  /// GameMode id this match is played in. Added in schema 7; older
+  /// matches are Fast. Declared last (ALTER TABLE ADD COLUMN appends).
+  TextColumn get gameMode => text().withDefault(const Constant('fast'))();
+
   @override
   Set<Column> get primaryKey => {id};
 }

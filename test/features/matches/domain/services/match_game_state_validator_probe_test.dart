@@ -163,7 +163,7 @@ void main() {
 
     test('homeEntryPending on a home-lane token is cleared', () {
       var s = base.copyWith(
-        players: [base.players[0].copyWith(hasCaptured: true), base.players[1]],
+        players: [base.players[0].copyWith(captureCount: 1), base.players[1]],
       );
       s = _withToken(
         s,
@@ -203,7 +203,7 @@ void main() {
 
     test('homeEntryPending on a main-loop token after a capture is kept', () {
       var s = base.copyWith(
-        players: [base.players[0].copyWith(hasCaptured: true), base.players[1]],
+        players: [base.players[0].copyWith(captureCount: 1), base.players[1]],
       );
       s = _withToken(
         s,

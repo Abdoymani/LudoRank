@@ -94,6 +94,8 @@ void main() {
     // The seed gives two different draws, so the test sees the redraw.
     expect(secondDraw, isNot(firstDraw));
 
+    await tester.ensureVisible(find.text('إنشاء المباراة'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('إنشاء المباراة'));
     await tester.pumpAndSettle();
 
@@ -127,6 +129,8 @@ void main() {
     await pickThree(tester);
     expect(find.text('المقعد: 1'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('إنشاء المباراة'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('إنشاء المباراة'));
     await tester.pumpAndSettle();
 
@@ -147,6 +151,8 @@ void main() {
     await tester.pumpAndSettle();
 
     await pickThree(tester);
+    await tester.ensureVisible(find.text('إنشاء المباراة'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('إنشاء المباراة'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('رجوع'));

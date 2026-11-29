@@ -23,7 +23,7 @@ void main() {
 
       final decoded = jsonDecode(json) as Map<String, dynamic>;
 
-      expect(decoded['formatVersion'], 1);
+      expect(decoded['formatVersion'], 2);
       expect(decoded['state'], isA<Map<String, dynamic>>());
     });
 
@@ -131,7 +131,7 @@ LudoGameState _createGameState() {
     name: 'Player One',
     color: LudoPlayerColor.red,
     seat: 1,
-    hasCaptured: true,
+    captureCount: 1,
     tokens: const [
       LudoToken(
         id: 'token-1',
