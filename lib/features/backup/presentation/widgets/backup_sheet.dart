@@ -1,0 +1,644 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
+
+import 'package:ludo_rank/core/audio/game_sound.dart';
+import 'package:ludo_rank/core/audio/ui_sounds.dart';
+import 'package:ludo_rank/core/settings/app_settings.dart';
+import 'package:ludo_rank/features/backup/data/backup_restore_service.dart';
+import 'package:ludo_rank/features/backup/data/data_export_service.dart';
+import 'package:ludo_rank/shared/widgets/app_ui.dart';
+
+/// Opens the system share sheet with the export files. Returns false when
+/// the user closed it without sharing.
+typedef ShareExport =
+    Future<bool> Function(DataExport export, Rect? sharePositionOrigin);
+
+/// Lets the user choose a backup file. Null when they cancelled.
+typedef PickBackupFile = Future<File?> Function();
+
+Future<bool> shareExportWithSystemSheet(
+  DataExport export,
+  Rect? sharePositionOrigin,
+) async {
+  final result = await SharePlus.instance.share(
+    ShareParams(
+      files: [
+        XFile(export.databaseFile.path, mimeType: 'application/vnd.sqlite3'),
+        XFile(export.jsonFile.path, mimeType: 'application/json'),
+      ],
+      subject: 'نسخة بيانات LudoRank',
+      text: 'نسخة من بيانات LudoRank: ملف قاعدة البيانات (.db) وملف JSON.',
+      sharePositionOrigin: sharePositionOrigin,
+    ),
+  );
+  // "unavailable": the platform cannot tell; count it as shared.
+  return result.status != ShareResultStatus.dismissed;
+}
+
+Future<File?> pickBackupFileWithSystemPicker() async {
+  final picked = await FilePicker.pickFile(
+    dialogTitle: 'اختار ملف النسخة الاحتياطية',
+  );
+  final path = picked?.path;
+  return path == null ? null : File(path);
+}
+
+/// Everything the backup screens need, so tests can replace each part.
+class BackupDependencies {
+  final DataExportService Function() exportService;
+  final BackupRestoreService Function() restoreService;
+  final AppSettings settings;
+  final ShareExport share;
+  final PickBackupFile pickFile;
+  final DateTime Function() now;
+
+  BackupDependencies({
+    required this.exportService,
+    required this.restoreService,
+    required this.settings,
+    this.share = shareExportWithSystemSheet,
+    this.pickFile = pickBackupFileWithSystemPicker,
+    DateTime Function()? now,
+  }) : now = now ?? DateTime.now;
+}
+
+/// Whole days between [from] and [to] by calendar date.
+int _daysBetween(DateTime from, DateTime to) {
+  final a = DateTime(from.year, from.month, from.day);
+  final b = DateTime(to.year, to.month, to.day);
+  return b.difference(a).inDays;
+}
+
+/// "آخر نسخة احتياطية: من 3 أيام".
+String lastBackupLabel(DateTime? last, DateTime now) {
+  if (last == null) return 'لسه ما عملتش ولا نسخة احتياطية';
+  final days = _daysBetween(last, now);
+  return 'آخر نسخة احتياطية: ${daysAgoLabel(days)}';
+}
+
+String daysAgoLabel(int days) {
+  if (days <= 0) return 'النهارده';
+  if (days == 1) return 'امبارح';
+  if (days == 2) return 'من يومين';
+  return 'من ${arabicCount(days, one: 'يوم', few: 'أيام')}';
+}
+
+/// Days after the last backup before the home page reminds the user.
+const int backupReminderDays = 7;
+
+/// Whether the home page shows the backup reminder.
+bool shouldRemindBackup({
+  required DateTime? lastBackupAt,
+  required DateTime? snoozedUntil,
+  required DateTime now,
+  required bool hasData,
+}) {
+  if (!hasData) return false;
+  if (snoozedUntil != null && now.isBefore(snoozedUntil)) return false;
+  if (lastBackupAt == null) return true;
+  return _daysBetween(lastBackupAt, now) >= backupReminderDays;
+}
+
+/// Writes the export and opens the share sheet. Saves the backup time
+/// when the files were shared. Returns whether they were.
+Future<bool> exportAndShare(
+  BuildContext context,
+  BackupDependencies deps, {
+  Rect? origin,
+}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    final export = await deps.exportService().export();
+    final shared = await deps.share(export, origin);
+    if (shared) {
+      await deps.settings.setLastBackupAt(deps.now());
+      playUiSound(GameSound.uiSuccess);
+    }
+    return shared;
+  } catch (e) {
+    debugPrint('Data export failed: $e');
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(content: Text('تعذر عمل النسخة، حاول مرة تانية.')),
+      );
+    return false;
+  }
+}
+
+/// Checks [file], shows what it holds, asks for confirmation and replaces
+/// the data. Returns true when the data was replaced.
+Future<bool> restoreFromFile(
+  BuildContext context,
+  BackupDependencies deps,
+  File file,
+) async {
+  final service = deps.restoreService();
+  final navigator = Navigator.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+
+  void showMessage(String text) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  // 1. Check the file (the live data is not touched).
+  _showBusy(context, 'بنفحص الملف...');
+  RestorePreview preview;
+  try {
+    preview = await service.inspect(file);
+  } on RestoreFailure catch (e) {
+    debugPrint('Backup check failed: $e');
+    navigator.pop();
+    showMessage(e.message);
+    return false;
+  } catch (e) {
+    debugPrint('Backup check failed: $e');
+    navigator.pop();
+    showMessage(const RestoreFailure(RestoreFailureReason.damaged).message);
+    return false;
+  }
+  navigator.pop();
+
+  if (!context.mounted) {
+    await service.discard(preview);
+    return false;
+  }
+
+  // 2. Show what it holds and ask.
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (_) => RestorePreviewDialog(preview: preview),
+  );
+
+  if (confirmed != true || !context.mounted) {
+    await service.discard(preview);
+    return false;
+  }
+
+  // 3. Keep the current data, then replace it in one transaction.
+  _showBusy(context, 'بنسترجع النسخة...');
+  try {
+    await service.apply(preview);
+  } on RestoreFailure catch (e) {
+    debugPrint('Restore failed: $e');
+    navigator.pop();
+    showMessage(e.message);
+    await service.discard(preview);
+    return false;
+  }
+  navigator.pop();
+
+  playUiSound(GameSound.uiSuccess);
+  showMessage('تم استرجاع النسخة. بياناتك القديمة اتحفظت لو احتجت ترجعها.');
+  return true;
+}
+
+void _showBusy(BuildContext context, String text) {
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => PopScope(
+      canPop: false,
+      child: AlertDialog(
+        content: Row(
+          children: [
+            const SizedBox.square(
+              dimension: 24,
+              child: CircularProgressIndicator(strokeWidth: 2.5),
+            ),
+            const SizedBox(width: 16),
+            Expanded(child: Text(text)),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+String _formatDate(DateTime time) {
+  String two(int v) => v.toString().padLeft(2, '0');
+  final local = time.toLocal();
+  return '${local.year}/${two(local.month)}/${two(local.day)} '
+      '${two(local.hour)}:${two(local.minute)}';
+}
+
+/// What a backup holds next to the current data, with the confirmation.
+class RestorePreviewDialog extends StatelessWidget {
+  final RestorePreview preview;
+
+  const RestorePreviewDialog({super.key, required this.preview});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final backup = preview.counts;
+    final current = preview.currentCounts;
+    final date = preview.createdAt;
+
+    TableRow row(String label, int inBackup, int now, {bool header = false}) {
+      final style = header
+          ? theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.bold)
+          : theme.textTheme.bodyMedium;
+      return TableRow(
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Text(label, style: style),
+          ),
+          Text(
+            header ? 'النسخة' : '$inBackup',
+            textAlign: TextAlign.center,
+            style: style?.copyWith(fontWeight: FontWeight.bold),
+          ),
+          Text(
+            header ? 'دلوقتي' : '$now',
+            textAlign: TextAlign.center,
+            style: style,
+          ),
+        ],
+      );
+    }
+
+    return AlertDialog(
+      title: const Text('استرجاع النسخة؟'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.event_rounded, size: 18, color: accentInk(context)),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    date == null
+                        ? 'تاريخ النسخة مش معروف'
+                        : 'تاريخ النسخة: ${_formatDate(date)}',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Table(
+              columnWidths: const {
+                0: FlexColumnWidth(2),
+                1: FlexColumnWidth(),
+                2: FlexColumnWidth(),
+              },
+              children: [
+                row('', 0, 0, header: true),
+                row('اللاعبين', backup.players, current.players),
+                row('البطولات', backup.tournaments, current.tournaments),
+                row('المباريات', backup.matches, current.matches),
+                row(
+                  'مباريات خلصت',
+                  backup.finishedMatches,
+                  current.finishedMatches,
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: scheme.errorContainer.withValues(alpha: 0.5),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.warning_amber_rounded,
+                    size: 20,
+                    color: scheme.onErrorContainer,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'كل البيانات اللي في التطبيق دلوقتي هتتشال ومكانها '
+                      'بيانات النسخة. قبل كده هنحفظ نسخة من بياناتك الحالية '
+                      'جوه التطبيق، وتقدر ترجعها من نفس المكان.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onErrorContainer,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('رجوع'),
+        ),
+        FilledButton(
+          key: const ValueKey('confirm-restore'),
+          style: FilledButton.styleFrom(
+            backgroundColor: scheme.error,
+            foregroundColor: scheme.onError,
+          ),
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('استبدل البيانات'),
+        ),
+      ],
+    );
+  }
+}
+
+/// App-bar action that opens [BackupSheet].
+class BackupButton extends StatelessWidget {
+  final BackupDependencies Function() dependencies;
+
+  /// Called after a restore replaced the data, and after a new backup.
+  final VoidCallback? onChanged;
+
+  const BackupButton({super.key, required this.dependencies, this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: 'النسخ الاحتياطي',
+      icon: const Icon(Icons.settings_backup_restore_rounded),
+      onPressed: () =>
+          showBackupSheet(context, dependencies(), onChanged: onChanged),
+    );
+  }
+}
+
+Future<void> showBackupSheet(
+  BuildContext context,
+  BackupDependencies deps, {
+  VoidCallback? onChanged,
+}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (_) =>
+        BackupSheet(deps: deps, pageContext: context, onChanged: onChanged),
+  );
+}
+
+/// Make a backup, restore one, or bring back the data from before the last
+/// restore.
+class BackupSheet extends StatefulWidget {
+  final BackupDependencies deps;
+
+  /// The page under the sheet: the restore checks and dialogs run there
+  /// after the sheet closes.
+  final BuildContext pageContext;
+
+  final VoidCallback? onChanged;
+
+  const BackupSheet({
+    super.key,
+    required this.deps,
+    required this.pageContext,
+    this.onChanged,
+  });
+
+  @override
+  State<BackupSheet> createState() => _BackupSheetState();
+}
+
+class _BackupSheetState extends State<BackupSheet> {
+  bool _busy = false;
+
+  File? _safety;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSafety();
+  }
+
+  Future<void> _loadSafety() async {
+    try {
+      final files = await widget.deps.restoreService().safetyBackups();
+      if (mounted) setState(() => _safety = files.firstOrNull);
+    } catch (e) {
+      debugPrint('Could not list safety backups: $e');
+    }
+  }
+
+  Future<void> _export() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final box = context.findRenderObject() as RenderBox?;
+    final origin = box == null || !box.hasSize
+        ? null
+        : box.localToGlobal(Offset.zero) & box.size;
+    final shared = await exportAndShare(context, widget.deps, origin: origin);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (shared) widget.onChanged?.call();
+  }
+
+  Future<void> _restore({File? file}) async {
+    if (_busy) return;
+    final navigator = Navigator.of(context);
+    final pageContext = widget.pageContext;
+
+    final chosen = file ?? await widget.deps.pickFile();
+    if (chosen == null || !mounted) return;
+
+    navigator.pop();
+    if (!pageContext.mounted) return;
+    final restored = await restoreFromFile(pageContext, widget.deps, chosen);
+    if (restored) widget.onChanged?.call();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final last = widget.deps.settings.lastBackupAt;
+    final safety = _safety;
+    final safetyDate = safety == null
+        ? null
+        : BackupRestoreService.safetyBackupDate(safety);
+
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'النسخ الاحتياطي',
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              lastBackupLabel(last, widget.deps.now()),
+              style: theme.textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 12),
+            _SheetAction(
+              key: const ValueKey('backup-export'),
+              icon: Icons.ios_share_rounded,
+              title: 'اعمل نسخة دلوقتي',
+              subtitle: 'ملف .db وملف .json تحفظهم في Drive أو واتساب.',
+              busy: _busy,
+              onTap: _busy ? null : _export,
+            ),
+            const SizedBox(height: 8),
+            _SheetAction(
+              key: const ValueKey('backup-restore'),
+              icon: Icons.restore_page_rounded,
+              title: 'استرجاع نسخة',
+              subtitle: 'اختار ملف .db أو .json. هتشوف ملخصه قبل أي تغيير.',
+              onTap: _busy ? null : () => _restore(),
+            ),
+            if (safety != null) ...[
+              const SizedBox(height: 8),
+              _SheetAction(
+                key: const ValueKey('backup-undo-restore'),
+                icon: Icons.history_rounded,
+                title: 'رجّع البيانات اللي كانت قبل آخر استرجاع',
+                subtitle: safetyDate == null
+                    ? 'نسخة اتحفظت تلقائيًا قبل الاسترجاع.'
+                    : 'اتحفظت تلقائيًا ${_formatDate(safetyDate)}.',
+                onTap: _busy ? null : () => _restore(file: safety),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SheetAction extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool busy;
+  final VoidCallback? onTap;
+
+  const _SheetAction({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    this.busy = false,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final color = accentInk(context);
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        onTap: onTap,
+        leading: Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.15),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: busy
+              ? const Padding(
+                  padding: EdgeInsets.all(11),
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Icon(icon, color: color),
+        ),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+        subtitle: Text(subtitle),
+      ),
+    );
+  }
+}
+
+/// Home-page card shown when the last backup is old (or there is none).
+class BackupReminderCard extends StatelessWidget {
+  final DateTime? lastBackupAt;
+  final DateTime now;
+  final VoidCallback onBackup;
+  final VoidCallback onLater;
+
+  const BackupReminderCard({
+    super.key,
+    required this.lastBackupAt,
+    required this.now,
+    required this.onBackup,
+    required this.onLater,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = accentInk(context);
+    final last = lastBackupAt;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 8, 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.cloud_upload_outlined, color: color),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        last == null
+                            ? 'لسه ما عملتش نسخة احتياطية'
+                            : 'آخر نسخة احتياطية '
+                                  '${daysAgoLabel(_daysBetween(last, now))}',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'احفظ نسخة برّه الموبايل عشان البطولات والنتايج '
+                        'ما تضيعش.',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(onPressed: onLater, child: const Text('بعدين')),
+                FilledButton.tonal(
+                  key: const ValueKey('reminder-backup'),
+                  onPressed: onBackup,
+                  child: const Text('اعمل نسخة'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
