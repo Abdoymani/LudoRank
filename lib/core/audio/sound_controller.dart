@@ -109,7 +109,15 @@ class SoundController extends ChangeNotifier implements GameSoundPlayer {
     final pool = _players.putIfAbsent(sound, () => <Future<AudioPlayer>>[]);
     while (pool.length <= index) {
       final slot = pool.length;
-      final created = _createPlayer(sound);
+      // Players of one sound share a single native sound id, which exists
+      // only once the first player has finished loading. A player created
+      // while that load is still running gets no sound id and then plays
+      // nothing, ever (so only every third step tick was heard). Each slot
+      // therefore waits for the one before it.
+      final created = afterPrevious(
+        slot == 0 ? null : pool[slot - 1],
+        () => _createPlayer(sound),
+      );
       pool.add(created);
       // A failed load is retried on the next play instead of staying broken.
       unawaited(
@@ -124,6 +132,20 @@ class SoundController extends ChangeNotifier implements GameSoundPlayer {
       );
     }
     return pool[index];
+  }
+
+  /// Runs [create] once [previous] has finished (whether it worked or not).
+  @visibleForTesting
+  static Future<T> afterPrevious<T>(
+    Future<Object?>? previous,
+    Future<T> Function() create,
+  ) async {
+    if (previous != null) {
+      try {
+        await previous;
+      } catch (_) {}
+    }
+    return create();
   }
 
   Future<AudioPlayer> _createPlayer(GameSound sound) async {
