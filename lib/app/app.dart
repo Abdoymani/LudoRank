@@ -21,8 +21,11 @@ class LudoRankApp extends StatelessWidget {
             routerConfig: appRouter,
 
             // Light and Dark Themes
-            theme: AppTheme.light,
-            darkTheme: AppTheme.dark,
+            theme: AppTheme.forPreset(themeController.preset, Brightness.light),
+            darkTheme: AppTheme.forPreset(
+              themeController.preset,
+              Brightness.dark,
+            ),
 
             // Current Theme Mode
             themeMode: themeController.themeMode,

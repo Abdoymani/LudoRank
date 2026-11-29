@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
 import 'package:ludo_rank/features/matches/presentation/pages/tournament_matches_page.dart';
 import 'package:ludo_rank/features/players/presentation/providers/player_provider.dart';
@@ -560,7 +561,7 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
                         ),
                         subtitle: Padding(
                           padding: const EdgeInsets.only(top: 4),
-                          child: Text(
+                          child: ArabicText(
                             'المباريات: ${standing.matchesPlayed}'
                             ' • الفوز: ${standing.wins}'
                             ' • أفضل مركز: '
