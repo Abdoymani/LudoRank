@@ -318,6 +318,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(sounds.debugPlayed, [GameSound.uiIntro]);
 
+      // The quiet window runs on the real clock (pumps only move the fake
+      // one), so let it pass before the next, lighter sound.
+      await tester.runAsync(
+        () => Future<void>.delayed(SoundController.uiQuietWindow),
+      );
       GoRouter.of(
         tester.element(find.byType(Scaffold).first),
       ).push(AppRoutes.players);
