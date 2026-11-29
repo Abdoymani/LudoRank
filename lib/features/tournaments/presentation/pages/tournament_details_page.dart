@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:ludo_rank/core/audio/game_sound.dart';
+import 'package:ludo_rank/core/audio/ui_sounds.dart';
 import 'package:uuid/uuid.dart';
 
 import 'package:ludo_rank/features/ludo_game/presentation/widgets/game_mode_widgets.dart';
@@ -107,6 +109,8 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
         ..showSnackBar(
           SnackBar(content: Text('تعذر إضافة اللاعبين: $addError')),
         );
+    } else {
+      playUiSound(GameSound.uiSuccess);
     }
 
     await _loadStandings();
@@ -180,6 +184,7 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
     try {
       await lifecycle.finish(widget.tournamentId);
       await tournamentProvider.loadTournament(widget.tournamentId);
+      playUiSound(GameSound.uiTrophy);
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(const SnackBar(content: Text('تم إنهاء البطولة.')));

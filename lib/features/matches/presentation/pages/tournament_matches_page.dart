@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:ludo_rank/core/audio/game_sound.dart';
+import 'package:ludo_rank/core/audio/ui_sounds.dart';
 
 import 'package:ludo_rank/shared/widgets/app_ui.dart';
 import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
@@ -149,6 +151,7 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
 
     try {
       await sl<CancelMatch>()(match.id);
+      playUiSound(GameSound.uiRemove);
       if (!mounted) return;
       await _loadMatches();
       if (!mounted) return;

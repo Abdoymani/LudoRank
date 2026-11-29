@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'package:ludo_rank/app/theme_controller.dart';
+import 'package:ludo_rank/core/audio/sound_controller.dart';
 import 'package:ludo_rank/core/theme/app_background.dart';
 import 'package:ludo_rank/core/theme/app_theme_preset.dart';
 import 'package:ludo_rank/shared/widgets/app_backdrop.dart';
 
-/// App bar button that opens the look sheet: light/dark, colour and
-/// background (all saved across restarts and applied live).
+/// App bar button that opens the look sheet: light/dark, colour,
+/// background and the sound switches (all saved across restarts and
+/// applied live).
 class ThemeModeButton extends StatelessWidget {
   const ThemeModeButton({super.key});
 
@@ -22,6 +24,15 @@ class ThemeModeButton extends StatelessWidget {
     ThemeMode.light: Icons.light_mode_rounded,
     ThemeMode.dark: Icons.dark_mode_rounded,
   };
+
+  /// The app's sound controller, if this part of the tree has one.
+  static SoundController? _soundsOf(BuildContext context) {
+    try {
+      return Provider.of<SoundController>(context, listen: false);
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -38,7 +49,7 @@ class ThemeModeButton extends StatelessWidget {
         useSafeArea: true,
         builder: (_) => ChangeNotifierProvider.value(
           value: context.read<ThemeController>(),
-          child: const ThemeSheet(),
+          child: ThemeSheet(sounds: _soundsOf(context)),
         ),
       ),
     );
@@ -47,7 +58,10 @@ class ThemeModeButton extends StatelessWidget {
 
 /// The "المظهر" sheet.
 class ThemeSheet extends StatelessWidget {
-  const ThemeSheet({super.key});
+  /// Shows the sound switches when given.
+  final SoundController? sounds;
+
+  const ThemeSheet({super.key, this.sounds});
 
   @override
   Widget build(BuildContext context) {
@@ -123,6 +137,56 @@ class ThemeSheet extends StatelessWidget {
               icon: const Icon(Icons.restart_alt_rounded),
               label: const Text('الرجوع للشكل الأصلي'),
             ),
+          ),
+          if (sounds case final sounds?) ...[
+            const SizedBox(height: 8),
+            const Divider(),
+            const SizedBox(height: 12),
+            _SoundSection(sounds: sounds),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The two sound switches: everything, and the interface sounds.
+class _SoundSection extends StatelessWidget {
+  final SoundController sounds;
+
+  const _SoundSection({required this.sounds});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ListenableBuilder(
+      listenable: sounds,
+      builder: (context, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('الصوت', style: theme.textTheme.titleSmall),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            secondary: Icon(
+              sounds.enabled
+                  ? Icons.volume_up_rounded
+                  : Icons.volume_off_rounded,
+            ),
+            title: const Text('كل الأصوات'),
+            subtitle: const Text('أصوات اللعب والواجهة والاهتزاز'),
+            value: sounds.enabled,
+            onChanged: sounds.setEnabled,
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            secondary: const Icon(Icons.touch_app_rounded),
+            title: const Text('أصوات الأزرار والتنقل'),
+            subtitle: const Text(
+              'نقرة الأزرار، فتح الصفحات والقوائم، وأصوات البطولة',
+            ),
+            value: sounds.uiEnabled,
+            // Under the main switch: nothing plays while it is off.
+            onChanged: sounds.enabled ? sounds.setUiEnabled : null,
           ),
         ],
       ),

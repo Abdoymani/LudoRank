@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:ludo_rank/app/theme_controller.dart';
+import 'package:ludo_rank/core/audio/sound_controller.dart';
 import 'package:ludo_rank/core/settings/app_settings.dart';
 import 'package:ludo_rank/core/theme/app_background.dart';
 import 'package:ludo_rank/core/theme/app_theme_preset.dart';
@@ -13,21 +14,25 @@ Future<ThemeController> _pump(
   WidgetTester tester, {
   Map<String, Object> prefs = const {},
   double textScale = 1,
+  SoundController? sounds,
 }) async {
   SharedPreferences.setMockInitialValues(prefs);
   final controller = ThemeController(settings: await AppSettings.load());
+  final app = MaterialApp(
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(
+        context,
+      ).copyWith(textScaler: TextScaler.linear(textScale)),
+      child: child!,
+    ),
+    home: Scaffold(appBar: AppBar(actions: const [ThemeModeButton()])),
+  );
   await tester.pumpWidget(
     ChangeNotifierProvider.value(
       value: controller,
-      child: MaterialApp(
-        builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(
-            context,
-          ).copyWith(textScaler: TextScaler.linear(textScale)),
-          child: child!,
-        ),
-        home: Scaffold(appBar: AppBar(actions: const [ThemeModeButton()])),
-      ),
+      child: sounds == null
+          ? app
+          : ChangeNotifierProvider.value(value: sounds, child: app),
     ),
   );
   await tester.tap(find.byTooltip('المظهر'));
@@ -81,5 +86,38 @@ void main() {
     addTearDown(tester.view.reset);
     await _pump(tester, textScale: 1.6);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('with the app\'s sounds, the sheet has both sound switches', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final sounds = SoundController(await AppSettings.load(), playsAudio: false);
+    await _pump(tester, sounds: sounds);
+
+    final ui = find.text('أصوات الأزرار والتنقل');
+    await tester.ensureVisible(ui);
+    await tester.tap(ui);
+    await tester.pumpAndSettle();
+    expect(sounds.uiEnabled, isFalse);
+    await tester.tap(ui);
+    await tester.pumpAndSettle();
+    expect(sounds.uiEnabled, isTrue);
+
+    // The main switch turns everything off and locks the second one.
+    await tester.tap(find.text('كل الأصوات'));
+    await tester.pumpAndSettle();
+    expect(sounds.enabled, isFalse);
+    final uiTile = tester.widget<SwitchListTile>(
+      find.widgetWithText(SwitchListTile, 'أصوات الأزرار والتنقل'),
+    );
+    expect(uiTile.onChanged, isNull);
+  });
+
+  testWidgets('without them (no sound controller) the sheet still opens', (
+    tester,
+  ) async {
+    await _pump(tester);
+    expect(find.text('كل الأصوات'), findsNothing);
   });
 }
