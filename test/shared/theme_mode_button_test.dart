@@ -38,9 +38,9 @@ Future<ThemeController> _pump(
 void main() {
   testWidgets('picks system, light or dark and saves it', (tester) async {
     final controller = await _pump(tester, prefs: {'theme_mode': 'dark'});
-    expect(find.text('حسب النظام'), findsOneWidget);
+    expect(find.text('تلقائي'), findsOneWidget);
 
-    await tester.tap(find.text('حسب النظام'));
+    await tester.tap(find.text('تلقائي'));
     await tester.pumpAndSettle();
 
     expect(controller.themeMode, ThemeMode.system);

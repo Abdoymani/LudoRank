@@ -12,7 +12,7 @@ class ThemeModeButton extends StatelessWidget {
   const ThemeModeButton({super.key});
 
   static const Map<ThemeMode, String> labels = {
-    ThemeMode.system: 'حسب النظام',
+    ThemeMode.system: 'تلقائي',
     ThemeMode.light: 'فاتح',
     ThemeMode.dark: 'داكن',
   };
