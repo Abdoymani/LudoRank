@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
-import 'package:ludo_rank/shared/widgets/arabic_text.dart';
+import 'package:ludo_rank/features/ludo_game/presentation/widgets/game_mode_widgets.dart';
+import 'package:ludo_rank/shared/widgets/app_ui.dart';
 import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
 import 'package:ludo_rank/features/matches/presentation/pages/tournament_matches_page.dart';
 import 'package:ludo_rank/features/players/presentation/providers/player_provider.dart';
@@ -193,151 +194,134 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
 
   Widget _buildHeader() {
     return ListenableBuilder(
-      listenable: tournamentProvider,
+      listenable: Listenable.merge([tournamentProvider, standingsProvider]),
       builder: (context, _) {
+        final theme = Theme.of(context);
+        final scheme = theme.colorScheme;
         final tournament = tournamentProvider.currentTournament;
         final status = tournament?.status;
+        final snapshot = standingsProvider.snapshot;
+        final total = snapshot?.matches.length ?? 0;
+        final completed = snapshot?.completedMatches ?? 0;
 
-        return Card(
-          clipBehavior: Clip.antiAlias,
-          child: Container(
-            decoration: BoxDecoration(
-              border: Border(
-                right: BorderSide(color: Colors.amber.shade700, width: 4),
-              ),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: Row(
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: Colors.amber.withValues(alpha: 0.13),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Icon(
-                    Icons.emoji_events_rounded,
-                    color: Colors.amber.shade700,
-                    size: 28,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        tournament?.name ?? 'تفاصيل البطولة',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.bold),
-                      ),
-                      const SizedBox(height: 5),
-                      Text(
-                        tournament == null
-                            ? 'بطولة LudoRank'
-                            : 'الأنماط: ${tournament.gameModes.map((m) => m.name).join(' · ')}',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                if (status != null)
-                  TournamentStatusChip(status: status)
-                else if (tournamentProvider.isLoading)
-                  const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
+        return Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                scheme.primary.withValues(alpha: 0.26),
+                scheme.primary.withValues(alpha: 0.06),
               ],
             ),
+            border: Border.all(color: scheme.primary.withValues(alpha: 0.35)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 50,
+                    height: 50,
+                    decoration: BoxDecoration(
+                      color: scheme.primary,
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                    child: Icon(
+                      Icons.emoji_events_rounded,
+                      color: scheme.onPrimary,
+                      size: 28,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      tournament?.name ?? 'تفاصيل البطولة',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  if (status != null)
+                    TournamentStatusChip(status: status)
+                  else if (tournamentProvider.isLoading)
+                    const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                ],
+              ),
+              if (tournament != null) ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: GameModeLabels(modes: tournament.gameModes),
+                    ),
+                    GameModesGuideButton(highlight: tournament.gameModes),
+                  ],
+                ),
+              ],
+              if (total > 0) ...[
+                const SizedBox(height: 10),
+                ProgressLine(
+                  value: completed / total,
+                  caption: 'خلص $completed من $total',
+                ),
+              ],
+            ],
           ),
         );
       },
     );
   }
 
-  Widget _buildStatCard({
-    required IconData icon,
-    required String label,
-    required String value,
-    required Color accent,
-  }) {
-    return Expanded(
-      child: Card(
-        margin: EdgeInsets.zero,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-          child: Column(
-            children: [
-              Icon(icon, color: accent, size: 22),
-              const SizedBox(height: 8),
-              Text(
-                value,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(
-                  context,
-                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                label,
-                maxLines: 2,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildSummaryStats() {
     return ListenableBuilder(
-      listenable: tournamentPlayerProvider,
+      listenable: Listenable.merge([
+        tournamentPlayerProvider,
+        standingsProvider,
+      ]),
       builder: (context, _) {
-        return ListenableBuilder(
-          listenable: standingsProvider,
-          builder: (context, _) {
-            final snapshot = standingsProvider.snapshot;
+        final snapshot = standingsProvider.snapshot;
+        final participantCount = tournamentPlayerProvider.players.length;
+        final totalMatches = snapshot?.matches.length;
+        final completedMatches = snapshot?.completedMatches;
 
-            final participantCount = tournamentPlayerProvider.players.length;
-
-            final totalMatches = snapshot?.matches.length;
-            final completedMatches = snapshot?.completedMatches;
-
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildStatCard(
-                  icon: Icons.people_alt_rounded,
-                  label: 'المشاركون',
-                  value: '$participantCount',
-                  accent: Colors.lightBlue,
-                ),
-                const SizedBox(width: 8),
-                _buildStatCard(
-                  icon: Icons.sports_esports_rounded,
-                  label: 'إجمالي المباريات',
-                  value: totalMatches?.toString() ?? '—',
-                  accent: Colors.deepPurpleAccent,
-                ),
-                const SizedBox(width: 8),
-                _buildStatCard(
-                  icon: Icons.check_circle_outline_rounded,
-                  label: 'مباريات مكتملة',
-                  value: completedMatches?.toString() ?? '—',
-                  accent: Colors.green,
-                ),
-              ],
-            );
-          },
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: StatTile(
+                icon: Icons.people_alt_rounded,
+                label: 'المشاركون',
+                value: '$participantCount',
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: StatTile(
+                icon: Icons.sports_esports_rounded,
+                label: 'إجمالي المباريات',
+                value: totalMatches?.toString() ?? '—',
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: StatTile(
+                icon: Icons.check_circle_outline_rounded,
+                label: 'مباريات مكتملة',
+                value: completedMatches?.toString() ?? '—',
+              ),
+            ),
+          ],
         );
       },
     );
@@ -419,31 +403,21 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
         final colors = Theme.of(context).colorScheme;
 
         return Card(
+          margin: EdgeInsets.zero,
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [
-                    Icon(
-                      Icons.leaderboard_rounded,
-                      color: Colors.amber.shade700,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'ترتيب البطولة',
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                    if (snapshot != null)
-                      Text(
-                        '${snapshot.completedMatches} مكتملة',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                  ],
+                SectionTitle(
+                  icon: Icons.leaderboard_rounded,
+                  title: 'ترتيب البطولة',
+                  trailing: snapshot == null
+                      ? null
+                      : Text(
+                          '${snapshot.completedMatches} مكتملة',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
                 ),
                 const SizedBox(height: 12),
                 const Divider(height: 1),
@@ -517,76 +491,88 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
                     final playerName = playerProvider.getPlayerName(
                       standing.playerId,
                     );
-
+                    final medal = MedalColors.forPosition(standing.position);
                     final isFirst = standing.position == 1;
 
                     return Container(
                       margin: const EdgeInsets.only(bottom: 6),
-                      decoration: BoxDecoration(
-                        color: isFirst
-                            ? Colors.amber.withValues(alpha: 0.10)
-                            : null,
-                        borderRadius: BorderRadius.circular(12),
-                        border: isFirst
-                            ? Border.all(
-                                color: Colors.amber.withValues(alpha: 0.35),
-                              )
-                            : null,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 10,
                       ),
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 2,
+                      decoration: BoxDecoration(
+                        color: medal?.withValues(alpha: isFirst ? 0.14 : 0.07),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color:
+                              medal?.withValues(alpha: isFirst ? 0.55 : 0.3) ??
+                              Colors.transparent,
                         ),
-                        leading: CircleAvatar(
-                          backgroundColor: isFirst
-                              ? Colors.amber.shade700
-                              : colors.surfaceContainerHighest,
-                          foregroundColor: isFirst
-                              ? Colors.black
-                              : colors.onSurface,
-                          child: isFirst
-                              ? const Icon(Icons.emoji_events_rounded)
-                              : Text('${standing.position}'),
-                        ),
-                        title: Text(
-                          playerName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontWeight: isFirst
-                                ? FontWeight.bold
-                                : FontWeight.w500,
-                          ),
-                        ),
-                        subtitle: Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: ArabicText(
-                            'المباريات: ${standing.matchesPlayed}'
-                            ' • الفوز: ${standing.wins}'
-                            ' • أفضل مركز: '
-                            '${standing.bestRank?.toString() ?? "—"}',
-                          ),
-                        ),
-                        trailing: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              '${standing.points}',
-                              style: Theme.of(context).textTheme.titleMedium
-                                  ?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    color: isFirst
-                                        ? Colors.amber.shade700
-                                        : null,
+                      ),
+                      child: Row(
+                        children: [
+                          RankBadge(position: standing.position),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  playerName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: isFirst
+                                        ? FontWeight.bold
+                                        : FontWeight.w600,
                                   ),
+                                ),
+                                const SizedBox(height: 6),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 4,
+                                  children: [
+                                    StatPill(
+                                      icon: Icons.sports_esports_rounded,
+                                      text: matchesLabel(
+                                        standing.matchesPlayed,
+                                      ),
+                                    ),
+                                    StatPill(
+                                      icon: Icons.emoji_events_outlined,
+                                      text: '${standing.wins} فوز',
+                                    ),
+                                    StatPill(
+                                      icon: Icons.military_tech_outlined,
+                                      text:
+                                          'أفضل مركز '
+                                          '${standing.bestRank?.toString() ?? "—"}',
+                                    ),
+                                  ],
+                                ),
+                              ],
                             ),
-                            Text(
-                              'نقطة',
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ],
-                        ),
+                          ),
+                          const SizedBox(width: 8),
+                          Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '${standing.points}',
+                                style: Theme.of(context).textTheme.titleLarge
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.w900,
+                                      color: isFirst ? colors.primary : null,
+                                    ),
+                              ),
+                              Text(
+                                'نقطة',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                     );
                   }),
@@ -605,6 +591,7 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
         final players = tournamentPlayerProvider.players;
 
         return Card(
+          margin: EdgeInsets.zero,
           clipBehavior: Clip.antiAlias,
           child: Column(
             children: [
@@ -618,7 +605,9 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
                     _participantsExpanded = expanded;
                   });
                 },
-                leading: const Icon(Icons.groups_rounded),
+                leading: Icon(Icons.groups_rounded, color: accentInk(context)),
+                shape: const Border(),
+                collapsedShape: const Border(),
                 title: Text(
                   'المشاركون (${players.length})',
                   style: const TextStyle(fontWeight: FontWeight.bold),
@@ -672,7 +661,7 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
     return AppScaffold(
       title: 'تفاصيل البطولة',
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

@@ -34,8 +34,14 @@ class GameModesPicker extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('أنماط اللعب', style: theme.textTheme.titleSmall),
-        const SizedBox(height: 4),
+        Row(
+          children: [
+            Expanded(
+              child: Text('أنماط اللعب', style: theme.textTheme.titleSmall),
+            ),
+            const GameModesGuideButton(),
+          ],
+        ),
         Text(
           selected.length == 1
               ? 'كل مباريات البطولة هتبقى ${selected.first.name}.'
@@ -60,6 +66,7 @@ class GameModesPicker extends StatelessWidget {
                 message: mode.description,
                 child: FilterChip(
                   key: ValueKey('game-mode-${mode.id}'),
+                  avatar: Icon(mode.icon, size: 18, color: mode.color),
                   label: Text(mode.name),
                   selected: selected.contains(mode),
                   onSelected: (on) => _toggle(mode, on),
@@ -72,7 +79,8 @@ class GameModesPicker extends StatelessWidget {
   }
 }
 
-/// Picks the mode of one match from the tournament's allowed modes.
+/// Picks the mode of one match from the tournament's allowed modes:
+/// one card per mode with its icon and rule summary.
 /// Nothing is preselected: [selected] is null until the user picks.
 class GameModeChoice extends StatelessWidget {
   final Set<GameMode> allowed;
@@ -95,34 +103,178 @@ class GameModeChoice extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('نمط المباراة', style: theme.textTheme.titleSmall),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 4,
-          children: [
-            for (final mode in GameModeSet.sorted(allowed))
-              ChoiceChip(
-                key: ValueKey('match-mode-${mode.id}'),
-                label: Text(mode.name),
-                selected: mode == chosen,
-                onSelected: (_) => onChanged(mode),
-              ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Text(
-          chosen == null ? 'اختار نمط المباراة.' : chosen.description,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: chosen == null ? theme.colorScheme.error : null,
+        for (final mode in GameModeSet.sorted(allowed))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _ModeOptionCard(
+              key: ValueKey('match-mode-${mode.id}'),
+              mode: mode,
+              selected: mode == chosen,
+              onTap: () => onChanged(mode),
+            ),
           ),
-        ),
+        if (chosen == null)
+          Row(
+            children: [
+              Icon(
+                Icons.touch_app_outlined,
+                size: 16,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                'اختار نمط المباراة.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
       ],
     );
   }
 }
 
-/// A small label with a mode's name, for lists and headers.
+class _ModeOptionCard extends StatelessWidget {
+  final GameMode mode;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _ModeOptionCard({
+    super.key,
+    required this.mode,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final accent = mode.color;
+
+    return Material(
+      color: selected ? accent.withValues(alpha: 0.14) : scheme.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: selected ? accent : scheme.outlineVariant,
+          width: selected ? 1.6 : 1,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              GameModeIcon(mode: mode, size: 40),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      mode.name,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(mode.description, style: theme.textTheme.bodySmall),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(
+                selected
+                    ? Icons.radio_button_checked_rounded
+                    : Icons.radio_button_off_rounded,
+                color: selected ? accent : scheme.outline,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The look of each mode: an icon and a colour that stay the same in every
+/// theme (like the board's colours), so a mode is recognised at a glance.
+extension GameModeLook on GameMode {
+  IconData get icon => switch (this) {
+    GameMode.fast => Icons.bolt_rounded,
+    GameMode.classic => Icons.grid_view_rounded,
+    GameMode.twoTokens => Icons.looks_two_rounded,
+    GameMode.hunter => Icons.gps_fixed_rounded,
+  };
+
+  Color get color => switch (this) {
+    GameMode.fast => const Color(0xFFF59E0B),
+    GameMode.classic => const Color(0xFF4D91F7),
+    GameMode.twoTokens => const Color(0xFF22B07D),
+    GameMode.hunter => const Color(0xFFE5484D),
+  };
+
+  /// The mode's colour, darkened on light backgrounds so text on a tinted
+  /// pill stays readable.
+  Color textColor(Brightness brightness) => brightness == Brightness.dark
+      ? Color.lerp(color, Colors.white, 0.15)!
+      : Color.lerp(color, Colors.black, 0.4)!;
+
+  /// Short facts read from the mode's rules (for the modes guide).
+  List<String> get facts {
+    final r = rules;
+    return [
+      r.startTokensOut > 0
+          ? (r.startTokensOut == 1
+                ? 'قطعة برّه من الأول'
+                : '${r.startTokensOut} قطع برّه من الأول')
+          : 'كل القطع في البيت',
+      switch (r.capturesToOpenHomeLane) {
+        0 => 'البيت مفتوح',
+        1 => 'أكلة تفتح البيت',
+        final n => '$n أكلات تفتح البيت',
+      },
+      if (r.capturesToFinish > 0)
+        r.capturesToFinish == 2
+            ? 'أكلتين تفتح النهاية'
+            : '${r.capturesToFinish} أكلات تفتح النهاية',
+      if (r.loseCaptureWhenCaptured) 'لو اتاكلت يتقفل قفل',
+      switch (r.tokensToFinish) {
+        1 => 'أول قطعة توصل تكسب',
+        2 => 'قطعتين لازم يوصلوا',
+        4 => 'الأربع قطع لازم يوصلوا',
+        final n => '$n قطع لازم يوصلوا',
+      },
+    ];
+  }
+}
+
+/// A mode's icon on a soft disc of its colour.
+class GameModeIcon extends StatelessWidget {
+  final GameMode mode;
+  final double size;
+
+  const GameModeIcon({super.key, required this.mode, this.size = 36});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: mode.color.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(size * 0.3),
+      ),
+      child: Icon(mode.icon, color: mode.color, size: size * 0.58),
+    );
+  }
+}
+
+/// A small label with a mode's icon and name, for lists and headers.
 class GameModeLabel extends StatelessWidget {
   final GameMode? mode;
 
@@ -131,19 +283,217 @@ class GameModeLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final name = mode?.name ?? 'نمط غير معروف';
+    final mode = this.mode;
+
+    if (mode == null) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.secondaryContainer,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Text(
+          'نمط غير معروف',
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: theme.colorScheme.onSecondaryContainer,
+          ),
+        ),
+      );
+    }
+
+    final textColor = mode.textColor(theme.brightness);
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(6, 3, 9, 3),
+      decoration: BoxDecoration(
+        color: mode.color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: mode.color.withValues(alpha: 0.45)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(mode.icon, size: 14, color: mode.color),
+          const SizedBox(width: 4),
+          Text(
+            mode.name,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: textColor,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Mode labels in a wrap (a tournament's allowed modes).
+class GameModeLabels extends StatelessWidget {
+  final Iterable<GameMode> modes;
+
+  const GameModeLabels({super.key, required this.modes});
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        for (final mode in GameModeSet.sorted(modes.toSet()))
+          GameModeLabel(mode: mode),
+      ],
+    );
+  }
+}
+
+/// "إيه الفرق؟" link that opens the modes guide.
+class GameModesGuideButton extends StatelessWidget {
+  final Set<GameMode>? highlight;
+
+  const GameModesGuideButton({super.key, this.highlight});
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton.icon(
+      onPressed: () => showGameModesGuide(context, highlight: highlight),
+      icon: const Icon(Icons.help_outline_rounded, size: 18),
+      label: const Text('إيه الفرق؟'),
+      style: TextButton.styleFrom(
+        visualDensity: VisualDensity.compact,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+      ),
+    );
+  }
+}
+
+/// Opens the modes guide: every mode with its icon, sentence and rules.
+/// [highlight] (e.g. a tournament's modes) are listed first and marked.
+Future<void> showGameModesGuide(
+  BuildContext context, {
+  Set<GameMode>? highlight,
+}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    useSafeArea: true,
+    builder: (_) => GameModesGuide(highlight: highlight),
+  );
+}
+
+/// The "أنماط اللعب" guide.
+class GameModesGuide extends StatelessWidget {
+  final Set<GameMode>? highlight;
+
+  const GameModesGuide({super.key, this.highlight});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final marked = highlight ?? const <GameMode>{};
+    final modes = [
+      ...GameMode.values.where(marked.contains),
+      ...GameMode.values.where((mode) => !marked.contains(mode)),
+    ];
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+      ),
+      child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        children: [
+          Text('أنماط اللعب', style: theme.textTheme.titleLarge),
+          const SizedBox(height: 4),
+          Text(
+            'في كل الأنماط: الـ6 بتطلّع قطعة وبتديك رمية تانية، '
+            'وتلات ستات ورا بعض بيلغوا الدور.',
+            style: theme.textTheme.bodySmall,
+          ),
+          const SizedBox(height: 16),
+          for (final mode in modes)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _GuideCard(mode: mode, marked: marked.contains(mode)),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GuideCard extends StatelessWidget {
+  final GameMode mode;
+  final bool marked;
+
+  const _GuideCard({required this.mode, required this.marked});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final textColor = mode.textColor(theme.brightness);
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: theme.colorScheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Text(
-        name,
-        style: theme.textTheme.labelSmall?.copyWith(
-          color: theme.colorScheme.onSecondaryContainer,
+        color: mode.color.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: marked
+              ? mode.color.withValues(alpha: 0.7)
+              : scheme.outlineVariant,
         ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              GameModeIcon(mode: mode, size: 40),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  mode.name,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              if (marked)
+                Text(
+                  'في البطولة دي',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: textColor,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(mode.description, style: theme.textTheme.bodyMedium),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final fact in mode.facts)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: scheme.surface,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: scheme.outlineVariant),
+                  ),
+                  child: Text(fact, style: theme.textTheme.labelSmall),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }

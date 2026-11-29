@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'package:ludo_rank/shared/widgets/arabic_text.dart';
+import 'package:ludo_rank/shared/widgets/app_ui.dart';
 import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
 
 import 'package:ludo_rank/features/matches/domain/Use-cases/cancel_match.dart';
@@ -403,6 +403,11 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
                                 match.status == MatchStatus.pending,
                           )
                           .length,
+                      finishedCount: matches
+                          .where(
+                            (match) => match.status == MatchStatus.finished,
+                          )
+                          .length,
                     ),
                   );
                 }
@@ -454,44 +459,78 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
   }
 }
 
+/// One line of counts above the list (the page title already says what
+/// the list is).
 class _MatchesHeader extends StatelessWidget {
   final int matchesCount;
   final int openCount;
+  final int finishedCount;
 
-  const _MatchesHeader({required this.matchesCount, required this.openCount});
+  const _MatchesHeader({
+    required this.matchesCount,
+    required this.openCount,
+    required this.finishedCount,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            const Icon(Icons.sports_esports, size: 32),
-
-            const SizedBox(width: 12),
-
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'مباريات البطولة',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                  ),
-
-                  const SizedBox(height: 4),
-
-                  ArabicText(
-                    openCount > 0
-                        ? 'عدد المباريات: $matchesCount • مفتوحة: $openCount'
-                        : 'عدد المباريات: $matchesCount',
-                  ),
-                ],
-              ),
-            ),
-          ],
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        _CountChip(
+          icon: Icons.sports_esports_rounded,
+          text: matchesLabel(matchesCount),
+          color: accentInk(context),
         ),
+        if (openCount > 0)
+          _CountChip(
+            icon: Icons.play_circle_outline_rounded,
+            text: '$openCount مفتوحة',
+            color: const Color(0xFF38B879),
+          ),
+        if (finishedCount > 0)
+          _CountChip(
+            icon: Icons.flag_rounded,
+            text: '$finishedCount منتهية',
+            color: const Color(0xFF4D91F7),
+          ),
+      ],
+    );
+  }
+}
+
+class _CountChip extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  final Color color;
+
+  const _CountChip({
+    required this.icon,
+    required this.text,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 17, color: color),
+          const SizedBox(width: 6),
+          Text(
+            text,
+            textDirection: TextDirection.rtl,
+            style: TextStyle(fontWeight: FontWeight.w700, color: color),
+          ),
+        ],
       ),
     );
   }
@@ -522,10 +561,17 @@ class _MatchCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isFinished = match.status == MatchStatus.finished;
+    final scheme = Theme.of(context).colorScheme;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       clipBehavior: Clip.antiAlias,
+      shape: match.status == MatchStatus.playing
+          ? RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(color: scheme.primary, width: 1.4),
+            )
+          : null,
       child: Column(
         children: [
           InkWell(
@@ -537,10 +583,21 @@ class _MatchCard extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      CircleAvatar(
+                      Container(
+                        width: 44,
+                        height: 44,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: accentInk(context).withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
                         child: Text(
                           match.matchNumber > 0 ? '${match.matchNumber}' : '#',
-                          style: const TextStyle(fontWeight: FontWeight.bold),
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w900,
+                            color: accentInk(context),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -561,8 +618,11 @@ class _MatchCard extends StatelessWidget {
                               runSpacing: 4,
                               crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
-                                Text('عدد اللاعبين: ${match.playersCount}'),
                                 GameModeLabel(mode: match.gameMode),
+                                StatPill(
+                                  icon: Icons.people_alt_rounded,
+                                  text: playersLabel(match.playersCount),
+                                ),
                               ],
                             ),
                           ],
@@ -571,13 +631,15 @@ class _MatchCard extends StatelessWidget {
                       MatchStatusChip(status: match.status),
                     ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
                   const Divider(),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
                   Row(
                     children: [
                       Icon(
-                        isFinished ? Icons.emoji_events_outlined : Icons.people,
+                        isFinished
+                            ? Icons.emoji_events_outlined
+                            : Icons.play_circle_outline_rounded,
                         size: 20,
                       ),
                       const SizedBox(width: 8),
@@ -587,7 +649,9 @@ class _MatchCard extends StatelessWidget {
                               ? (expanded
                                     ? 'إخفاء نتيجة المباراة'
                                     : 'عرض نتيجة المباراة')
-                              : '${match.playersCount} لاعبين',
+                              : (match.status == MatchStatus.playing
+                                    ? 'متوقفة، تكمل من مكانها'
+                                    : 'جاهزة تبدأ'),
                         ),
                       ),
                       Icon(
@@ -622,7 +686,7 @@ class _MatchCard extends StatelessWidget {
                       label: const Text('إلغاء'),
                     ),
                   if (onStart != null)
-                    OutlinedButton.icon(
+                    FilledButton.icon(
                       onPressed: onStart,
                       icon: const Icon(Icons.play_arrow_rounded),
                       label: const Text('ابدأ'),
@@ -731,7 +795,7 @@ class _MatchCard extends StatelessWidget {
                       style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 4),
-                    Text('${result.points} نقطة'),
+                    Text(pointsLabel(result.points)),
                   ],
                 ),
               ],

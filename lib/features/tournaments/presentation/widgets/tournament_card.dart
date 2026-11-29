@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'package:ludo_rank/features/ludo_game/presentation/widgets/game_mode_widgets.dart';
 import 'package:ludo_rank/features/tournaments/domain/entities/tournament.dart';
+import 'package:ludo_rank/shared/widgets/app_ui.dart';
 import 'package:ludo_rank/features/tournaments/presentation/extensions/tournament_status_extension.dart';
 
 class TournamentCard extends StatelessWidget {
@@ -22,7 +24,7 @@ class TournamentCard extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Card(
-      elevation: 2,
+      elevation: 0,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -33,7 +35,19 @@ class TournamentCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.emoji_events, size: 28),
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primary.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      Icons.emoji_events_rounded,
+                      size: 24,
+                      color: accentInk(context),
+                    ),
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
@@ -49,7 +63,9 @@ class TournamentCard extends StatelessWidget {
                   TournamentStatusChip(status: tournament.status),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
+              GameModeLabels(modes: tournament.gameModes),
+              const SizedBox(height: 10),
               // The whole card opens the tournament; the chevron says so.
               Row(
                 children: [
@@ -60,17 +76,11 @@ class TournamentCard extends StatelessWidget {
                       children: [
                         _CountLabel(
                           icon: Icons.people_alt_rounded,
-                          text: '${counts.players} لاعب',
+                          text: playersLabel(counts.players),
                         ),
                         _CountLabel(
                           icon: Icons.sports_esports_rounded,
-                          text: '${counts.matches} مباراة',
-                        ),
-                        _CountLabel(
-                          icon: Icons.casino_outlined,
-                          text: tournament.gameModes
-                              .map((mode) => mode.name)
-                              .join(' · '),
+                          text: matchesLabel(counts.matches),
                         ),
                       ],
                     ),
