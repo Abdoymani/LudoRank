@@ -623,15 +623,6 @@ class LudoGameEngine {
       return null;
     }
 
-    if (destinationIsHomeLane &&
-        _wouldLockInLastOutsideToken(
-          player: player,
-          token: token,
-          path: path,
-        )) {
-      return null;
-    }
-
     return MoveToken(
       tokenId: token.id,
       steps: roll.value,
@@ -652,7 +643,7 @@ class LudoGameEngine {
     // المنطق كله في LudoMoveTracer عشان الأنيميشن يستخدم نفس الحساب.
     final trace = LudoMoveTracer.trace(
       path: path,
-      homeLaneOpen: _state.homeLaneOpenFor(player),
+      homeLaneOpen: _state.homeLaneOpenForToken(player, token),
       finishOpen: _state.finishOpenFor(player),
       token: token,
       steps: steps,
@@ -725,41 +716,6 @@ class LudoGameEngine {
     }
 
     return false;
-  }
-
-  // ============================================================
-  // FINISH LOCK: NO SELF-TRAP
-  // ============================================================
-
-  /// While the finish is locked (Hunter), tokens in the home lane can never
-  /// capture, so a player whose every token is in the lane could never
-  /// open the finish and the match could never end. The last token that is
-  /// still outside the lane (on the board or at home) may not enter it.
-  bool _wouldLockInLastOutsideToken({
-    required LudoPlayer player,
-    required LudoToken token,
-    required LudoPath path,
-  }) {
-    if (_state.finishOpenFor(player)) return false;
-
-    if (path.isInsideHomeLane(
-      step: token.positionInPath,
-      position: token.position,
-    )) {
-      return false;
-    }
-
-    final othersOutside = player.tokens.where(
-      (other) =>
-          other.id != token.id &&
-          !other.isFinished &&
-          !path.isInsideHomeLane(
-            step: other.positionInPath,
-            position: other.position,
-          ),
-    );
-
-    return othersOutside.isEmpty;
   }
 
   // ============================================================

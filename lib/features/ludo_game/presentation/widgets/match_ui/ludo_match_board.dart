@@ -11,6 +11,7 @@ import 'package:ludo_rank/features/ludo_game/domain/entities/ludo_player.dart';
 import 'package:ludo_rank/features/ludo_game/domain/entities/ludo_token.dart';
 import 'package:ludo_rank/features/ludo_game/domain/entities/position.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/available_rolls.dart';
+import 'package:ludo_rank/features/ludo_game/domain/models/ludo_game_state.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/move_option.dart';
 import 'package:ludo_rank/features/ludo_game/domain/rules/game_rules.dart';
 import 'package:ludo_rank/features/ludo_game/domain/services/ludo_move_tracer.dart';
@@ -624,7 +625,11 @@ class _LudoMatchBoardState extends State<LudoMatchBoard>
       // ما يمشيش في طريق والقطعة تقف في مكان تاني.
       final trace = LudoMoveTracer.trace(
         path: path,
-        homeLaneOpen: widget.rules.homeLaneOpen(player.captureCount),
+        homeLaneOpen: LudoGameState.homeLaneOpenForTokenUnder(
+          widget.rules,
+          player,
+          token,
+        ),
         finishOpen: widget.rules.finishOpen(player.captureCount),
         token: token,
         steps: move.steps,

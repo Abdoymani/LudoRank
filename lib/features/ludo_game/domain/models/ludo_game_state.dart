@@ -1,6 +1,8 @@
 import 'package:equatable/equatable.dart';
 
+import '../constants/ludo_paths.dart';
 import '../entities/ludo_player.dart';
+import '../entities/ludo_token.dart';
 import '../rules/game_rules.dart';
 import 'turn_state.dart';
 
@@ -75,6 +77,39 @@ class LudoGameState extends Equatable {
   /// Whether [player]'s tokens may enter their home lane (lower lock).
   bool homeLaneOpenFor(LudoPlayer player) =>
       rules.homeLaneOpen(player.captureCount);
+
+  /// Whether [token] of [player] may enter the home lane on this move.
+  ///
+  /// The lower lock must be open. On top of that, while the finish is
+  /// locked (Hunter) the last token still outside the lane (on the board
+  /// or at home) does not enter it: it keeps circling, because tokens in
+  /// the lane can never capture and the finish could never open again.
+  /// Engine, move animation and previews all use this one rule.
+  bool homeLaneOpenForToken(LudoPlayer player, LudoToken token) =>
+      homeLaneOpenForTokenUnder(rules, player, token);
+
+  /// [homeLaneOpenForToken] for callers that hold the rules and the
+  /// player but no whole state (the board's move animation).
+  static bool homeLaneOpenForTokenUnder(
+    GameRules rules,
+    LudoPlayer player,
+    LudoToken token,
+  ) {
+    if (!rules.homeLaneOpen(player.captureCount)) return false;
+    if (rules.finishOpen(player.captureCount)) return true;
+
+    final path = LudoPaths.forColor(player.color);
+
+    bool outsideLane(LudoToken t) =>
+        !t.isFinished &&
+        !path.isInsideHomeLane(step: t.positionInPath, position: t.position);
+
+    if (!outsideLane(token)) return true;
+
+    return player.tokens.any(
+      (other) => other.id != token.id && outsideLane(other),
+    );
+  }
 
   /// Whether [player]'s tokens may step onto the finish cell (upper lock).
   bool finishOpenFor(LudoPlayer player) =>
