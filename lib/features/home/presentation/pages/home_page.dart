@@ -84,6 +84,8 @@ class _HomePageState extends State<HomePage> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          const _HomeHero(),
+          const SizedBox(height: 16),
           if (resumable != null) ...[
             _ResumeMatchCard(
               match: resumable,
@@ -138,6 +140,38 @@ class _HomePageState extends State<HomePage> {
             summary: dashboard?.lastTournament,
             onOpen: (id) => _open('${AppRoutes.tournaments}/$id'),
             onCreate: _createTournament,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Welcome banner at the top of the home page.
+class _HomeHero extends StatelessWidget {
+  const _HomeHero();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        color: scheme.primaryContainer,
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.casino_rounded, size: 36, color: scheme.primary),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'نظّم بطولات لودو، سجّل النتائج وتابع الترتيب',
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: scheme.onPrimaryContainer,
+              ),
+            ),
           ),
         ],
       ),
