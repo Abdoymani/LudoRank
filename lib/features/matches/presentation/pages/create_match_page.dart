@@ -140,18 +140,21 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
     }
 
     final picked = _selectedPlayerIds.toList();
-    final selectedPlayers = await showDialog<List<String>>(
+    final seating = await showDialog<SeatOrderResult>(
       context: context,
       builder: (_) => SeatOrderDialog(
         initialOrder: _drawSeats ? drawSeats(picked, _random) : picked,
         playerName: playerProvider.getPlayerName,
         redraw: _drawSeats ? () => drawSeats(picked, _random) : null,
+        random: _random,
       ),
     );
 
-    if (selectedPlayers == null || !mounted) {
+    if (seating == null || !mounted) {
       return;
     }
+
+    final selectedPlayers = seating.order;
 
     setState(() {
       _isCreating = true;
@@ -169,6 +172,7 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
         updatedAt: now,
         gameModeId: _gameMode!.id,
         limit: _limit,
+        startingSeat: seating.startingSeat,
       );
 
       await playerProvider.loadPlayers();
@@ -345,10 +349,10 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
 
                 Text(
                   _drawSeats
-                      ? 'المقاعد هتتوزع بالقرعة لما تدوس إنشاء. '
-                            'المقعد 1 (الأخضر) بيبدأ الأول.'
-                      : 'المقاعد بترتيب اختيارك. '
-                            'المقعد 1 (الأخضر) بيبدأ الأول.',
+                      ? 'المقاعد هتتوزع بالقرعة لما تدوس إنشاء، '
+                            'وهناك تختار مين يبدأ أو تخليها عشوائي.'
+                      : 'المقاعد بترتيب اختيارك، '
+                            'وقبل البداية تختار مين يبدأ أو تخليها عشوائي.',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
 

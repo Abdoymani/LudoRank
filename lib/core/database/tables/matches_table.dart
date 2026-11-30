@@ -55,6 +55,10 @@ class Matches extends Table {
   /// moments. Null for matches finished before.
   TextColumn get summaryJson => text().nullable()();
 
+  /// The seat that plays first (schema 10). Older matches all started
+  /// with seat 1 (green), which is the default.
+  IntColumn get startingSeat => integer().withDefault(const Constant(1))();
+
   @override
   Set<Column> get primaryKey => {id};
 }

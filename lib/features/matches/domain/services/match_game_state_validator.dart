@@ -142,6 +142,17 @@ class MatchGameStateValidator {
       _fail('currentPlayerIndex خارج حدود قائمة اللاعبين.');
     }
 
+    if (state.startingPlayerIndex < 0 ||
+        state.startingPlayerIndex >= state.players.length) {
+      _fail('startingPlayerIndex خارج حدود قائمة اللاعبين.');
+    }
+
+    // The starter is fixed when the match is made: the snapshot must
+    // agree with the match row (old matches: seat 1 on both sides).
+    if (state.startingPlayer.seat != match.startingSeat) {
+      _fail('اللاعب اللي بدأ في Snapshot لا يطابق مقعد البداية للمباراة.');
+    }
+
     final expectedPlayers = {
       for (final player in matchPlayers) player.playerId: player,
     };

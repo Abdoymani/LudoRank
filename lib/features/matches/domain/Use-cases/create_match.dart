@@ -87,6 +87,12 @@ class CreateMatch {
     if (!allowedPlayersCount.contains(match.playersCount)) {
       throw ArgumentError('عدد اللاعبين في المباراة يجب أن يكون 2 أو 3 أو 4.');
     }
+
+    if (match.startingSeat < 1 || match.startingSeat > match.playersCount) {
+      throw ArgumentError(
+        'مقعد البداية ${match.startingSeat} غير صالح لهذه المباراة.',
+      );
+    }
   }
 
   void _validatePlayers(Match match, List<MatchPlayer> players) {

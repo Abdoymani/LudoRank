@@ -838,6 +838,10 @@ class _MatchCard extends StatelessWidget {
           const SizedBox(height: 8),
           MatchSummaryView(
             summary: summary!,
+            starterName: results
+                .where((result) => result.seat == match.startingSeat)
+                .map((result) => result.name)
+                .firstOrNull,
             names: {
               for (final result in [
                 ...results,
