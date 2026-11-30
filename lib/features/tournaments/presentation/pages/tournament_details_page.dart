@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:ludo_rank/core/audio/game_sound.dart';
 import 'package:ludo_rank/core/audio/ui_sounds.dart';
+import 'package:ludo_rank/core/errors/user_message.dart';
+import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
+import 'package:ludo_rank/features/tournaments/domain/services/tournament_management_service.dart';
+import 'package:ludo_rank/features/tournaments/domain/services/tournament_standings_calculator.dart';
 import 'package:uuid/uuid.dart';
 
 import 'package:ludo_rank/features/ludo_game/presentation/widgets/game_mode_widgets.dart';
@@ -15,8 +19,11 @@ import 'package:ludo_rank/features/tournaments/domain/entities/tournament.dart';
 import 'package:ludo_rank/features/tournaments/domain/services/tournament_lifecycle_service.dart';
 import 'package:ludo_rank/features/tournaments/presentation/providers/tournament_provider.dart';
 import 'package:ludo_rank/features/tournaments/presentation/providers/tournament_standings_provider.dart';
+import 'package:ludo_rank/features/tournaments/presentation/widgets/share_results.dart';
 import 'package:ludo_rank/features/tournaments/presentation/widgets/tournament_card.dart';
 import 'package:ludo_rank/shared/widgets/app_scaffold.dart';
+
+enum _TournamentAction { rename, editModes, cancel, delete }
 
 class TournamentDetailsPage extends StatefulWidget {
   final String tournamentId;
@@ -40,7 +47,15 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
 
   final TournamentLifecycleService lifecycle = sl<TournamentLifecycleService>();
 
+  final TournamentManagementService management =
+      sl<TournamentManagementService>();
+
   final uuid = const Uuid();
+
+  TournamentPermissions _permissions = TournamentPermissions.none;
+
+  /// Participants with a match in this tournament (cannot be removed).
+  Set<String> _playedIds = const {};
 
   bool _finishing = false;
 
@@ -61,7 +76,267 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
 
     if (!mounted) return;
 
-    await _loadStandings();
+    await Future.wait([_loadStandings(), _loadPermissions()]);
+  }
+
+  Future<void> _loadPermissions() async {
+    try {
+      final permissions = await management.permissions(widget.tournamentId);
+      final played = await management.playersWithMatches(widget.tournamentId);
+      if (!mounted) return;
+      setState(() {
+        _permissions = permissions;
+        _playedIds = played;
+      });
+    } catch (e) {
+      debugPrint('Tournament permissions failed: $e');
+    }
+  }
+
+  void _showMessage(String text) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  /// Runs a management change, shows its error in Arabic, and reloads.
+  Future<bool> _manage(
+    Future<void> Function() change, {
+    required String failure,
+  }) async {
+    try {
+      await change();
+    } catch (e) {
+      if (mounted) _showMessage(userMessage(e, failure));
+      return false;
+    }
+    if (!mounted) return true;
+    await tournamentProvider.loadTournament(widget.tournamentId);
+    if (!mounted) return true;
+    await Future.wait([_loadStandings(), _loadPermissions()]);
+    return true;
+  }
+
+  Future<void> _onAction(_TournamentAction action) async {
+    switch (action) {
+      case _TournamentAction.rename:
+        await _rename();
+      case _TournamentAction.editModes:
+        await _editModes();
+      case _TournamentAction.cancel:
+        await _cancelTournament();
+      case _TournamentAction.delete:
+        await _deleteTournament();
+    }
+  }
+
+  Future<void> _rename() async {
+    final current = tournamentProvider.currentTournament;
+    if (current == null) return;
+    final name = await showDialog<String>(
+      context: context,
+      builder: (_) => _RenameTournamentDialog(initialName: current.name),
+    );
+    if (name == null || name.trim() == current.name) return;
+    final saved = await _manage(
+      () => management.rename(widget.tournamentId, name),
+      failure: 'تعذر تغيير الاسم، حاول مرة تانية.',
+    );
+    if (saved) playUiSound(GameSound.uiSuccess);
+  }
+
+  Future<void> _editModes() async {
+    final current = tournamentProvider.currentTournament;
+    if (current == null) return;
+    final modes = await showDialog<Set<GameMode>>(
+      context: context,
+      builder: (_) => _EditModesDialog(initial: current.gameModes),
+    );
+    if (modes == null) return;
+    final saved = await _manage(
+      () => management.updateGameModes(widget.tournamentId, modes),
+      failure: 'تعذر حفظ الأنماط، حاول مرة تانية.',
+    );
+    if (saved) playUiSound(GameSound.uiSuccess);
+  }
+
+  Future<void> _cancelTournament() async {
+    final confirmed = await _confirm(
+      title: 'إلغاء البطولة؟',
+      body:
+          'البطولة هتتقفل ومش هينفع تضيف فيها مباريات أو لاعبين. '
+          'المباريات اللي لسه ما خلصتش هتتلغي، واللي خلصت هتفضل '
+          'نتايجها زي ما هي.',
+      action: 'إلغاء البطولة',
+      key: 'confirm-cancel-tournament',
+    );
+    if (!confirmed) return;
+    final done = await _manage(
+      () => management.cancel(widget.tournamentId),
+      failure: 'تعذر إلغاء البطولة، حاول مرة تانية.',
+    );
+    if (done && mounted) {
+      playUiSound(GameSound.uiRemove);
+      _showMessage('البطولة اتلغت.');
+    }
+  }
+
+  Future<void> _deleteTournament() async {
+    final confirmed = await _confirm(
+      title: 'مسح البطولة؟',
+      body: 'البطولة هتتمسح خالص هي وقايمة لاعبينها. ملهاش ولا مباراة.',
+      action: 'مسح',
+      key: 'confirm-delete-tournament',
+    );
+    if (!confirmed) return;
+    try {
+      await management.delete(widget.tournamentId);
+    } catch (e) {
+      if (mounted) {
+        _showMessage(userMessage(e, 'تعذر مسح البطولة، حاول مرة تانية.'));
+      }
+      return;
+    }
+    playUiSound(GameSound.uiRemove);
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  Future<void> _removeParticipant(TournamentPlayer participant) async {
+    final name = playerProvider.getPlayerName(participant.playerId);
+    final confirmed = await _confirm(
+      title: 'شيل $name من البطولة؟',
+      body: 'ملوش ولا مباراة في البطولة دي، فالترتيب مش هيتأثر.',
+      action: 'شيل',
+      key: 'confirm-remove-participant',
+    );
+    if (!confirmed) return;
+    final done = await _manage(() async {
+      await management.removePlayer(widget.tournamentId, participant.playerId);
+      await tournamentPlayerProvider.loadPlayers(widget.tournamentId);
+    }, failure: 'تعذر شيل اللاعب، حاول مرة تانية.');
+    if (done) playUiSound(GameSound.uiRemove);
+  }
+
+  Future<bool> _confirm({
+    required String title,
+    required String body,
+    required String action,
+    required String key,
+  }) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('رجوع'),
+          ),
+          FilledButton(
+            key: ValueKey(key),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+              foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(action),
+          ),
+        ],
+      ),
+    );
+    return confirmed == true && mounted;
+  }
+
+  /// Share the standings (or the champion) as a picture or text, once a
+  /// match has finished.
+  Widget _buildShareButton() {
+    return ListenableBuilder(
+      listenable: Listenable.merge([tournamentProvider, standingsProvider]),
+      builder: (context, _) {
+        final snapshot = standingsProvider.snapshot;
+        final tournament = tournamentProvider.currentTournament;
+        final ready =
+            snapshot != null &&
+            tournament != null &&
+            snapshot.completedMatches > 0 &&
+            snapshot.standings.isNotEmpty;
+        return IconButton(
+          key: const ValueKey('share-results'),
+          tooltip: 'مشاركة النتيجة',
+          icon: const Icon(Icons.share_rounded),
+          onPressed: !ready
+              ? null
+              : () => showShareResultsDialog(
+                  context,
+                  tournamentName: tournament.name,
+                  finished: tournament.status == TournamentStatus.finished,
+                  completedMatches: snapshot.completedMatches,
+                  standings: snapshot.standings,
+                  nameOf: playerProvider.getPlayerName,
+                ),
+        );
+      },
+    );
+  }
+
+  Widget _buildMenu() {
+    final allowed = _permissions;
+    PopupMenuItem<_TournamentAction> item(
+      _TournamentAction action,
+      IconData icon,
+      String label, {
+      required bool enabled,
+      bool danger = false,
+    }) {
+      final color = danger ? Theme.of(context).colorScheme.error : null;
+      return PopupMenuItem(
+        value: action,
+        enabled: enabled,
+        child: ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(icon, color: enabled ? color : null),
+          title: Text(label, style: TextStyle(color: enabled ? color : null)),
+        ),
+      );
+    }
+
+    return PopupMenuButton<_TournamentAction>(
+      key: const ValueKey('tournament-menu'),
+      tooltip: 'إدارة البطولة',
+      onSelected: _onAction,
+      itemBuilder: (_) => [
+        item(
+          _TournamentAction.rename,
+          Icons.edit_rounded,
+          'تغيير الاسم',
+          enabled: allowed.canRename,
+        ),
+        item(
+          _TournamentAction.editModes,
+          Icons.tune_rounded,
+          allowed.canEditModes
+              ? 'تعديل الأنماط'
+              : 'تعديل الأنماط (قبل أول مباراة)',
+          enabled: allowed.canEditModes,
+        ),
+        item(
+          _TournamentAction.cancel,
+          Icons.block_rounded,
+          'إلغاء البطولة',
+          enabled: allowed.canCancel,
+          danger: true,
+        ),
+        if (allowed.canDelete)
+          item(
+            _TournamentAction.delete,
+            Icons.delete_outline_rounded,
+            'مسح البطولة',
+            enabled: true,
+            danger: true,
+          ),
+      ],
+    );
   }
 
   Future<void> _loadStandings() async {
@@ -106,14 +381,12 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
     if (addError != null) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text('تعذر إضافة اللاعبين: $addError')),
-        );
+        ..showSnackBar(SnackBar(content: Text(addError)));
     } else {
       playUiSound(GameSound.uiSuccess);
     }
 
-    await _loadStandings();
+    await Future.wait([_loadStandings(), _loadPermissions()]);
 
     if (mounted) {
       setState(() {});
@@ -134,7 +407,7 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
     // إنشاء أو إلغاء أو إنهاء مباريات قد يغيّر حالة البطولة والترتيب.
     await tournamentProvider.loadTournament(widget.tournamentId);
     if (!mounted) return;
-    await _loadStandings();
+    await Future.wait([_loadStandings(), _loadPermissions()]);
   }
 
   Future<void> _finishTournament() async {
@@ -184,6 +457,7 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
     try {
       await lifecycle.finish(widget.tournamentId);
       await tournamentProvider.loadTournament(widget.tournamentId);
+      await _loadPermissions();
       playUiSound(GameSound.uiTrophy);
       messenger
         ..hideCurrentSnackBar()
@@ -191,7 +465,13 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
     } catch (e) {
       messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('تعذر إنهاء البطولة: $e')));
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              userMessage(e, 'تعذر إنهاء البطولة، حاول مرة تانية.'),
+            ),
+          ),
+        );
     } finally {
       if (mounted) setState(() => _finishing = false);
     }
@@ -441,12 +721,6 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
                         const Icon(Icons.cloud_off_rounded, size: 34),
                         const SizedBox(height: 8),
                         const Text('تعذر تحميل ترتيب البطولة'),
-                        const SizedBox(height: 4),
-                        Text(
-                          standingsProvider.error!,
-                          textAlign: TextAlign.center,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
                         const SizedBox(height: 8),
                         TextButton.icon(
                           onPressed: _loadStandings,
@@ -491,8 +765,14 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
                       textAlign: TextAlign.center,
                     ),
                   )
-                else
-                  ...snapshot.standings.map((standing) {
+                else ...[
+                  ...snapshot.standings.asMap().entries.map((entry) {
+                    final index = entry.key;
+                    final standing = entry.value;
+                    final sharesPosition =
+                        standing.tiedWithNext ||
+                        (index > 0 &&
+                            snapshot.standings[index - 1].tiedWithNext);
                     final playerName = playerProvider.getPlayerName(
                       standing.playerId,
                     );
@@ -554,6 +834,19 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
                                           'أفضل مركز '
                                           '${standing.bestRank?.toString() ?? "—"}',
                                     ),
+                                    if (standing.aheadBy != null)
+                                      StatPill(
+                                        icon: Icons.trending_up_rounded,
+                                        text: tieBreakerLabel(
+                                          standing.aheadBy!,
+                                        ),
+                                        color: accentInk(context),
+                                      ),
+                                    if (sharesPosition)
+                                      const StatPill(
+                                        icon: Icons.drag_handle_rounded,
+                                        text: 'متعادل',
+                                      ),
                                   ],
                                 ),
                               ],
@@ -581,12 +874,26 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
                       ),
                     );
                   }),
+                  const SizedBox(height: 4),
+                  Text(
+                    'الترتيب بمجموع النقط. لو النقط متساوية: عدد المكسب، '
+                    'وبعدين أحسن مركز، وبعدين المواجهة المباشرة.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
               ],
             ),
           ),
         );
       },
     );
+  }
+
+  bool _canRemove(TournamentPlayer player) {
+    final status = tournamentProvider.currentTournament?.status;
+    return status != null &&
+        TournamentStatusTransitions.isOpen(status) &&
+        !_playedIds.contains(player.playerId);
   }
 
   Widget _buildParticipantsSection() {
@@ -650,6 +957,16 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
                         title: Text(
                           playerProvider.getPlayerName(player.playerId),
                         ),
+                        trailing: _canRemove(player)
+                            ? IconButton(
+                                key: ValueKey('remove-${player.playerId}'),
+                                tooltip: 'شيل من البطولة',
+                                icon: const Icon(
+                                  Icons.person_remove_alt_1_outlined,
+                                ),
+                                onPressed: () => _removeParticipant(player),
+                              )
+                            : null,
                       );
                     }),
                 ],
@@ -665,6 +982,7 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
   Widget build(BuildContext context) {
     return AppScaffold(
       title: 'تفاصيل البطولة',
+      actions: [_buildShareButton(), _buildMenu()],
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         child: Column(
@@ -691,3 +1009,99 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
     );
   }
 }
+
+class _RenameTournamentDialog extends StatefulWidget {
+  final String initialName;
+
+  const _RenameTournamentDialog({required this.initialName});
+
+  @override
+  State<_RenameTournamentDialog> createState() =>
+      _RenameTournamentDialogState();
+}
+
+class _RenameTournamentDialogState extends State<_RenameTournamentDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final _controller = TextEditingController(text: widget.initialName);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    if (!_formKey.currentState!.validate()) return;
+    Navigator.pop(context, _controller.text.trim());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('تغيير اسم البطولة'),
+      content: Form(
+        key: _formKey,
+        child: TextFormField(
+          controller: _controller,
+          autofocus: true,
+          maxLength: Tournament.maxNameLength,
+          decoration: const InputDecoration(labelText: 'اسم البطولة'),
+          onFieldSubmitted: (_) => _save(),
+          validator: (value) =>
+              value == null || value.trim().isEmpty ? 'أدخل اسم البطولة' : null,
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('إلغاء'),
+        ),
+        FilledButton(onPressed: _save, child: const Text('حفظ')),
+      ],
+    );
+  }
+}
+
+class _EditModesDialog extends StatefulWidget {
+  final Set<GameMode> initial;
+
+  const _EditModesDialog({required this.initial});
+
+  @override
+  State<_EditModesDialog> createState() => _EditModesDialogState();
+}
+
+class _EditModesDialogState extends State<_EditModesDialog> {
+  late Set<GameMode> _modes = widget.initial;
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('أنماط البطولة'),
+      content: SingleChildScrollView(
+        child: GameModesPicker(
+          selected: _modes,
+          onChanged: (modes) => setState(() => _modes = modes),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('إلغاء'),
+        ),
+        FilledButton(
+          key: const ValueKey('save-modes'),
+          onPressed: () => Navigator.pop(context, _modes),
+          child: const Text('حفظ'),
+        ),
+      ],
+    );
+  }
+}
+
+/// "اتقدّم بالمكسب": why a player is above the next one on equal points.
+String tieBreakerLabel(TieBreaker by) => switch (by) {
+  TieBreaker.wins => 'اتقدّم بالمكسب',
+  TieBreaker.bestRank => 'اتقدّم بأحسن مركز',
+  TieBreaker.headToHead => 'اتقدّم بالمواجهة المباشرة',
+};

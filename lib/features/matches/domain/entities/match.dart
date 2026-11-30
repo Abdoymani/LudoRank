@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 
+import 'package:ludo_rank/features/ludo_game/domain/models/match_record.dart';
 import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
 
 import 'match_status.dart';
@@ -33,6 +34,9 @@ class Match extends Equatable {
   /// app version (such a match cannot be started here).
   GameMode? get gameMode => GameMode.fromId(gameModeId);
 
+  /// Optional length limit (none by default).
+  final MatchLimit limit;
+
   const Match({
     required this.id,
     required this.tournamentId,
@@ -42,6 +46,7 @@ class Match extends Equatable {
     required this.createdAt,
     required this.updatedAt,
     this.gameModeId = 'fast',
+    this.limit = MatchLimit.none,
   });
 
   Match copyWith({
@@ -53,6 +58,7 @@ class Match extends Equatable {
     DateTime? createdAt,
     DateTime? updatedAt,
     String? gameModeId,
+    MatchLimit? limit,
   }) {
     return Match(
       id: id ?? this.id,
@@ -63,6 +69,7 @@ class Match extends Equatable {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       gameModeId: gameModeId ?? this.gameModeId,
+      limit: limit ?? this.limit,
     );
   }
 
@@ -76,5 +83,6 @@ class Match extends Equatable {
     createdAt,
     updatedAt,
     gameModeId,
+    limit,
   ];
 }

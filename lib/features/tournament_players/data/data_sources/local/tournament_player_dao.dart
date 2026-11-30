@@ -1,3 +1,4 @@
+import 'package:ludo_rank/core/errors/user_message.dart';
 import 'package:drift/drift.dart';
 
 import 'package:ludo_rank/core/database/database.dart';
@@ -64,7 +65,7 @@ class TournamentPlayerDao extends DatabaseAccessor<AppDatabase>
 
     final status = row.read<String>('status');
     if (!openStatuses.contains(status)) {
-      throw StateError(
+      throw UserFacingError(
         status == 'finished'
             ? 'البطولة منتهية، لا يمكن إضافة لاعبين جدد.'
             : 'البطولة مغلقة، لا يمكن إضافة لاعبين جدد.',

@@ -60,7 +60,9 @@ void main() {
   ) async {
     await harness.setUp(
       players: [
-        ludoPlayer('a', 1, LudoPlayerColor.green),
+        // A real choice (leave home or move the token out), so the
+        // tokens wait and glow.
+        ludoPlayer('a', 1, LudoPlayerColor.green, onLoop: {0: 5}),
         ludoPlayer('b', 2, LudoPlayerColor.red),
       ],
       dice: [6, 3],

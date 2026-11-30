@@ -1,3 +1,4 @@
+import 'package:ludo_rank/core/errors/user_message.dart';
 import 'package:flutter/material.dart';
 
 import '../../domain/entities/match.dart';
@@ -30,7 +31,7 @@ class MatchProvider extends ChangeNotifier {
         ..clear()
         ..addAll(result);
     } catch (e) {
-      _error = e.toString();
+      _error = userMessage(e, 'تعذر تحميل المباريات، حاول مرة تانية.');
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -49,7 +50,7 @@ class MatchProvider extends ChangeNotifier {
         ..clear()
         ..addAll(result);
     } catch (e) {
-      _error = e.toString();
+      _error = userMessage(e, 'تعذر حفظ التغيير، حاول مرة تانية.');
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -65,7 +66,7 @@ class MatchProvider extends ChangeNotifier {
 
       await loadMatches(match.tournamentId);
     } catch (e) {
-      _error = e.toString();
+      _error = userMessage(e, 'تعذر حفظ التغيير، حاول مرة تانية.');
       _isLoading = false;
       notifyListeners();
     }
@@ -80,7 +81,7 @@ class MatchProvider extends ChangeNotifier {
 
       await loadMatches(match.tournamentId);
     } catch (e) {
-      _error = e.toString();
+      _error = userMessage(e, 'تعذر حفظ التغيير، حاول مرة تانية.');
       _isLoading = false;
       notifyListeners();
     }
@@ -95,7 +96,7 @@ class MatchProvider extends ChangeNotifier {
 
       await loadMatches(tournamentId);
     } catch (e) {
-      _error = e.toString();
+      _error = userMessage(e, 'تعذر تحميل البيانات، حاول مرة تانية.');
       _isLoading = false;
       notifyListeners();
     }

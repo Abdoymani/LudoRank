@@ -4,6 +4,7 @@ import '../constants/ludo_paths.dart';
 import '../entities/ludo_player.dart';
 import '../entities/ludo_token.dart';
 import '../rules/game_rules.dart';
+import 'match_record.dart';
 import 'turn_state.dart';
 
 class LudoGameState extends Equatable {
@@ -41,6 +42,16 @@ class LudoGameState extends Equatable {
   /// The rules this match is played with (fixed when it starts).
   final GameRules rules;
 
+  /// Optional length limit (fixed when it starts).
+  final MatchLimit limit;
+
+  /// Counts, duration and notable moments so far.
+  final MatchRecord record;
+
+  /// The match ended because [limit] was reached: the players who did not
+  /// finish were ranked by progress.
+  final bool endedByLimit;
+
   const LudoGameState({
     required this.players,
     required this.currentPlayerIndex,
@@ -49,12 +60,16 @@ class LudoGameState extends Equatable {
     this.isFinished = false,
     this.finishedPlayerIds = const [],
     this.rules = GameRules.fast,
+    this.limit = MatchLimit.none,
+    this.record = MatchRecord.empty,
+    this.endedByLimit = false,
   });
 
   /// الحالة الأولية للعبة.
   factory LudoGameState.initial({
     required List<LudoPlayer> players,
     GameRules rules = GameRules.fast,
+    MatchLimit limit = MatchLimit.none,
   }) {
     if (players.isEmpty) {
       throw ArgumentError('يجب أن تحتوي اللعبة على لاعب واحد على الأقل.');
@@ -71,7 +86,17 @@ class LudoGameState extends Equatable {
       isFinished: false,
       finishedPlayerIds: const [],
       rules: rules,
+      limit: limit,
     );
+  }
+
+  /// Whether the length limit has been reached (the match then ends at
+  /// the end of the current turn).
+  bool get limitReached {
+    final rounds = limit.rounds;
+    final minutes = limit.minutes;
+    return (rounds != null && record.rounds >= rounds) ||
+        (minutes != null && record.playSeconds >= minutes * 60);
   }
 
   /// Whether [player]'s tokens may enter their home lane (lower lock).
@@ -174,9 +199,14 @@ class LudoGameState extends Equatable {
     bool? isFinished,
     List<String>? finishedPlayerIds,
     GameRules? rules,
+    MatchLimit? limit,
+    MatchRecord? record,
+    bool? endedByLimit,
   }) {
     return LudoGameState(
-      players: List.unmodifiable(players ?? this.players),
+      // Unchanged players keep the same list, so a change elsewhere (the
+      // play clock) does not look like a board change.
+      players: players == null ? this.players : List.unmodifiable(players),
       currentPlayerIndex: currentPlayerIndex ?? this.currentPlayerIndex,
       turnState: turnState ?? this.turnState,
       isStarted: isStarted ?? this.isStarted,
@@ -185,6 +215,9 @@ class LudoGameState extends Equatable {
         finishedPlayerIds ?? this.finishedPlayerIds,
       ),
       rules: rules ?? this.rules,
+      limit: limit ?? this.limit,
+      record: record ?? this.record,
+      endedByLimit: endedByLimit ?? this.endedByLimit,
     );
   }
 
@@ -197,5 +230,8 @@ class LudoGameState extends Equatable {
     isFinished,
     finishedPlayerIds,
     rules,
+    limit,
+    record,
+    endedByLimit,
   ];
 }

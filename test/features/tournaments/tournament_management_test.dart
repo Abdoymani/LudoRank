@@ -1,0 +1,320 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
+import 'package:ludo_rank/core/errors/user_message.dart';
+import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
+import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
+import 'package:ludo_rank/features/matches/domain/repositories/match_repository.dart';
+import 'package:ludo_rank/features/players/presentation/pages/players_page.dart';
+import 'package:ludo_rank/features/players/domain/repositories/player_repository.dart';
+import 'package:ludo_rank/features/tournament_players/domain/repositories/tournament_player_repository.dart';
+import 'package:ludo_rank/features/tournaments/domain/entities/tournament.dart';
+import 'package:ludo_rank/features/tournaments/domain/repositories/tournament_repository.dart';
+import 'package:ludo_rank/features/tournaments/domain/services/tournament_management_service.dart';
+import 'package:ludo_rank/features/tournaments/presentation/pages/tournament_details_page.dart';
+
+import '../../helpers/test_app.dart';
+
+void main() {
+  final app = TestApp();
+
+  setUp(app.setUp);
+  tearDown(app.tearDown);
+
+  TournamentManagementService service() => sl<TournamentManagementService>();
+  Future<Tournament> load(String id) async =>
+      (await sl<TournamentRepository>().getTournamentById(id))!;
+
+  Matcher refused(String containing) => throwsA(
+    isA<UserFacingError>().having(
+      (e) => e.message,
+      'message',
+      contains(containing),
+    ),
+  );
+
+  group('service', () {
+    test('permissions follow the status and the match count', () {
+      final draft = TournamentPermissions.of(TournamentStatus.draft, 0);
+      expect(
+        [draft.canRename, draft.canEditModes, draft.canCancel, draft.canDelete],
+        [true, true, true, true],
+      );
+      final running = TournamentPermissions.of(TournamentStatus.running, 2);
+      expect(
+        [
+          running.canRename,
+          running.canEditModes,
+          running.canCancel,
+          running.canDelete,
+        ],
+        [true, false, true, false],
+      );
+      final finished = TournamentPermissions.of(TournamentStatus.finished, 2);
+      expect([finished.canCancel, finished.canEditModes], [false, false]);
+      final unknown = TournamentPermissions.of(TournamentStatus.unknown, 0);
+      expect(unknown.canRename, isFalse);
+    });
+
+    test('rename trims and checks the name', () async {
+      final id = await app.addTournament('قديم', createdAt: DateTime(2026));
+      await service().rename(id, '  دوري الجمعة  ');
+      expect((await load(id)).name, 'دوري الجمعة');
+
+      await expectLater(service().rename(id, '   '), refused('اسم'));
+      await expectLater(service().rename(id, 'x' * 31), refused('طويل'));
+    });
+
+    test('modes can be edited only before the first match', () async {
+      final ali = await app.addPlayer('علي');
+      final mona = await app.addPlayer('منى');
+      final id = await app.addTournament(
+        'كأس',
+        createdAt: DateTime(2026),
+        playerIds: [ali, mona],
+      );
+
+      await service().updateGameModes(id, {GameMode.hunter, GameMode.fast});
+      expect((await load(id)).gameModes, {GameMode.fast, GameMode.hunter});
+
+      await app.addMatch(id, playerIds: [ali, mona]);
+      await expectLater(
+        service().updateGameModes(id, {GameMode.classic}),
+        refused('قبل أول مباراة'),
+      );
+      expect((await load(id)).gameModes, {GameMode.fast, GameMode.hunter});
+    });
+
+    test(
+      'cancel closes the tournament and its unfinished matches only',
+      () async {
+        final ali = await app.addPlayer('علي');
+        final mona = await app.addPlayer('منى');
+        final id = await app.addTournament(
+          'كأس',
+          status: TournamentStatus.running,
+          createdAt: DateTime(2026),
+          playerIds: [ali, mona],
+        );
+        final finished = await app.addMatch(
+          id,
+          playerIds: [ali, mona],
+          status: MatchStatus.finished,
+        );
+        final playing = await app.addMatch(
+          id,
+          playerIds: [mona, ali],
+          status: MatchStatus.playing,
+        );
+        await app.database.customStatement(
+          "UPDATE matches SET game_state_json = '{}' WHERE id = ?",
+          [playing],
+        );
+
+        await service().cancel(id);
+
+        expect((await load(id)).status, TournamentStatus.cancelled);
+        final matches = sl<MatchRepository>();
+        expect((await matches.getById(finished))!.status, MatchStatus.finished);
+        expect((await matches.getById(playing))!.status, MatchStatus.cancelled);
+        final row = await app.database
+            .customSelect(
+              "SELECT game_state_json AS j FROM matches WHERE id = '$playing'",
+            )
+            .getSingle();
+        expect(row.data['j'], isNull);
+
+        await expectLater(service().cancel(id), refused('اتلغت'));
+      },
+    );
+
+    test('only a tournament without matches can be deleted', () async {
+      final ali = await app.addPlayer('علي');
+      final mona = await app.addPlayer('منى');
+      final empty = await app.addTournament(
+        'فاضية',
+        createdAt: DateTime(2026),
+        playerIds: [ali],
+      );
+      await service().delete(empty);
+      expect(await sl<TournamentRepository>().getTournamentById(empty), isNull);
+      expect(
+        await sl<TournamentPlayerRepository>().getTournamentPlayers(empty),
+        isEmpty,
+      );
+
+      final played = await app.addTournament(
+        'فيها ماتش',
+        createdAt: DateTime(2026),
+        playerIds: [ali, mona],
+      );
+      await app.addMatch(played, playerIds: [ali, mona]);
+      await expectLater(service().delete(played), refused('تلغيها'));
+    });
+
+    test(
+      'a participant leaves only if they have no match that counts',
+      () async {
+        final ali = await app.addPlayer('علي');
+        final mona = await app.addPlayer('منى');
+        final sara = await app.addPlayer('سارة');
+        final id = await app.addTournament(
+          'كأس',
+          status: TournamentStatus.running,
+          createdAt: DateTime(2026),
+          playerIds: [ali, mona, sara],
+        );
+        await app.addMatch(
+          id,
+          playerIds: [ali, mona],
+          status: MatchStatus.cancelled,
+        );
+        await app.addMatch(id, playerIds: [mona, sara]);
+
+        expect(await service().playersWithMatches(id), {mona, sara});
+
+        // Ali only played a cancelled match.
+        await service().removePlayer(id, ali);
+        await expectLater(service().removePlayer(id, sara), refused('مينفعش'));
+
+        final left = await sl<TournamentPlayerRepository>()
+            .getTournamentPlayers(id);
+        expect(left.map((p) => p.playerId).toSet(), {mona, sara});
+      },
+    );
+
+    test('a player is deleted only when they never played', () async {
+      final ali = await app.addPlayer('علي');
+      final mona = await app.addPlayer('منى');
+      final sara = await app.addPlayer('سارة');
+      final id = await app.addTournament(
+        'كأس',
+        createdAt: DateTime(2026),
+        playerIds: [ali, mona, sara],
+      );
+      await app.addMatch(
+        id,
+        playerIds: [ali, mona],
+        status: MatchStatus.cancelled,
+      );
+
+      await service().deletePlayer(sara);
+      expect(await sl<PlayerRepository>().getPlayerById(sara), isNull);
+      final left = await sl<TournamentPlayerRepository>().getTournamentPlayers(
+        id,
+      );
+      expect(left.map((p) => p.playerId).toSet(), {ali, mona});
+
+      await expectLater(service().deletePlayer(ali), refused('مباريات'));
+    });
+  });
+
+  group('screens', () {
+    testWidgets('rename and cancel from the tournament menu', (tester) async {
+      final ali = await app.addPlayer('علي');
+      final mona = await app.addPlayer('منى');
+      final id = await app.addTournament(
+        'كأس قديم',
+        status: TournamentStatus.running,
+        createdAt: DateTime(2026),
+        playerIds: [ali, mona],
+      );
+      await app.addMatch(id, playerIds: [ali, mona]);
+
+      await app.pumpPage(tester, TournamentDetailsPage(tournamentId: id));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('tournament-menu')));
+      await tester.pumpAndSettle();
+      // Running with a match: modes are locked, no delete.
+      expect(find.text('تعديل الأنماط (قبل أول مباراة)'), findsOneWidget);
+      expect(find.text('مسح البطولة'), findsNothing);
+
+      await tester.tap(find.text('تغيير الاسم'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField), 'كأس الشتاء');
+      await tester.tap(find.text('حفظ'));
+      await tester.pumpAndSettle();
+      expect(find.text('كأس الشتاء'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('tournament-menu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('إلغاء البطولة'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('confirm-cancel-tournament')));
+      await tester.pumpAndSettle();
+
+      expect((await load(id)).status, TournamentStatus.cancelled);
+      expect(find.text('ملغاة'), findsWidgets);
+    });
+
+    testWidgets('an empty draft can be deleted, and players removed', (
+      tester,
+    ) async {
+      final ali = await app.addPlayer('علي');
+      final mona = await app.addPlayer('منى');
+      final id = await app.addTournament(
+        'مسودة',
+        createdAt: DateTime(2026),
+        playerIds: [ali, mona],
+      );
+
+      await app.pumpPage(tester, TournamentDetailsPage(tournamentId: id));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('المشاركون (2)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey('remove-$ali')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('confirm-remove-participant')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('المشاركون (1)'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('tournament-menu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('مسح البطولة'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('confirm-delete-tournament')));
+      await tester.pumpAndSettle();
+
+      expect(await sl<TournamentRepository>().getTournamentById(id), isNull);
+    });
+
+    testWidgets('a player without matches can be deleted from the list', (
+      tester,
+    ) async {
+      final ali = await app.addPlayer('علي');
+      final mona = await app.addPlayer('منى');
+      await app.addPlayer('سارة');
+      final id = await app.addTournament(
+        'كأس',
+        createdAt: DateTime(2026),
+        playerIds: [ali, mona],
+      );
+      await app.addMatch(id, playerIds: [ali, mona]);
+
+      await app.pumpPage(tester, const PlayersPage());
+      await tester.pumpAndSettle();
+
+      // Ali played: no delete button.
+      await tester.tap(find.text('علي'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('delete-player')), findsNothing);
+      await tester.tap(find.text('إلغاء'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('سارة'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('delete-player')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('confirm-delete-player')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('سارة'), findsNothing);
+      expect(await sl<PlayerRepository>().getAllPlayers(), hasLength(2));
+    });
+  });
+}

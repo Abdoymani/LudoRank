@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 
+import 'package:ludo_rank/core/database/tables/match_player_stats_table.dart';
 import 'package:ludo_rank/core/database/tables/match_players_table.dart';
 import 'package:ludo_rank/core/database/tables/matches_table.dart';
 import 'package:ludo_rank/core/database/tables/players_table.dart';
@@ -23,7 +24,14 @@ import 'package:path_provider/path_provider.dart';
 part 'database.g.dart';
 
 @DriftDatabase(
-  tables: [Players, Tournaments, TournamentPlayers, Matches, MatchPlayers],
+  tables: [
+    Players,
+    Tournaments,
+    TournamentPlayers,
+    Matches,
+    MatchPlayers,
+    MatchPlayerStats,
+  ],
   daos: [
     PlayerDao,
     TournamentDao,
@@ -38,7 +46,7 @@ class AppDatabase extends _$AppDatabase {
   /// Constructor used by database migration tests.
   AppDatabase.forTesting(super.executor);
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 9;
 
   /// Writes every committed change from the WAL file into the main file
   /// and empties the WAL (see DatabaseCheckpointer).
@@ -120,6 +128,31 @@ class AppDatabase extends _$AppDatabase {
       await _addColumnIfMissing(m, tournaments, tournaments.gameModes);
       await _addColumnIfMissing(m, matches, matches.gameMode);
     }
+
+    // Migration 7 -> 8: tournaments.rounds is gone (it was asked for but
+    // never used). Rebuilding the table from its definition drops it.
+    if (from < 8 && await _hasColumn('tournaments', 'rounds')) {
+      await m.alterTable(TableMigration(tournaments));
+    }
+
+    // Migration 8 -> 9: match length limit, match log and per-player
+    // match stats.
+    if (from < 9) {
+      await _addColumnIfMissing(m, matches, matches.limitRounds);
+      await _addColumnIfMissing(m, matches, matches.limitMinutes);
+      await _addColumnIfMissing(m, matches, matches.summaryJson);
+      if (!await _hasTable(matchPlayerStats.actualTableName)) {
+        await m.createTable(matchPlayerStats);
+      }
+    }
+  }
+
+  Future<bool> _hasTable(String name) async {
+    final rows = await customSelect(
+      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+      variables: [Variable<String>(name)],
+    ).get();
+    return rows.isNotEmpty;
   }
 
   /// Indexes added in schema 6. They must not be created by the 3 -> 4

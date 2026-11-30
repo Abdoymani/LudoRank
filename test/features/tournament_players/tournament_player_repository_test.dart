@@ -18,7 +18,6 @@ void main() {
           db.TournamentsCompanion.insert(
             id: id,
             name: id,
-            rounds: 1,
             status: status,
             createdAt: _now,
             updatedAt: _now,

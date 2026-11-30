@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:ludo_rank/core/audio/sound_controller.dart';
+import 'package:ludo_rank/core/ui/keep_screen_on.dart';
 import 'package:ludo_rank/core/settings/app_settings.dart';
 
 import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
@@ -28,8 +29,11 @@ void main() {
   late FakeMatchRepository matchRepository;
   late FakeMatchGameService service;
   late SoundController sounds;
+  late List<bool> screenOn;
 
   setUp(() async {
+    screenOn = [];
+    setKeepScreenOnImpl = (on) async => screenOn.add(on);
     await sl.reset();
     SharedPreferences.setMockInitialValues({'sound_enabled': false});
     sounds = SoundController(await AppSettings.load());
@@ -123,6 +127,8 @@ void main() {
 
     expect(find.byType(MatchGamePage), findsNothing);
     expect(results, <Object?>[true]);
+    // The screen stayed on during the match and may sleep again after.
+    expect(screenOn, [true, false]);
     expect(
       (await matchRepository.getById('match-1'))!.status,
       MatchStatus.playing,

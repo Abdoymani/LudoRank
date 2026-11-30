@@ -153,7 +153,7 @@ void main() {
       expect(provider.isFinished, isFalse);
 
       // الخطأ محفوظ، والتحميل انتهى.
-      expect(provider.error, contains('cannot start'));
+      expect(provider.error, contains('تعذر بدء المباراة'));
       expect(provider.isLoading, isFalse);
 
       // الواجهة تلقت إشعارات بتغيّر الحالة.
@@ -232,7 +232,9 @@ void main() {
       // تنظيف اختيارات الواجهة القديمة.
       expect(provider.selectedTokenId, isNull);
       expect(provider.selectedRollSequence, isNull);
-      expect(provider.pendingAutoMove, isNull);
+      // A 6 with every token at home: any exit is the same, so the
+      // automatic move is offered again.
+      expect(provider.pendingAutoMove, isA<ExitToken>());
       expect(provider.isAutoMoveExecuting, isFalse);
 
       // التأكد من استدعاء resumeMatch فقط دون بدء مباراة جديدة.
@@ -431,7 +433,7 @@ void main() {
 
       expect(provider.hasSnapshotSaveError, isTrue);
       expect(provider.canRollDice, isFalse);
-      expect(provider.error, contains('Snapshot save failed'));
+      expect(provider.error, contains('تعذر حفظ الرمية'));
 
       await provider.rollDice();
 
@@ -488,7 +490,7 @@ void main() {
 
       provider.rollDice();
 
-      expect(provider.error, contains('dice error'));
+      expect(provider.error, contains('مشكلة في الرمية'));
     });
 
     // ==========================================================
@@ -821,10 +823,7 @@ void main() {
         expect(provider.isFinished, isFalse);
 
         // الخطأ ظاهر، والتحميل انتهى، ولا توجد نتيجة محفوظة في المزود.
-        expect(
-          provider.error,
-          contains('Fake completeMatchResult was not configured'),
-        );
+        expect(provider.error, contains('تعذر حفظ نتيجة المباراة'));
         expect(provider.isLoading, isFalse);
         expect(provider.completedPlayers, isEmpty);
 

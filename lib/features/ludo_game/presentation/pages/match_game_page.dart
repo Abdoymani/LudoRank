@@ -1,3 +1,5 @@
+import 'package:ludo_rank/core/ui/keep_screen_on.dart';
+import 'package:ludo_rank/core/errors/user_message.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:ludo_rank/shared/widgets/sound_toggle_button.dart';
@@ -8,6 +10,7 @@ import 'package:ludo_rank/features/ludo_game/domain/entities/ludo_player.dart';
 import 'package:ludo_rank/features/ludo_game/domain/entities/ludo_token.dart';
 import 'package:ludo_rank/features/ludo_game/domain/entities/position.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/available_rolls.dart';
+import 'package:ludo_rank/features/ludo_game/domain/models/match_record.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/turn_state.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/move_option.dart';
 import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
@@ -49,12 +52,24 @@ class _MatchGamePageState extends State<MatchGamePage> {
   static const double maxTextScale = 1.3;
 
   late final MatchGameProvider provider;
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
 
     provider = sl<MatchGameProvider>();
+
+    // A time limit counts only while the match is on screen: the clock
+    // stops when the app goes to the background or the leave sheet opens.
+    provider.setClockRunning(true);
+    _lifecycle = AppLifecycleListener(
+      onHide: () => provider.setClockRunning(false),
+      onShow: () => provider.setClockRunning(true),
+    );
+
+    // Long matches with the phone lying on the table: no screen timeout.
+    keepScreenOn(true);
 
     if (widget.resumeExisting) {
       provider.resumeMatch(matchId: widget.matchId);
@@ -68,6 +83,8 @@ class _MatchGamePageState extends State<MatchGamePage> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
+    keepScreenOn(false);
     provider.dispose();
     super.dispose();
   }
@@ -101,6 +118,7 @@ class _MatchGamePageState extends State<MatchGamePage> {
       return;
     }
 
+    provider.setClockRunning(false);
     final choice = await showModalBottomSheet<_LeaveChoice>(
       context: context,
       showDragHandle: true,
@@ -108,7 +126,11 @@ class _MatchGamePageState extends State<MatchGamePage> {
           _LeaveMatchSheet(saveFailed: provider.hasSnapshotSaveError),
     );
 
-    if (!mounted || choice == null || choice == _LeaveChoice.stay) return;
+    if (!mounted) return;
+    if (choice == null || choice == _LeaveChoice.stay) {
+      provider.setClockRunning(true);
+      return;
+    }
 
     if (choice == _LeaveChoice.pause) {
       await _leave(cancel: false);
@@ -159,7 +181,7 @@ class _MatchGamePageState extends State<MatchGamePage> {
             content: Text(
               cancel
                   ? 'تم إلغاء المباراة.'
-                  : 'تم حفظ المباراة. تقدر تكملها من قائمة المباريات بزر "استكمال".',
+                  : 'تم حفظ المباراة. تقدر تكملها من قائمة المباريات بزرار «كمّل».',
             ),
           ),
         );
@@ -171,7 +193,9 @@ class _MatchGamePageState extends State<MatchGamePage> {
         ..showSnackBar(
           SnackBar(
             content: Text(
-              cancel ? 'تعذر إلغاء المباراة: $e' : 'تعذر إيقاف المباراة: $e',
+              cancel
+                  ? userMessage(e, 'تعذر إلغاء المباراة، حاول مرة تانية.')
+                  : userMessage(e, 'تعذر إيقاف المباراة، حاول مرة تانية.'),
             ),
           ),
         );
@@ -218,6 +242,7 @@ class _MatchGamePageState extends State<MatchGamePage> {
                       onTokenTap: _onTokenTap,
                       onMove: _executeMove,
                     ),
+                    const _LimitLayer(),
                     const _RollNoticeLayer(),
                     const _ErrorLayer(),
                     _ResultLayer(
@@ -301,6 +326,108 @@ class _MatchTitle extends StatelessWidget {
             GameModeLabel(key: const ValueKey('match-mode-label'), mode: mode),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// The match length limit, when the match has one: rounds played or time
+/// left, and a note on the last turn.
+class _LimitLayer extends StatelessWidget {
+  const _LimitLayer();
+
+  @override
+  Widget build(BuildContext context) {
+    final (limit, rounds, lastTurn, finished) = context
+        .select<MatchGameProvider, (MatchLimit, int, bool, bool)>(
+          (p) => (p.limit, p.roundsPlayed, p.isLastTurn, p.isGameFinished),
+        );
+    if (limit.isNone || finished) return const SizedBox.shrink();
+    final seconds = context.read<MatchGameProvider>().playSeconds;
+
+    return Positioned(
+      top: 4,
+      left: 0,
+      right: 0,
+      child: IgnorePointer(
+        child: Center(
+          // Its own layer: the clock ticking every second must not repaint
+          // the board under it.
+          child: RepaintBoundary(
+            child: ValueListenableBuilder<int>(
+              valueListenable: seconds,
+              builder: (context, played, _) => MatchLimitChip(
+                limit: limit,
+                roundsPlayed: rounds,
+                playSeconds: played,
+                lastTurn: lastTurn,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Small pill with the match's limit progress.
+class MatchLimitChip extends StatelessWidget {
+  final MatchLimit limit;
+  final int roundsPlayed;
+  final int playSeconds;
+  final bool lastTurn;
+
+  const MatchLimitChip({
+    super.key,
+    required this.limit,
+    required this.roundsPlayed,
+    required this.playSeconds,
+    required this.lastTurn,
+  });
+
+  static String text({
+    required MatchLimit limit,
+    required int roundsPlayed,
+    required int playSeconds,
+    required bool lastTurn,
+  }) {
+    if (lastTurn) return 'آخر دور: الحد خلص';
+    final parts = <String>[];
+    if (limit.rounds != null) {
+      final current = math.min(roundsPlayed + 1, limit.rounds!);
+      parts.add('الدورة $current من ${limit.rounds}');
+    }
+    if (limit.minutes != null) {
+      final left = math.max(0, limit.minutes! * 60 - playSeconds);
+      final mm = (left ~/ 60).toString().padLeft(2, '0');
+      final ss = (left % 60).toString().padLeft(2, '0');
+      parts.add('باقي $mm:$ss');
+    }
+    return parts.join(' · ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const ValueKey('match-limit-chip'),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: BoxDecoration(
+        color: lastTurn ? const Color(0xFF8A3B12) : const Color(0xCC2B2433),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: const Color(0xFF51465E)),
+      ),
+      child: Text(
+        text(
+          limit: limit,
+          roundsPlayed: roundsPlayed,
+          playSeconds: playSeconds,
+          lastTurn: lastTurn,
+        ),
+        style: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: Colors.white,
+        ),
       ),
     );
   }
@@ -407,6 +534,7 @@ class _ResultLayer extends StatelessWidget {
           matchPlayers: provider.session?.matchPlayers ?? const <MatchPlayer>[],
           gamePlayers: provider.players,
           sounds: provider.sounds,
+          endedByLimit: provider.endedByLimit,
         ),
       ),
     );

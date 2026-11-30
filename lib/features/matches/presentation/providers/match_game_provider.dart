@@ -1,3 +1,4 @@
+import 'package:ludo_rank/core/errors/user_message.dart';
 import 'dart:async';
 import 'dart:math';
 
@@ -22,6 +23,7 @@ import 'package:ludo_rank/features/match_players/domain/entities/match_player.da
 import '../../domain/entities/match.dart';
 import '../../domain/entities/match_status.dart';
 import '../../domain/services/match_game_service.dart';
+import 'package:ludo_rank/features/ludo_game/domain/models/match_record.dart';
 import '../../domain/services/match_game_session.dart';
 import 'package:ludo_rank/features/ludo_game/domain/entities/ludo_token.dart';
 import 'package:ludo_rank/features/ludo_game/domain/entities/position.dart';
@@ -150,8 +152,73 @@ class MatchGameProvider extends ChangeNotifier {
     super.notifyListeners();
   }
 
+  // ============================================================
+  // LENGTH LIMIT CLOCK
+  // ============================================================
+
+  Timer? _clock;
+  bool _clockWanted = false;
+
+  /// Seconds of play counted toward a time limit, for the limit chip
+  /// (updated every second without rebuilding the whole screen).
+  final ValueNotifier<int> playSeconds = ValueNotifier<int>(0);
+
+  /// The match length limit, if any.
+  MatchLimit get limit => _session?.state.limit ?? MatchLimit.none;
+
+  /// Full rounds played so far.
+  int get roundsPlayed => _session?.state.record.rounds ?? 0;
+
+  /// The limit was reached: this turn is the last one.
+  bool get isLastTurn {
+    final state = _session?.state;
+    return state != null && !state.isFinished && state.limitReached;
+  }
+
+  /// Whether the match ended because its limit was reached.
+  bool get endedByLimit => _session?.state.endedByLimit ?? false;
+
+  /// The page calls this when it is shown or hidden (app in the
+  /// background, pause sheet open). Time counts only while it runs.
+  void setClockRunning(bool running) {
+    _clockWanted = running;
+    _syncClock();
+  }
+
+  void _syncClock() {
+    final session = _session;
+    final shouldRun =
+        _clockWanted &&
+        !_disposed &&
+        session != null &&
+        session.state.limit.minutes != null &&
+        !session.isFinished;
+    if (shouldRun && _clock == null) {
+      _clock = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+    } else if (!shouldRun && _clock != null) {
+      _clock!.cancel();
+      _clock = null;
+    }
+  }
+
+  void _tick() {
+    final session = _session;
+    if (session == null || session.isFinished) {
+      _syncClock();
+      return;
+    }
+    final wasReached = session.state.limitReached;
+    session.engine.addPlayTime(1);
+    playSeconds.value = session.state.record.playSeconds;
+    // The last turn starts: show it once.
+    if (!wasReached && session.state.limitReached) notifyListeners();
+  }
+
   @override
   void dispose() {
+    _clock?.cancel();
+    _clock = null;
+    playSeconds.dispose();
     _disposed = true;
     checkpointer?.removePendingSaveWaiter(waitForPendingSave);
     _rollNoticeTimer?.cancel();
@@ -222,7 +289,18 @@ class MatchGameProvider extends ChangeNotifier {
     if (session == null) return const <MoveOption>[];
 
     final engineState = session.engine.state;
-    if (!identical(engineState, _movesCacheState)) {
+    final cached = _movesCacheState;
+    // The play clock replaces the state every second without touching the
+    // board or the turn: keep the same list then.
+    final sameBoard =
+        cached != null &&
+        identical(cached.players, engineState.players) &&
+        identical(cached.turnState, engineState.turnState) &&
+        cached.currentPlayerIndex == engineState.currentPlayerIndex &&
+        cached.isFinished == engineState.isFinished;
+    if (sameBoard) {
+      _movesCacheState = engineState;
+    } else if (!identical(engineState, cached)) {
       _movesCacheState = engineState;
       _movesCache = List<MoveOption>.unmodifiable(
         session.engine.getValidMoves(),
@@ -494,8 +572,10 @@ class MatchGameProvider extends ChangeNotifier {
       _session = createdSession;
 
       _matchStatus = createdSession.match.status;
+      playSeconds.value = createdSession.state.record.playSeconds;
+      _syncClock();
     } catch (e) {
-      _error = e.toString();
+      _error = userMessage(e, 'تعذر بدء المباراة، حاول مرة تانية.');
     } finally {
       _setLoading(false);
     }
@@ -538,12 +618,13 @@ class MatchGameProvider extends ChangeNotifier {
 
       _session = restoredSession;
       _matchStatus = restoredSession.match.status;
+      playSeconds.value = restoredSession.state.record.playSeconds;
+      _syncClock();
 
       // The match may have been left right after a roll with only one legal
       // move; restore the automatic move so the board doesn't look frozen.
-      final moves = availableMoves;
-      if (turnState?.isPlaying == true && moves.length == 1) {
-        _pendingAutoMove = moves.single;
+      if (turnState?.isPlaying == true) {
+        _pendingAutoMove = restoredSession.engine.automaticMove();
       }
     } catch (e) {
       _session = null;
@@ -617,11 +698,21 @@ class MatchGameProvider extends ChangeNotifier {
       );
       _startDiceAnimation(stateBeforeRoll, currentSession);
 
+      // The turn passed without a move and the length limit was reached:
+      // the match ends here.
+      if (currentSession.isFinished) {
+        notifyListeners();
+        if (_matchStatus != MatchStatus.finished) {
+          await _completeFinishedMatch();
+        }
+        _syncClock();
+        return;
+      }
+
       // الحركة الوحيدة تتنفذ تلقائيًا، لكن بعد ما اللاعب يشوف النرد.
-      final legalMoves = availableMoves;
       final stateAfterRoll = currentSession.engine.state;
-      final autoMove = turnState?.isPlaying == true && legalMoves.length == 1
-          ? legalMoves.single
+      final autoMove = turnState?.isPlaying == true
+          ? currentSession.engine.automaticMove()
           : null;
       final autoDelay = _autoMoveDelayAfterRoll;
 
@@ -655,12 +746,12 @@ class MatchGameProvider extends ChangeNotifier {
         _isSavingSnapshot = false;
         _snapshotSaveFailed = true;
 
-        _error = 'تعذر حفظ حالة الرمية: $e';
+        _error = userMessage(e, 'تعذر حفظ الرمية. دوس "إعادة المحاولة".');
 
         notifyListeners();
       }
     } catch (e) {
-      _error = e.toString();
+      _error = userMessage(e, 'حصلت مشكلة في الرمية، جرّب تاني.');
       _pendingAutoMove = null;
 
       notifyListeners();
@@ -685,7 +776,7 @@ class MatchGameProvider extends ChangeNotifier {
       _error = null;
     } catch (e) {
       _snapshotSaveFailed = true;
-      _error = 'فشلت إعادة حفظ حالة الرمية: $e';
+      _error = userMessage(e, 'لسه مقدرناش نحفظ. جرّب تاني.');
     } finally {
       _isSavingSnapshot = false;
       notifyListeners();
@@ -910,10 +1001,9 @@ class MatchGameProvider extends ChangeNotifier {
 
       // The turn goes on (e.g. 6 then 3, the 6 was played) and the rest
       // has a single legal move: play it automatically, like after a roll.
-      final legalMoves = availableMoves;
       final stateAfterMove = currentSession.engine.state;
-      final autoMove = turnState?.isPlaying == true && legalMoves.length == 1
-          ? legalMoves.single
+      final autoMove = turnState?.isPlaying == true
+          ? currentSession.engine.automaticMove()
           : null;
 
       if (autoMove != null && autoMoveDelay == Duration.zero) {
@@ -938,7 +1028,7 @@ class MatchGameProvider extends ChangeNotifier {
       } catch (e) {
         _isSavingSnapshot = false;
         _snapshotSaveFailed = true;
-        _error = 'تعذر حفظ حالة الحركة: $e';
+        _error = userMessage(e, 'تعذر حفظ الحركة. دوس "إعادة المحاولة".');
       }
 
       notifyListeners();
@@ -956,7 +1046,7 @@ class MatchGameProvider extends ChangeNotifier {
         );
       }
     } catch (e) {
-      _error = e.toString();
+      _error = userMessage(e, 'حصلت مشكلة في الحركة، جرّب تاني.');
       notifyListeners();
     }
   }
@@ -1041,8 +1131,13 @@ class MatchGameProvider extends ChangeNotifier {
         ..addAll(updatedPlayers);
 
       _matchStatus = MatchStatus.finished;
+      _syncClock();
     } catch (e) {
-      _error = e.toString();
+      _error = userMessage(
+        e,
+        'تعذر حفظ نتيجة المباراة. اخرج وادخل تاني من «كمّل» '
+        'والنتيجة هتتحفظ.',
+      );
     } finally {
       _setLoading(false);
     }
@@ -1171,13 +1266,22 @@ class MatchGameProvider extends ChangeNotifier {
     await Future<void>.delayed(delay);
     if (!_disposed &&
         identical(_session, session) &&
-        identical(session.engine.state, expectedState) &&
+        _samePosition(session.engine.state, expectedState) &&
         _pendingAutoMove == null &&
         !isSnapshotSaveBlocked) {
       _pendingAutoMove = move;
       notifyListeners();
     }
   }
+
+  /// Same board and turn. The play clock of a time limit changes the
+  /// state every second, and that alone must not cancel the automatic move.
+  static bool _samePosition(LudoGameState a, LudoGameState b) =>
+      identical(a, b) ||
+      (a.turnState == b.turnState &&
+          listEquals(a.players, b.players) &&
+          a.currentPlayerIndex == b.currentPlayerIndex &&
+          a.isFinished == b.isFinished);
 
   Future<void> _trackSave(Future<void> save) {
     _pendingSave = save;

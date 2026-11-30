@@ -109,6 +109,10 @@ class MatchGameStateValidator {
       _fail('Snapshot تشير إلى أن اللعبة لم تبدأ.');
     }
 
+    if (!finished && state.endedByLimit) {
+      _fail('مباراة شغالة مسجلة إنها خلصت بالحد.');
+    }
+
     if (!finished && state.isFinished) {
       _fail('لا يمكن استعادة مباراة منتهية كأنها مباراة نشطة.');
     }
@@ -380,7 +384,15 @@ class MatchGameStateValidator {
     // Every mode ends when playersCount - 1 players have finished.
     // Therefore an active match must have fewer finishers than that,
     // and a finished one exactly that many.
-    if (finished) {
+    if (finished && state.endedByLimit) {
+      // The length limit ended it early: fewer finishers.
+      if (finishedIds.length >= state.players.length - 1) {
+        _fail('مباراة خلصت بالحد وعدد المنتهين يكفي لنهايتها العادية.');
+      }
+      if (!state.limitReached) {
+        _fail('المباراة مسجلة إنها خلصت بالحد والحد ما اتوصلش.');
+      }
+    } else if (finished) {
       if (finishedIds.length != state.players.length - 1) {
         _fail('عدد اللاعبين المنتهين لا يطابق نهاية المباراة.');
       }

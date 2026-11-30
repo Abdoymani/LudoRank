@@ -15,6 +15,7 @@ import 'package:ludo_rank/features/match_players/domain/repositories/match_playe
 import '../entities/match.dart';
 import '../entities/match_status.dart';
 import '../repositories/match_game_state_repository.dart';
+import '../repositories/match_record_repository.dart';
 import '../repositories/match_repository.dart';
 import 'match_game_session.dart';
 import 'match_points_calculator.dart';
@@ -52,7 +53,12 @@ class MatchGameService {
   /// removal as one unit when a match completes.
   final TransactionRunner transactionRunner;
 
+  /// Keeps the match log and each player's counts when a match finishes
+  /// (in the result transaction). Null in tests that do not need it.
+  final MatchRecordRepository? recordRepository;
+
   const MatchGameService({
+    this.recordRepository,
     required this.matchRepository,
     required this.matchPlayerRepository,
     this.pointsCalculator = const MatchPointsCalculator(),
@@ -108,6 +114,7 @@ class MatchGameService {
     final initialState = LudoGameState.initial(
       players: ludoPlayers,
       rules: gameMode.rules,
+      limit: match.limit,
     );
 
     final engine = LudoGameEngine(initialState: initialState, random: random);
@@ -314,6 +321,7 @@ class MatchGameService {
       match: match,
       matchPlayers: storedMatchPlayers,
       result: result,
+      endedByLimit: session.state.endedByLimit,
     );
 
     final updatedPlayers = <MatchPlayer>[];
@@ -350,6 +358,10 @@ class MatchGameService {
     await transactionRunner.run(() async {
       await matchPlayerRepository.updateMatchPlayers(updatedPlayers);
       await matchRepository.update(finishedMatch);
+      await recordRepository?.saveRecord(
+        matchId: match.id,
+        state: session.state,
+      );
       await gameStateRepository.clearGameState(match.id);
     });
 
@@ -476,6 +488,7 @@ class MatchGameService {
     required Match match,
     required List<MatchPlayer> matchPlayers,
     required GameResult result,
+    bool endedByLimit = false,
   }) {
     if (match.playersCount < 2 || match.playersCount > 4) {
       throw StateError('عدد لاعبي المباراة يجب أن يكون 2 أو 3 أو 4.');
@@ -564,6 +577,20 @@ class MatchGameService {
     final unfinishedPlayers = result.players
         .where((player) => !player.finished)
         .toList();
+
+    // The length limit ended the match: whoever finished holds the top
+    // ranks, and everyone else follows, ranked by progress.
+    if (endedByLimit) {
+      if (finishedPlayers.length >= requiredFinishedPlayers) {
+        throw StateError('مباراة خلصت بالحد فيها عدد منتهين كامل.');
+      }
+      for (final player in finishedPlayers) {
+        if (player.rank > finishedPlayers.length) {
+          throw StateError('اللاعب المنتهي لازم يكون قبل اللي ما خلصوش.');
+        }
+      }
+      return;
+    }
 
     // يجب أن يكون لدينا بالضبط:
     //
