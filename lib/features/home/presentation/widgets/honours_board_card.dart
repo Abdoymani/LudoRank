@@ -20,7 +20,7 @@ class HonoursBoardCard extends StatelessWidget {
           color: const Color(0xFFE0A526),
           title: 'أكتر بطولات',
           entries: board.mostTitles,
-          valueLabel: (e) => e.value == 1 ? 'بطولة' : '${e.value} بطولات',
+          valueLabel: (e) => e.value == 1 ? 'بطولة واحدة' : '${e.value} بطولات',
         ),
       if (board.bestWinRate.isNotEmpty)
         _Section(
