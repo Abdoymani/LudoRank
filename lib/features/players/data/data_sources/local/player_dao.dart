@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import 'package:ludo_rank/core/database/database.dart';
 import 'package:ludo_rank/core/database/tables/players_table.dart';
+import 'package:ludo_rank/features/players/domain/bot_players.dart';
 import 'package:ludo_rank/features/players/domain/services/player_name_normalizer.dart';
 
 part 'player_dao.g.dart';
@@ -10,8 +11,11 @@ part 'player_dao.g.dart';
 class PlayerDao extends DatabaseAccessor<AppDatabase> with _$PlayerDaoMixin {
   PlayerDao(super.db);
 
+  /// Every person (the computer players are left out).
   Future<List<Player>> getAllPlayers() {
-    return select(players).get();
+    return (select(
+      players,
+    )..where((p) => p.id.like('${BotPlayers.idPrefix}%').not())).get();
   }
 
   /// (matches, wins, points) per player over finished matches.
@@ -73,7 +77,9 @@ class PlayerDao extends DatabaseAccessor<AppDatabase> with _$PlayerDaoMixin {
 
   //
   Future<int> getPlayersCount() async {
-    final query = selectOnly(players)..addColumns([players.id.count()]);
+    final query = selectOnly(players)
+      ..addColumns([players.id.count()])
+      ..where(players.id.like('${BotPlayers.idPrefix}%').not());
 
     final result = await query.getSingle();
 

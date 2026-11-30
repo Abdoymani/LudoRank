@@ -25,6 +25,9 @@ class LudoMatchPlayerSection extends StatelessWidget {
   /// value it stops on and how long it takes.
   final ({int id, int value, Duration duration})? rollingDie;
 
+  /// A computer player: it rolls and moves on its own.
+  final bool isBot;
+
   const LudoMatchPlayerSection({
     super.key,
     required this.player,
@@ -37,6 +40,7 @@ class LudoMatchPlayerSection extends StatelessWidget {
     required this.onAvailableRollTap,
     required this.selectedRollSequence,
     this.rollingDie,
+    this.isBot = false,
   });
 
   /// Smallest font on the match screen.
@@ -229,11 +233,18 @@ class LudoMatchPlayerSection extends StatelessWidget {
                 borderRadius: BorderRadius.circular(10),
               ),
             ),
-            icon: const Icon(Icons.casino_rounded, size: 18),
+            icon: Icon(
+              isBot ? Icons.smart_toy_rounded : Icons.casino_rounded,
+              size: 18,
+            ),
             label: FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
-                canRoll ? 'ارمي النرد' : 'استنى',
+                isBot
+                    ? 'الكمبيوتر بيلعب'
+                    : canRoll
+                    ? 'ارمي النرد'
+                    : 'استنى',
                 maxLines: 1,
                 style: const TextStyle(
                   fontSize: 13,
@@ -255,13 +266,16 @@ class LudoMatchPlayerSection extends StatelessWidget {
       separatorBuilder: (_, _) => const SizedBox(width: 4),
       itemBuilder: (context, index) {
         if (index == rolls.length) {
-          return const Center(
+          return Center(
             child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 2),
               child: Text(
-                'اختار قطعة',
+                isBot ? 'الكمبيوتر بيختار' : 'اختار قطعة',
                 maxLines: 1,
-                style: TextStyle(color: Colors.white70, fontSize: minFontSize),
+                style: const TextStyle(
+                  color: Colors.white70,
+                  fontSize: minFontSize,
+                ),
               ),
             ),
           );

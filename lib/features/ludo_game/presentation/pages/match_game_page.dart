@@ -806,6 +806,7 @@ class _PlayerSlot extends StatelessWidget {
           child: Directionality(
             textDirection: TextDirection.rtl,
             child: LudoMatchPlayerSection(
+              isBot: provider.isBotPlayer(card.player.playerId),
               player: card.player,
               isCurrent: card.isCurrent,
               turnState: card.turnState,

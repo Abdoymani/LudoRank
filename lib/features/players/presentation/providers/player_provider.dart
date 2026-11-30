@@ -1,4 +1,5 @@
 import 'package:ludo_rank/core/errors/user_message.dart';
+import 'package:ludo_rank/features/players/domain/bot_players.dart';
 import 'package:flutter/material.dart';
 import 'package:ludo_rank/features/players/domain/exceptions/duplicate_player_name_exception.dart';
 
@@ -46,7 +47,15 @@ class PlayerProvider extends ChangeNotifier {
   }
 
   String getPlayerName(String playerId) {
-    return getPlayerById(playerId)?.name ?? 'لاعب غير معروف';
+    final name = getPlayerById(playerId)?.name;
+    if (name != null) return name;
+    if (BotPlayers.isBot(playerId)) {
+      final number = int.tryParse(
+        playerId.substring(BotPlayers.idPrefix.length),
+      );
+      if (number != null) return BotPlayers.nameOf(number);
+    }
+    return 'لاعب غير معروف';
   }
 
   // ============================================================

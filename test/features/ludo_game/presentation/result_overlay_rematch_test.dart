@@ -46,9 +46,7 @@ void main() {
     );
   }
 
-  testWidgets('"same players again" once the result is saved', (
-    tester,
-  ) async {
+  testWidgets('"same players again" once the result is saved', (tester) async {
     var asked = 0;
     await pump(tester, saved: true, onRematch: () => asked++);
     await tester.pumpAndSettle();

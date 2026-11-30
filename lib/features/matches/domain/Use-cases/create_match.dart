@@ -1,4 +1,6 @@
+import 'package:ludo_rank/core/errors/user_message.dart';
 import 'package:ludo_rank/core/transactions/transaction_runner.dart';
+import 'package:ludo_rank/features/players/domain/bot_players.dart';
 import 'package:ludo_rank/features/match_players/domain/repositories/match_player_repository.dart';
 import 'package:ludo_rank/features/match_players/domain/entities/match_player.dart';
 import 'package:ludo_rank/features/tournament_players/domain/repositories/tournament_player_repository.dart';
@@ -66,6 +68,8 @@ class CreateMatch {
     )).map((member) => member.playerId).toSet();
 
     for (final player in players) {
+      // Computer players fill seats without joining the tournament.
+      if (BotPlayers.isBot(player.playerId)) continue;
       if (!members.contains(player.playerId)) {
         throw ArgumentError(
           'اللاعب ${player.playerId} ليس مشتركًا في هذه البطولة.',
@@ -101,6 +105,10 @@ class CreateMatch {
         'عدد اللاعبين المختارين (${players.length}) '
         'لا يطابق عدد لاعبي المباراة (${match.playersCount}).',
       );
+    }
+
+    if (players.every((player) => BotPlayers.isBot(player.playerId))) {
+      throw UserFacingError('لازم لاعب واحد على الأقل يبقى مش الكمبيوتر.');
     }
 
     final playerIds = players.map((player) => player.playerId).toSet();

@@ -1,3 +1,4 @@
+import 'package:ludo_rank/features/players/data/bot_player_store.dart';
 import 'package:ludo_rank/features/players/domain/services/player_insights_service.dart';
 import 'dart:async';
 import 'dart:io';
@@ -107,6 +108,9 @@ Future<void> initDependencies({
 
   sl.registerLazySingleton<PlayerInsightsService>(
     () => PlayerInsightsService(sl<AppDatabase>()),
+  );
+  sl.registerLazySingleton<BotPlayerStore>(
+    () => BotPlayerStore(sl<AppDatabase>()),
   );
   sl.registerLazySingleton<TournamentManagementService>(
     () => TournamentManagementService(sl<AppDatabase>()),
