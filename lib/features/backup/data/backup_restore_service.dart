@@ -126,6 +126,13 @@ class BackupRestoreService {
 
   static const String safetyPrefix = 'before-restore-';
 
+  /// The automatic weekly copies, in the same folder as the safety ones.
+  static const String weeklyPrefix = 'weekly-';
+
+  static const int keepWeeklyBackups = 3;
+
+  static const Duration weeklyEvery = Duration(days: 7);
+
   final AppDatabase _database;
 
   final Future<void> Function() _waitForPendingSaves;
@@ -598,7 +605,10 @@ class BackupRestoreService {
 
   /// Writes the current data to a new file in the safety folder and
   /// keeps only the newest [keepSafetyBackups] of them.
-  Future<File> _writeSafetyCopy() async {
+  Future<File> _writeSafetyCopy() =>
+      _writeCopy(prefix: safetyPrefix, keep: keepSafetyBackups);
+
+  Future<File> _writeCopy({required String prefix, required int keep}) async {
     await _database.checkpointWal();
     final dir = await _safetyDirectory();
     await dir.create(recursive: true);
@@ -607,12 +617,12 @@ class BackupRestoreService {
       RegExp(r'[^0-9]'),
       '',
     );
-    final file = File(p.join(dir.path, '$safetyPrefix$stamp.db'));
+    final file = File(p.join(dir.path, '$prefix$stamp.db'));
     if (await file.exists()) await file.delete();
     await _database.customStatement('VACUUM INTO ?', [file.path]);
 
-    final old = await safetyBackups();
-    for (final extra in old.skip(keepSafetyBackups)) {
+    final old = await _copies(prefix);
+    for (final extra in old.skip(keep)) {
       await _deleteQuietly(extra);
     }
 
@@ -620,7 +630,12 @@ class BackupRestoreService {
   }
 
   /// The copies made before earlier restores, newest first.
-  Future<List<File>> safetyBackups() async {
+  Future<List<File>> safetyBackups() => _copies(safetyPrefix);
+
+  /// The automatic weekly copies, newest first.
+  Future<List<File>> weeklyBackups() => _copies(weeklyPrefix);
+
+  Future<List<File>> _copies(String prefix) async {
     final dir = await _safetyDirectory();
     if (!await dir.exists()) return const [];
     final files = await dir
@@ -628,7 +643,7 @@ class BackupRestoreService {
         .where(
           (entity) =>
               entity is File &&
-              p.basename(entity.path).startsWith(safetyPrefix) &&
+              p.basename(entity.path).startsWith(prefix) &&
               entity.path.endsWith('.db'),
         )
         .cast<File>()
@@ -637,11 +652,26 @@ class BackupRestoreService {
     return files;
   }
 
-  /// When a safety copy was written (from its name), local time.
+  /// Saves a weekly copy on the device when the newest one is a week old
+  /// (or there is none) and there is data to keep. The newest
+  /// [keepWeeklyBackups] are kept. Returns the new file, or null when
+  /// none was due.
+  Future<File?> weeklyBackupIfDue() async {
+    final newest = (await weeklyBackups()).firstOrNull;
+    final at = newest == null ? null : safetyBackupDate(newest);
+    if (at != null && _now().difference(at) < weeklyEvery) return null;
+    if ((await currentCounts()).isEmpty) return null;
+    await _waitForPendingSaves();
+    return _writeCopy(prefix: weeklyPrefix, keep: keepWeeklyBackups);
+  }
+
+  /// When a safety or weekly copy was written (from its name), local
+  /// time.
   static DateTime? safetyBackupDate(File file) {
     final digits = p
         .basenameWithoutExtension(file.path)
-        .replaceFirst(safetyPrefix, '');
+        .replaceFirst(safetyPrefix, '')
+        .replaceFirst(weeklyPrefix, '');
     if (digits.length < 14) return null;
     return DateTime.tryParse(
       '${digits.substring(0, 8)}T${digits.substring(8, 14)}Z',

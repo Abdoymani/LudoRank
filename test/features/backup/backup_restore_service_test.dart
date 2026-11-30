@@ -411,4 +411,52 @@ void main() {
     await service.discard(preview);
     expect(await preview.stagingFile.exists(), isFalse);
   });
+
+  test('a weekly copy is saved when due, and the last 3 are kept', () async {
+    var now = _now;
+    final weekly = BackupRestoreService(
+      database: live,
+      waitForPendingSaves: () async {},
+      stagingDirectory: () async => Directory('${dir.path}/staging'),
+      safetyDirectory: () async => Directory('${dir.path}/safety'),
+      now: () => now,
+    );
+
+    final first = await weekly.weeklyBackupIfDue();
+    expect(first, isA<File>());
+
+    now = _now.add(const Duration(days: 3));
+    expect(await weekly.weeklyBackupIfDue(), isNull, reason: 'not a week');
+
+    for (final days in [7, 14, 21]) {
+      now = _now.add(Duration(days: days));
+      expect(await weekly.weeklyBackupIfDue(), isA<File>());
+    }
+
+    final kept = await weekly.weeklyBackups();
+    expect(kept, hasLength(BackupRestoreService.keepWeeklyBackups));
+    expect(
+      BackupRestoreService.safetyBackupDate(kept.first),
+      _now.add(const Duration(days: 21)).toLocal(),
+    );
+    expect(await weekly.safetyBackups(), isEmpty);
+
+    // A weekly copy restores like any backup.
+    final preview = await weekly.inspect(kept.last);
+    expect(preview.counts.players, 1);
+    await weekly.discard(preview);
+  });
+
+  test('no weekly copy while there is no data', () async {
+    final empty = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(empty.close);
+    final weekly = BackupRestoreService(
+      database: empty,
+      waitForPendingSaves: () async {},
+      stagingDirectory: () async => Directory('${dir.path}/staging'),
+      safetyDirectory: () async => Directory('${dir.path}/empty'),
+      now: () => _now,
+    );
+    expect(await weekly.weeklyBackupIfDue(), isNull);
+  });
 }

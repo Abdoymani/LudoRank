@@ -462,6 +462,8 @@ class _BackupSheetState extends State<BackupSheet> {
 
   File? _safety;
 
+  List<File> _weekly = const [];
+
   @override
   void initState() {
     super.initState();
@@ -469,11 +471,18 @@ class _BackupSheetState extends State<BackupSheet> {
   }
 
   Future<void> _loadSafety() async {
+    final service = widget.deps.restoreService();
     try {
-      final files = await widget.deps.restoreService().safetyBackups();
+      final files = await service.safetyBackups();
       if (mounted) setState(() => _safety = files.firstOrNull);
     } catch (e) {
       debugPrint('Could not list safety backups: $e');
+    }
+    try {
+      final weekly = await service.weeklyBackups();
+      if (mounted) setState(() => _weekly = weekly);
+    } catch (e) {
+      debugPrint('Could not list weekly backups: $e');
     }
   }
 
@@ -514,7 +523,7 @@ class _BackupSheetState extends State<BackupSheet> {
         : BackupRestoreService.safetyBackupDate(safety);
 
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -564,11 +573,43 @@ class _BackupSheetState extends State<BackupSheet> {
                 onTap: _busy ? null : () => _restore(file: safety),
               ),
             ],
+            const SizedBox(height: 14),
+            Text(
+              'نسخ أسبوعية على الموبايل',
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
+            ),
+            Text(
+              'التطبيق بيحفظ نسخة لوحده كل أسبوع وبيحتفظ بآخر '
+              '${BackupRestoreService.keepWeeklyBackups}. دي على الموبايل '
+              'نفسه، فلو التطبيق اتمسح بتتمسح معاه: اعمل نسخة برّه كمان.',
+              style: theme.textTheme.bodySmall,
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
+            ),
+            for (final (index, file) in _weekly.indexed) ...[
+              const SizedBox(height: 8),
+              _SheetAction(
+                key: ValueKey('backup-weekly-$index'),
+                icon: Icons.event_repeat_rounded,
+                title: 'رجّع النسخة الأسبوعية',
+                subtitle: _weeklyLabel(file),
+                onTap: _busy ? null : () => _restore(file: file),
+              ),
+            ],
           ],
         ),
       ),
     );
   }
+}
+
+String _weeklyLabel(File file) {
+  final date = BackupRestoreService.safetyBackupDate(file);
+  return date == null ? 'نسخة تلقائية.' : 'اتحفظت ${_formatDate(date)}.';
 }
 
 class _SheetAction extends StatelessWidget {
