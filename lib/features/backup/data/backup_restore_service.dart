@@ -721,5 +721,9 @@ abstract final class TournamentJsonDefaults {
 
 /// Values for match fields that older exports do not have.
 abstract final class MatchJsonDefaults {
-  static const Map<String, Object?> values = {'gameMode': 'fast'};
+  static const Map<String, Object?> values = {
+    'gameMode': 'fast',
+    // Exports before schema 10: every match started with seat 1.
+    'startingSeat': 1,
+  };
 }

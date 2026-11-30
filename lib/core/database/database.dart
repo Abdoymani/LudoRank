@@ -46,7 +46,7 @@ class AppDatabase extends _$AppDatabase {
   /// Constructor used by database migration tests.
   AppDatabase.forTesting(super.executor);
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   /// Writes every committed change from the WAL file into the main file
   /// and empties the WAL (see DatabaseCheckpointer).
@@ -144,6 +144,12 @@ class AppDatabase extends _$AppDatabase {
       if (!await _hasTable(matchPlayerStats.actualTableName)) {
         await m.createTable(matchPlayerStats);
       }
+    }
+
+    // Migration 9 -> 10: the seat that plays first. Every earlier match
+    // started with seat 1, the column's default.
+    if (from < 10) {
+      await _addColumnIfMissing(m, matches, matches.startingSeat);
     }
   }
 

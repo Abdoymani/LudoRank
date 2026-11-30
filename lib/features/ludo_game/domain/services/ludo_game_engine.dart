@@ -129,11 +129,18 @@ class LudoGameEngine {
 
     final players = _state.players.map(_preparePlayer).toList(growable: false);
 
-    final firstPlayer = players.first;
+    // The starter was fixed when the state was made (seat 1 unless the
+    // match chose another seat or drew one at random).
+    final startingIndex = _state.startingPlayerIndex;
+    if (startingIndex < 0 || startingIndex >= players.length) {
+      throw StateError('اللاعب اللي بيبدأ مش موجود في المباراة.');
+    }
+
+    final firstPlayer = players[startingIndex];
 
     _state = _state.copyWith(
       players: players,
-      currentPlayerIndex: 0,
+      currentPlayerIndex: startingIndex,
       turnState: TurnState.initial(firstPlayer.playerId),
       isStarted: true,
       isFinished: false,
@@ -1342,8 +1349,11 @@ class LudoGameEngine {
         continue;
       }
 
-      // Back to an earlier seat: every remaining player had a turn.
-      final roundDone = nextIndex <= _state.currentPlayerIndex;
+      // Back around to (or past) the starter: every remaining player had
+      // a turn. Seat order counts from the starter, not from seat 1.
+      final roundDone =
+          _state.turnOrderOf(nextIndex) <=
+          _state.turnOrderOf(_state.currentPlayerIndex);
       _record(
         (r) => r.copyWith(
           turns: r.turns + 1,

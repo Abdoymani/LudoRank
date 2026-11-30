@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:ludo_rank/core/audio/game_sound.dart';
+import 'package:ludo_rank/app/theme_controller.dart';
 import 'package:ludo_rank/core/audio/sound_controller.dart';
 import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
 import 'package:ludo_rank/core/settings/app_settings.dart';
@@ -117,6 +118,7 @@ class MatchScreenHarness {
       FakeMatchGameStateRepository();
   late final FakeMatchGameService service;
   late final SoundController sounds;
+  late final AppSettings themeSettings;
   late final LudoGameEngine engine;
   MatchGameProvider? provider;
 
@@ -139,6 +141,7 @@ class MatchScreenHarness {
     await sl.reset();
     SharedPreferences.setMockInitialValues({'sound_enabled': false});
     sounds = SoundController(await AppSettings.load());
+    themeSettings = await AppSettings.load();
     service = FakeMatchGameService(
       matchRepository: matchRepository,
       matchPlayerRepository: FakeMatchPlayerRepository(),
@@ -214,8 +217,13 @@ class MatchScreenHarness {
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
 
     await tester.pumpWidget(
-      ChangeNotifierProvider<SoundController>.value(
-        value: sounds,
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<SoundController>.value(value: sounds),
+          ChangeNotifierProvider<ThemeController>(
+            create: (_) => ThemeController(settings: themeSettings),
+          ),
+        ],
         child: MaterialApp(
           home: MatchGamePage(
             matchId: 'match-1',

@@ -30,10 +30,14 @@ class MatchSummaryView extends StatelessWidget {
   /// Player id → name, in seat order.
   final Map<String, String> names;
 
+  /// Who played the first turn (null: not shown).
+  final String? starterName;
+
   const MatchSummaryView({
     super.key,
     required this.summary,
     required this.names,
+    this.starterName,
   });
 
   String _name(String? id) => names[id] ?? 'لاعب';
@@ -42,6 +46,7 @@ class MatchSummaryView extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final info = <String>[
+      if (starterName != null) 'بدأ $starterName',
       '${summary.rounds} دورة',
       '${summary.turns} دور',
       if (summary.playSeconds > 0)

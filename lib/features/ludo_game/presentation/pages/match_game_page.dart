@@ -3,6 +3,7 @@ import 'package:ludo_rank/core/errors/user_message.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:ludo_rank/shared/widgets/sound_toggle_button.dart';
+import 'package:ludo_rank/shared/widgets/theme_mode_button.dart';
 import 'package:ludo_rank/core/ui/system_bars.dart';
 
 import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
@@ -442,7 +443,20 @@ class _AppBarAction extends StatelessWidget {
         .select<MatchGameProvider, (bool, bool)>(
           (p) => (p.isGameFinished && !p.isFinished, p.isLoading),
         );
-    if (!needsRetry) return const SoundToggleButton();
+    if (!needsRetry) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SoundToggleButton(),
+          // Same look sheet as every other page. Time does not count while
+          // it is open, like the pause sheet.
+          ThemeModeButton(
+            onSheetOpen: (open) =>
+                context.read<MatchGameProvider>().setClockRunning(!open),
+          ),
+        ],
+      );
+    }
     return IconButton(
       onPressed: loading
           ? null

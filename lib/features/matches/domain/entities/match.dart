@@ -37,6 +37,11 @@ class Match extends Equatable {
   /// Optional length limit (none by default).
   final MatchLimit limit;
 
+  /// The seat that plays the first turn (1 = green, the old fixed rule).
+  /// Chosen, or drawn at random, when the match is made and never changed
+  /// afterwards.
+  final int startingSeat;
+
   const Match({
     required this.id,
     required this.tournamentId,
@@ -47,6 +52,7 @@ class Match extends Equatable {
     required this.updatedAt,
     this.gameModeId = 'fast',
     this.limit = MatchLimit.none,
+    this.startingSeat = 1,
   });
 
   Match copyWith({
@@ -59,6 +65,7 @@ class Match extends Equatable {
     DateTime? updatedAt,
     String? gameModeId,
     MatchLimit? limit,
+    int? startingSeat,
   }) {
     return Match(
       id: id ?? this.id,
@@ -70,6 +77,7 @@ class Match extends Equatable {
       updatedAt: updatedAt ?? this.updatedAt,
       gameModeId: gameModeId ?? this.gameModeId,
       limit: limit ?? this.limit,
+      startingSeat: startingSeat ?? this.startingSeat,
     );
   }
 
@@ -84,5 +92,6 @@ class Match extends Equatable {
     updatedAt,
     gameModeId,
     limit,
+    startingSeat,
   ];
 }

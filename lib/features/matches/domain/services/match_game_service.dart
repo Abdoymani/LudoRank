@@ -115,6 +115,7 @@ class MatchGameService {
       players: ludoPlayers,
       rules: gameMode.rules,
       limit: match.limit,
+      startingSeat: match.startingSeat,
     );
 
     final engine = LudoGameEngine(initialState: initialState, random: random);

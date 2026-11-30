@@ -1438,6 +1438,18 @@ class $MatchesTable extends Matches with TableInfo<$MatchesTable, MatchData> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _startingSeatMeta = const VerificationMeta(
+    'startingSeat',
+  );
+  @override
+  late final GeneratedColumn<int> startingSeat = GeneratedColumn<int>(
+    'starting_seat',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1452,6 +1464,7 @@ class $MatchesTable extends Matches with TableInfo<$MatchesTable, MatchData> {
     limitRounds,
     limitMinutes,
     summaryJson,
+    startingSeat,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1563,6 +1576,15 @@ class $MatchesTable extends Matches with TableInfo<$MatchesTable, MatchData> {
         ),
       );
     }
+    if (data.containsKey('starting_seat')) {
+      context.handle(
+        _startingSeatMeta,
+        startingSeat.isAcceptableOrUnknown(
+          data['starting_seat']!,
+          _startingSeatMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -1620,6 +1642,10 @@ class $MatchesTable extends Matches with TableInfo<$MatchesTable, MatchData> {
         DriftSqlType.string,
         data['${effectivePrefix}summary_json'],
       ),
+      startingSeat: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}starting_seat'],
+      )!,
     );
   }
 
@@ -1673,6 +1699,10 @@ class MatchData extends DataClass implements Insertable<MatchData> {
   /// turns, play time, whether the limit ended it, and its notable
   /// moments. Null for matches finished before.
   final String? summaryJson;
+
+  /// The seat that plays first (schema 10). Older matches all started
+  /// with seat 1 (green), which is the default.
+  final int startingSeat;
   const MatchData({
     required this.id,
     required this.tournamentId,
@@ -1686,6 +1716,7 @@ class MatchData extends DataClass implements Insertable<MatchData> {
     this.limitRounds,
     this.limitMinutes,
     this.summaryJson,
+    required this.startingSeat,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1710,6 +1741,7 @@ class MatchData extends DataClass implements Insertable<MatchData> {
     if (!nullToAbsent || summaryJson != null) {
       map['summary_json'] = Variable<String>(summaryJson);
     }
+    map['starting_seat'] = Variable<int>(startingSeat);
     return map;
   }
 
@@ -1735,6 +1767,7 @@ class MatchData extends DataClass implements Insertable<MatchData> {
       summaryJson: summaryJson == null && nullToAbsent
           ? const Value.absent()
           : Value(summaryJson),
+      startingSeat: Value(startingSeat),
     );
   }
 
@@ -1756,6 +1789,7 @@ class MatchData extends DataClass implements Insertable<MatchData> {
       limitRounds: serializer.fromJson<int?>(json['limitRounds']),
       limitMinutes: serializer.fromJson<int?>(json['limitMinutes']),
       summaryJson: serializer.fromJson<String?>(json['summaryJson']),
+      startingSeat: serializer.fromJson<int>(json['startingSeat']),
     );
   }
   @override
@@ -1774,6 +1808,7 @@ class MatchData extends DataClass implements Insertable<MatchData> {
       'limitRounds': serializer.toJson<int?>(limitRounds),
       'limitMinutes': serializer.toJson<int?>(limitMinutes),
       'summaryJson': serializer.toJson<String?>(summaryJson),
+      'startingSeat': serializer.toJson<int>(startingSeat),
     };
   }
 
@@ -1790,6 +1825,7 @@ class MatchData extends DataClass implements Insertable<MatchData> {
     Value<int?> limitRounds = const Value.absent(),
     Value<int?> limitMinutes = const Value.absent(),
     Value<String?> summaryJson = const Value.absent(),
+    int? startingSeat,
   }) => MatchData(
     id: id ?? this.id,
     tournamentId: tournamentId ?? this.tournamentId,
@@ -1805,6 +1841,7 @@ class MatchData extends DataClass implements Insertable<MatchData> {
     limitRounds: limitRounds.present ? limitRounds.value : this.limitRounds,
     limitMinutes: limitMinutes.present ? limitMinutes.value : this.limitMinutes,
     summaryJson: summaryJson.present ? summaryJson.value : this.summaryJson,
+    startingSeat: startingSeat ?? this.startingSeat,
   );
   MatchData copyWithCompanion(MatchesCompanion data) {
     return MatchData(
@@ -1834,6 +1871,9 @@ class MatchData extends DataClass implements Insertable<MatchData> {
       summaryJson: data.summaryJson.present
           ? data.summaryJson.value
           : this.summaryJson,
+      startingSeat: data.startingSeat.present
+          ? data.startingSeat.value
+          : this.startingSeat,
     );
   }
 
@@ -1851,7 +1891,8 @@ class MatchData extends DataClass implements Insertable<MatchData> {
           ..write('gameMode: $gameMode, ')
           ..write('limitRounds: $limitRounds, ')
           ..write('limitMinutes: $limitMinutes, ')
-          ..write('summaryJson: $summaryJson')
+          ..write('summaryJson: $summaryJson, ')
+          ..write('startingSeat: $startingSeat')
           ..write(')'))
         .toString();
   }
@@ -1870,6 +1911,7 @@ class MatchData extends DataClass implements Insertable<MatchData> {
     limitRounds,
     limitMinutes,
     summaryJson,
+    startingSeat,
   );
   @override
   bool operator ==(Object other) =>
@@ -1886,7 +1928,8 @@ class MatchData extends DataClass implements Insertable<MatchData> {
           other.gameMode == this.gameMode &&
           other.limitRounds == this.limitRounds &&
           other.limitMinutes == this.limitMinutes &&
-          other.summaryJson == this.summaryJson);
+          other.summaryJson == this.summaryJson &&
+          other.startingSeat == this.startingSeat);
 }
 
 class MatchesCompanion extends UpdateCompanion<MatchData> {
@@ -1902,6 +1945,7 @@ class MatchesCompanion extends UpdateCompanion<MatchData> {
   final Value<int?> limitRounds;
   final Value<int?> limitMinutes;
   final Value<String?> summaryJson;
+  final Value<int> startingSeat;
   final Value<int> rowid;
   const MatchesCompanion({
     this.id = const Value.absent(),
@@ -1916,6 +1960,7 @@ class MatchesCompanion extends UpdateCompanion<MatchData> {
     this.limitRounds = const Value.absent(),
     this.limitMinutes = const Value.absent(),
     this.summaryJson = const Value.absent(),
+    this.startingSeat = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   MatchesCompanion.insert({
@@ -1931,6 +1976,7 @@ class MatchesCompanion extends UpdateCompanion<MatchData> {
     this.limitRounds = const Value.absent(),
     this.limitMinutes = const Value.absent(),
     this.summaryJson = const Value.absent(),
+    this.startingSeat = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        tournamentId = Value(tournamentId),
@@ -1949,6 +1995,7 @@ class MatchesCompanion extends UpdateCompanion<MatchData> {
     Expression<int>? limitRounds,
     Expression<int>? limitMinutes,
     Expression<String>? summaryJson,
+    Expression<int>? startingSeat,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1964,6 +2011,7 @@ class MatchesCompanion extends UpdateCompanion<MatchData> {
       if (limitRounds != null) 'limit_rounds': limitRounds,
       if (limitMinutes != null) 'limit_minutes': limitMinutes,
       if (summaryJson != null) 'summary_json': summaryJson,
+      if (startingSeat != null) 'starting_seat': startingSeat,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1981,6 +2029,7 @@ class MatchesCompanion extends UpdateCompanion<MatchData> {
     Value<int?>? limitRounds,
     Value<int?>? limitMinutes,
     Value<String?>? summaryJson,
+    Value<int>? startingSeat,
     Value<int>? rowid,
   }) {
     return MatchesCompanion(
@@ -1996,6 +2045,7 @@ class MatchesCompanion extends UpdateCompanion<MatchData> {
       limitRounds: limitRounds ?? this.limitRounds,
       limitMinutes: limitMinutes ?? this.limitMinutes,
       summaryJson: summaryJson ?? this.summaryJson,
+      startingSeat: startingSeat ?? this.startingSeat,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2039,6 +2089,9 @@ class MatchesCompanion extends UpdateCompanion<MatchData> {
     if (summaryJson.present) {
       map['summary_json'] = Variable<String>(summaryJson.value);
     }
+    if (startingSeat.present) {
+      map['starting_seat'] = Variable<int>(startingSeat.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2060,6 +2113,7 @@ class MatchesCompanion extends UpdateCompanion<MatchData> {
           ..write('limitRounds: $limitRounds, ')
           ..write('limitMinutes: $limitMinutes, ')
           ..write('summaryJson: $summaryJson, ')
+          ..write('startingSeat: $startingSeat, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -4487,6 +4541,7 @@ typedef $$MatchesTableCreateCompanionBuilder =
       Value<int?> limitRounds,
       Value<int?> limitMinutes,
       Value<String?> summaryJson,
+      Value<int> startingSeat,
       Value<int> rowid,
     });
 typedef $$MatchesTableUpdateCompanionBuilder =
@@ -4503,6 +4558,7 @@ typedef $$MatchesTableUpdateCompanionBuilder =
       Value<int?> limitRounds,
       Value<int?> limitMinutes,
       Value<String?> summaryJson,
+      Value<int> startingSeat,
       Value<int> rowid,
     });
 
@@ -4627,6 +4683,11 @@ class $$MatchesTableFilterComposer
 
   ColumnFilters<String> get summaryJson => $composableBuilder(
     column: $table.summaryJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get startingSeat => $composableBuilder(
+    column: $table.startingSeat,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4768,6 +4829,11 @@ class $$MatchesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get startingSeat => $composableBuilder(
+    column: $table.startingSeat,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$TournamentsTableOrderingComposer get tournamentId {
     final $$TournamentsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -4843,6 +4909,11 @@ class $$MatchesTableAnnotationComposer
 
   GeneratedColumn<String> get summaryJson => $composableBuilder(
     column: $table.summaryJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get startingSeat => $composableBuilder(
+    column: $table.startingSeat,
     builder: (column) => column,
   );
 
@@ -4964,6 +5035,7 @@ class $$MatchesTableTableManager
                 Value<int?> limitRounds = const Value.absent(),
                 Value<int?> limitMinutes = const Value.absent(),
                 Value<String?> summaryJson = const Value.absent(),
+                Value<int> startingSeat = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => MatchesCompanion(
                 id: id,
@@ -4978,6 +5050,7 @@ class $$MatchesTableTableManager
                 limitRounds: limitRounds,
                 limitMinutes: limitMinutes,
                 summaryJson: summaryJson,
+                startingSeat: startingSeat,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -4994,6 +5067,7 @@ class $$MatchesTableTableManager
                 Value<int?> limitRounds = const Value.absent(),
                 Value<int?> limitMinutes = const Value.absent(),
                 Value<String?> summaryJson = const Value.absent(),
+                Value<int> startingSeat = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => MatchesCompanion.insert(
                 id: id,
@@ -5008,6 +5082,7 @@ class $$MatchesTableTableManager
                 limitRounds: limitRounds,
                 limitMinutes: limitMinutes,
                 summaryJson: summaryJson,
+                startingSeat: startingSeat,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
