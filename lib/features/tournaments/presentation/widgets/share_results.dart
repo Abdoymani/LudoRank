@@ -151,7 +151,9 @@ class _ShareResultsDialogState extends State<ShareResultsDialog> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(userMessage(e, 'تعذر مشاركة النتيجة.'))),
+        SnackBar(
+          content: Text(userMessage(e, 'حصلت مشكلة في مشاركة النتيجة.')),
+        ),
       );
     } finally {
       if (mounted) setState(() => _busy = false);

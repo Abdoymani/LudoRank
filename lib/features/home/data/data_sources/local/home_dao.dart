@@ -28,7 +28,9 @@ class HomeDao extends DatabaseAccessor<AppDatabase> with _$HomeDaoMixin {
   }
 
   Future<int> getMatchesCount() async {
-    final query = selectOnly(matches)..addColumns([matches.id.count()]);
+    final query = selectOnly(matches)
+      ..addColumns([matches.id.count()])
+      ..where(matches.status.equals('cancelled').not());
 
     final row = await query.getSingle();
 
@@ -63,7 +65,8 @@ class HomeDao extends DatabaseAccessor<AppDatabase> with _$HomeDaoMixin {
       'SELECT '
       '(SELECT COUNT(*) FROM tournament_players WHERE tournament_id = ?1) '
       'AS players, '
-      '(SELECT COUNT(*) FROM matches WHERE tournament_id = ?1) AS matches',
+      '(SELECT COUNT(*) FROM matches WHERE tournament_id = ?1 '
+      "AND status != 'cancelled') AS matches",
       variables: [Variable.withString(id)],
     ).getSingle();
 

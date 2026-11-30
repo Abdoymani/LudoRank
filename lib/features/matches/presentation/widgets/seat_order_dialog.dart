@@ -136,7 +136,11 @@ class _SeatOrderDialogState extends State<SeatOrderDialog>
     final theme = Theme.of(context);
 
     return AlertDialog(
-      title: Text(_isDraw ? 'نتيجة القرعة' : 'ترتيب المقاعد'),
+      title: Text(
+        _isDraw ? 'نتيجة القرعة' : 'ترتيب المقاعد',
+        textDirection: TextDirection.rtl,
+        textAlign: TextAlign.left,
+      ),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -149,6 +153,8 @@ class _SeatOrderDialogState extends State<SeatOrderDialog>
                   child: Text(
                     'دوس على لاعب عشان هو اللي يبدأ',
                     style: theme.textTheme.bodySmall,
+                    textDirection: TextDirection.rtl,
+                    textAlign: TextAlign.left,
                   ),
                 ),
                 TextButton.icon(
@@ -159,7 +165,11 @@ class _SeatOrderDialogState extends State<SeatOrderDialog>
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                   ),
                   icon: const Icon(Icons.casino_outlined, size: 18),
-                  label: const Text('عشوائي'),
+                  label: const Text(
+                    'عشوائي',
+                    textDirection: TextDirection.rtl,
+                    textAlign: TextAlign.left,
+                  ),
                 ),
               ],
             ),
@@ -181,7 +191,11 @@ class _SeatOrderDialogState extends State<SeatOrderDialog>
       actions: [
         TextButton(
           onPressed: _spinning ? null : () => Navigator.pop(context),
-          child: const Text('رجوع'),
+          child: const Text(
+            'رجوع',
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.left,
+          ),
         ),
         if (_isDraw)
           TextButton.icon(
@@ -192,7 +206,11 @@ class _SeatOrderDialogState extends State<SeatOrderDialog>
                     _reveal.forward(from: 0);
                   },
             icon: const Icon(Icons.shuffle),
-            label: const Text('قرعة تاني'),
+            label: const Text(
+              'قرعة تاني',
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
+            ),
           ),
         FilledButton(
           onPressed: _spinning
@@ -201,7 +219,11 @@ class _SeatOrderDialogState extends State<SeatOrderDialog>
                   context,
                   SeatOrderResult(order: _order, startingSeat: _startingSeat),
                 ),
-          child: const Text('ابدأ المباراة'),
+          child: const Text(
+            'ابدأ المباراة',
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.left,
+          ),
         ),
       ],
     );
@@ -280,10 +302,14 @@ class _SeatRow extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontWeight: FontWeight.bold),
+                          textDirection: TextDirection.rtl,
+                          textAlign: TextAlign.left,
                         ),
                         Text(
                           seatColorName(seat, playersCount),
                           style: theme.textTheme.bodySmall,
+                          textDirection: TextDirection.rtl,
+                          textAlign: TextAlign.left,
                         ),
                       ],
                     ),
@@ -352,6 +378,8 @@ class _StartsBadge extends StatelessWidget {
               fontWeight: FontWeight.bold,
               fontSize: 13,
             ),
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.left,
           ),
         ],
       ),

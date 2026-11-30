@@ -78,6 +78,8 @@ class StatTile extends StatelessWidget {
                   fontWeight: FontWeight.w800,
                   height: 1.1,
                 ),
+                textDirection: TextDirection.rtl,
+                textAlign: TextAlign.left,
               ),
               const SizedBox(height: 2),
               Text(
@@ -86,6 +88,7 @@ class StatTile extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall,
+                textDirection: TextDirection.rtl,
               ),
             ],
           ),
@@ -123,6 +126,8 @@ class SectionTitle extends StatelessWidget {
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.bold,
             ),
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.left,
           ),
         ),
         ?trailing,

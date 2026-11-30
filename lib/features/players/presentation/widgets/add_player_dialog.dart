@@ -52,20 +52,34 @@ class _AddPlayerDialogState extends State<AddPlayerDialog> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('مسح اللاعب؟'),
+        title: const Text(
+          'مسح اللاعب؟',
+          textDirection: TextDirection.rtl,
+          textAlign: TextAlign.left,
+        ),
         content: Text(
           '"${widget.player!.name}" هيتمسح من التطبيق ومن أي بطولة دخلها. '
           'ملوش ولا مباراة، فمفيش نتايج هتتأثر.',
+          textDirection: TextDirection.rtl,
+          textAlign: TextAlign.left,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('رجوع'),
+            child: const Text(
+              'رجوع',
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
+            ),
           ),
           FilledButton(
             key: const ValueKey('confirm-delete-player'),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('مسح'),
+            child: const Text(
+              'مسح',
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
+            ),
           ),
         ],
       ),
@@ -84,7 +98,11 @@ class _AddPlayerDialogState extends State<AddPlayerDialog> {
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: Text(userMessage(e, 'تعذر مسح اللاعب، حاول مرة تانية.')),
+            content: Text(
+              userMessage(e, 'حصلت مشكلة في مسح اللاعب، جرّب تاني.'),
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
+            ),
           ),
         );
     }
@@ -140,8 +158,10 @@ class _AddPlayerDialogState extends State<AddPlayerDialog> {
         SnackBar(
           content: Text(
             _editing
-                ? 'تعذر حفظ اللاعب، حاول مرة أخرى'
-                : 'تعذر إضافة اللاعب، حاول مرة أخرى',
+                ? 'حصلت مشكلة في حفظ اللاعب، جرّب تاني'
+                : 'حصلت مشكلة في إضافة اللاعب، جرّب تاني',
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.left,
           ),
         ),
       );
@@ -153,7 +173,11 @@ class _AddPlayerDialogState extends State<AddPlayerDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(_editing ? 'تعديل اللاعب' : 'إضافة لاعب'),
+      title: Text(
+        _editing ? 'تعديل اللاعب' : 'إضافة لاعب',
+        textDirection: TextDirection.rtl,
+        textAlign: TextAlign.left,
+      ),
 
       content: Form(
         key: _formKey,
@@ -162,6 +186,8 @@ class _AddPlayerDialogState extends State<AddPlayerDialog> {
             mainAxisSize: MainAxisSize.min,
             children: [
               TextFormField(
+                textDirection: TextDirection.rtl,
+                textAlign: TextAlign.left,
                 controller: _nameController,
                 autofocus: !_editing,
                 maxLength: Player.maxNameLength,
@@ -185,6 +211,8 @@ class _AddPlayerDialogState extends State<AddPlayerDialog> {
               const SizedBox(height: 16),
 
               TextFormField(
+                textDirection: TextDirection.rtl,
+                textAlign: TextAlign.left,
                 controller: _nicknameController,
                 maxLength: Player.maxNicknameLength,
                 decoration: const InputDecoration(labelText: 'اللقب'),
@@ -193,6 +221,8 @@ class _AddPlayerDialogState extends State<AddPlayerDialog> {
               const SizedBox(height: 16),
 
               TextFormField(
+                textDirection: TextDirection.rtl,
+                textAlign: TextAlign.left,
                 controller: _notesController,
                 maxLength: Player.maxNotesLength,
                 decoration: const InputDecoration(labelText: 'ملاحظات'),
@@ -211,18 +241,30 @@ class _AddPlayerDialogState extends State<AddPlayerDialog> {
               foregroundColor: Theme.of(context).colorScheme.error,
             ),
             onPressed: _saving ? null : _delete,
-            child: const Text('مسح اللاعب'),
+            child: const Text(
+              'مسح اللاعب',
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
+            ),
           ),
         TextButton(
           onPressed: () {
             Navigator.pop(context);
           },
-          child: const Text('إلغاء'),
+          child: const Text(
+            'إلغاء',
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.left,
+          ),
         ),
 
         ElevatedButton(
           onPressed: _saving ? null : _save,
-          child: const Text('حفظ'),
+          child: const Text(
+            'حفظ',
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.left,
+          ),
         ),
       ],
     );

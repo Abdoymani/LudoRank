@@ -96,7 +96,15 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
   void _showMessage(String text) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            text,
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.left,
+          ),
+        ),
+      );
   }
 
   /// Runs a management change, shows its error in Arabic, and reloads.
@@ -140,7 +148,7 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
     if (name == null || name.trim() == current.name) return;
     final saved = await _manage(
       () => management.rename(widget.tournamentId, name),
-      failure: 'تعذر تغيير الاسم، حاول مرة تانية.',
+      failure: 'حصلت مشكلة في تغيير الاسم، جرّب تاني.',
     );
     if (saved) playUiSound(GameSound.uiSuccess);
   }
@@ -155,7 +163,7 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
     if (modes == null) return;
     final saved = await _manage(
       () => management.updateGameModes(widget.tournamentId, modes),
-      failure: 'تعذر حفظ الأنماط، حاول مرة تانية.',
+      failure: 'حصلت مشكلة في حفظ الأنماط، جرّب تاني.',
     );
     if (saved) playUiSound(GameSound.uiSuccess);
   }
@@ -173,7 +181,7 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
     if (!confirmed) return;
     final done = await _manage(
       () => management.cancel(widget.tournamentId),
-      failure: 'تعذر إلغاء البطولة، حاول مرة تانية.',
+      failure: 'حصلت مشكلة في إلغاء البطولة، جرّب تاني.',
     );
     if (done && mounted) {
       playUiSound(GameSound.uiRemove);
@@ -193,7 +201,7 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
       await management.delete(widget.tournamentId);
     } catch (e) {
       if (mounted) {
-        _showMessage(userMessage(e, 'تعذر مسح البطولة، حاول مرة تانية.'));
+        _showMessage(userMessage(e, 'حصلت مشكلة في مسح البطولة، جرّب تاني.'));
       }
       return;
     }
@@ -213,7 +221,7 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
     final done = await _manage(() async {
       await management.removePlayer(widget.tournamentId, participant.playerId);
       await tournamentPlayerProvider.loadPlayers(widget.tournamentId);
-    }, failure: 'تعذر شيل اللاعب، حاول مرة تانية.');
+    }, failure: 'حصلت مشكلة في شيل اللاعب، جرّب تاني.');
     if (done) playUiSound(GameSound.uiRemove);
   }
 
@@ -226,12 +234,24 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(title),
-        content: Text(body),
+        title: Text(
+          title,
+          textDirection: TextDirection.rtl,
+          textAlign: TextAlign.left,
+        ),
+        content: Text(
+          body,
+          textDirection: TextDirection.rtl,
+          textAlign: TextAlign.left,
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('رجوع'),
+            child: const Text(
+              'رجوع',
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
+            ),
           ),
           FilledButton(
             key: ValueKey(key),
@@ -240,7 +260,11 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
               foregroundColor: Theme.of(dialogContext).colorScheme.onError,
             ),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(action),
+            child: Text(
+              action,
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
+            ),
           ),
         ],
       ),
@@ -296,7 +320,12 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
         child: ListTile(
           contentPadding: EdgeInsets.zero,
           leading: Icon(icon, color: enabled ? color : null),
-          title: Text(label, style: TextStyle(color: enabled ? color : null)),
+          title: Text(
+            label,
+            style: TextStyle(color: enabled ? color : null),
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.left,
+          ),
         ),
       );
     }
@@ -381,7 +410,15 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
     if (addError != null) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(addError)));
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              addError,
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
+            ),
+          ),
+        );
     } else {
       playUiSound(GameSound.uiSuccess);
     }
@@ -418,34 +455,56 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
 
     if (blocker != null) {
       final message = switch (blocker) {
-        TournamentFinishBlocker.notRunning => 'البطولة ليست جارية.',
+        TournamentFinishBlocker.notRunning => 'البطولة مش شغالة.',
         TournamentFinishBlocker.noFinishedMatches =>
-          'لا يمكن إنهاء البطولة قبل انتهاء مباراة واحدة على الأقل.',
+          'البطولة بتخلص بعد ما مباراة واحدة على الأقل تخلص.',
         TournamentFinishBlocker.unfinishedMatches =>
-          'توجد مباريات لم تنته بعد. أنهِها أو ألغِها أولاً.',
+          'فيه مباريات لسه ما خلصتش. خلّصها أو الغيها الأول.',
       };
       messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(message)));
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              message,
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
+            ),
+          ),
+        );
       return;
     }
 
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('إنهاء البطولة؟'),
+        title: const Text(
+          'إنهاء البطولة؟',
+          textDirection: TextDirection.rtl,
+          textAlign: TextAlign.left,
+        ),
         content: const Text(
-          'سيتم اعتماد الترتيب الحالي كنتيجة نهائية، '
-          'ولن يمكن إضافة مباريات أو لاعبين بعد ذلك.',
+          'الترتيب الحالي هيبقى هو النتيجة النهائية، '
+          'ومش هتقدر تزوّد مباريات أو لاعبين بعد كده.',
+          textDirection: TextDirection.rtl,
+          textAlign: TextAlign.left,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('رجوع'),
+            child: const Text(
+              'رجوع',
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
+            ),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('إنهاء البطولة'),
+            child: const Text(
+              'إنهاء البطولة',
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
+            ),
           ),
         ],
       ),
@@ -461,14 +520,24 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
       playUiSound(GameSound.uiTrophy);
       messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('تم إنهاء البطولة.')));
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'البطولة خلصت.',
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
+            ),
+          ),
+        );
     } catch (e) {
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
             content: Text(
-              userMessage(e, 'تعذر إنهاء البطولة، حاول مرة تانية.'),
+              userMessage(e, 'حصلت مشكلة في إنهاء البطولة، جرّب تاني.'),
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
             ),
           ),
         );
@@ -486,7 +555,7 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
         final tournament = tournamentProvider.currentTournament;
         final status = tournament?.status;
         final snapshot = standingsProvider.snapshot;
-        final total = snapshot?.matches.length ?? 0;
+        final total = snapshot?.countedMatches ?? 0;
         final completed = snapshot?.completedMatches ?? 0;
 
         return Container(
@@ -530,6 +599,8 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
                       style: theme.textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
+                      textDirection: TextDirection.rtl,
+                      textAlign: TextAlign.left,
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -577,7 +648,7 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
       builder: (context, _) {
         final snapshot = standingsProvider.snapshot;
         final participantCount = tournamentPlayerProvider.players.length;
-        final totalMatches = snapshot?.matches.length;
+        final totalMatches = snapshot?.countedMatches;
         final completedMatches = snapshot?.completedMatches;
 
         return Row(
@@ -586,7 +657,7 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
             Expanded(
               child: StatTile(
                 icon: Icons.people_alt_rounded,
-                label: 'المشاركون',
+                label: 'اللاعبين',
                 value: '$participantCount',
               ),
             ),
@@ -594,7 +665,7 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
             Expanded(
               child: StatTile(
                 icon: Icons.sports_esports_rounded,
-                label: 'إجمالي المباريات',
+                label: 'كل المباريات',
                 value: totalMatches?.toString() ?? '—',
               ),
             ),
@@ -602,7 +673,7 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
             Expanded(
               child: StatTile(
                 icon: Icons.check_circle_outline_rounded,
-                label: 'مباريات مكتملة',
+                label: 'خلصت',
                 value: completedMatches?.toString() ?? '—',
               ),
             ),
@@ -635,7 +706,11 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.flag_rounded),
-                label: const Text('إنهاء البطولة'),
+                label: const Text(
+                  'إنهاء البطولة',
+                  textDirection: TextDirection.rtl,
+                  textAlign: TextAlign.left,
+                ),
               ),
             ],
           ],
@@ -655,6 +730,8 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
               'إضافة لاعبين',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
             ),
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 13),
@@ -670,6 +747,8 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
               'المباريات',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
             ),
             style: FilledButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 13),
@@ -700,8 +779,10 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
                   trailing: snapshot == null
                       ? null
                       : Text(
-                          '${snapshot.completedMatches} مكتملة',
+                          '${snapshot.completedMatches} خلصت',
                           style: Theme.of(context).textTheme.bodySmall,
+                          textDirection: TextDirection.rtl,
+                          textAlign: TextAlign.left,
                         ),
                 ),
                 const SizedBox(height: 12),
@@ -720,12 +801,20 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
                       children: [
                         const Icon(Icons.cloud_off_rounded, size: 34),
                         const SizedBox(height: 8),
-                        const Text('تعذر تحميل ترتيب البطولة'),
+                        const Text(
+                          'حصلت مشكلة في تحميل ترتيب البطولة',
+                          textDirection: TextDirection.rtl,
+                          textAlign: TextAlign.left,
+                        ),
                         const SizedBox(height: 8),
                         TextButton.icon(
                           onPressed: _loadStandings,
                           icon: const Icon(Icons.refresh),
-                          label: const Text('إعادة المحاولة'),
+                          label: const Text(
+                            'إعادة المحاولة',
+                            textDirection: TextDirection.rtl,
+                            textAlign: TextAlign.left,
+                          ),
                         ),
                       ],
                     ),
@@ -734,8 +823,9 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 16),
                     child: Text(
-                      'لا توجد بيانات متاحة للترتيب حاليًا.',
+                      'مفيش بيانات للترتيب دلوقتي.',
                       textAlign: TextAlign.center,
+                      textDirection: TextDirection.rtl,
                     ),
                   )
                 else if (snapshot.completedMatches == 0)
@@ -748,11 +838,14 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
                         Text(
                           'لسه مفيش مباريات مكتملة',
                           style: TextStyle(fontWeight: FontWeight.bold),
+                          textDirection: TextDirection.rtl,
+                          textAlign: TextAlign.left,
                         ),
                         SizedBox(height: 4),
                         Text(
                           'الترتيب هيظهر بعد تسجيل أول نتيجة.',
                           textAlign: TextAlign.center,
+                          textDirection: TextDirection.rtl,
                         ),
                       ],
                     ),
@@ -761,8 +854,9 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 16),
                     child: Text(
-                      'لا يوجد مشاركون في البطولة.',
+                      'لسه مفيش لاعبين في البطولة.',
                       textAlign: TextAlign.center,
+                      textDirection: TextDirection.rtl,
                     ),
                   )
                 else ...[
@@ -812,6 +906,8 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
                                         ? FontWeight.bold
                                         : FontWeight.w600,
                                   ),
+                                  textDirection: TextDirection.rtl,
+                                  textAlign: TextAlign.left,
                                 ),
                                 const SizedBox(height: 6),
                                 Wrap(
@@ -867,6 +963,8 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
                               Text(
                                 'نقطة',
                                 style: Theme.of(context).textTheme.bodySmall,
+                                textDirection: TextDirection.rtl,
+                                textAlign: TextAlign.left,
                               ),
                             ],
                           ),
@@ -879,6 +977,8 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
                     'الترتيب بمجموع النقط. لو النقط متساوية: عدد المكسب، '
                     'وبعدين أحسن مركز، وبعدين المواجهة المباشرة.',
                     style: Theme.of(context).textTheme.bodySmall,
+                    textDirection: TextDirection.rtl,
+                    textAlign: TextAlign.left,
                   ),
                 ],
               ],
@@ -921,10 +1021,16 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
                 shape: const Border(),
                 collapsedShape: const Border(),
                 title: Text(
-                  'المشاركون (${players.length})',
+                  'اللاعبين (${players.length})',
                   style: const TextStyle(fontWeight: FontWeight.bold),
+                  textDirection: TextDirection.rtl,
+                  textAlign: TextAlign.left,
                 ),
-                subtitle: const Text('اضغط لعرض أسماء اللاعبين'),
+                subtitle: const Text(
+                  'اضغط لعرض أسماء اللاعبين',
+                  textDirection: TextDirection.rtl,
+                  textAlign: TextAlign.left,
+                ),
                 childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
                 children: [
                   if (tournamentPlayerProvider.isLoading)
@@ -938,6 +1044,7 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
                       child: Text(
                         'لسه مفيش لاعبين في البطولة. استخدم زر إضافة لاعبين.',
                         textAlign: TextAlign.center,
+                        textDirection: TextDirection.rtl,
                       ),
                     )
                   else
@@ -956,6 +1063,8 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
                         ),
                         title: Text(
                           playerProvider.getPlayerName(player.playerId),
+                          textDirection: TextDirection.rtl,
+                          textAlign: TextAlign.left,
                         ),
                         trailing: _canRemove(player)
                             ? IconButton(
@@ -1038,25 +1147,42 @@ class _RenameTournamentDialogState extends State<_RenameTournamentDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('تغيير اسم البطولة'),
+      title: const Text(
+        'تغيير اسم البطولة',
+        textDirection: TextDirection.rtl,
+        textAlign: TextAlign.left,
+      ),
       content: Form(
         key: _formKey,
         child: TextFormField(
+          textDirection: TextDirection.rtl,
+          textAlign: TextAlign.left,
           controller: _controller,
           autofocus: true,
           maxLength: Tournament.maxNameLength,
           decoration: const InputDecoration(labelText: 'اسم البطولة'),
           onFieldSubmitted: (_) => _save(),
           validator: (value) =>
-              value == null || value.trim().isEmpty ? 'أدخل اسم البطولة' : null,
+              value == null || value.trim().isEmpty ? 'اكتب اسم البطولة' : null,
         ),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('إلغاء'),
+          child: const Text(
+            'إلغاء',
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.left,
+          ),
         ),
-        FilledButton(onPressed: _save, child: const Text('حفظ')),
+        FilledButton(
+          onPressed: _save,
+          child: const Text(
+            'حفظ',
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.left,
+          ),
+        ),
       ],
     );
   }
@@ -1077,7 +1203,11 @@ class _EditModesDialogState extends State<_EditModesDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('أنماط البطولة'),
+      title: const Text(
+        'أنماط البطولة',
+        textDirection: TextDirection.rtl,
+        textAlign: TextAlign.left,
+      ),
       content: SingleChildScrollView(
         child: GameModesPicker(
           selected: _modes,
@@ -1087,12 +1217,20 @@ class _EditModesDialogState extends State<_EditModesDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('إلغاء'),
+          child: const Text(
+            'إلغاء',
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.left,
+          ),
         ),
         FilledButton(
           key: const ValueKey('save-modes'),
           onPressed: () => Navigator.pop(context, _modes),
-          child: const Text('حفظ'),
+          child: const Text(
+            'حفظ',
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.left,
+          ),
         ),
       ],
     );

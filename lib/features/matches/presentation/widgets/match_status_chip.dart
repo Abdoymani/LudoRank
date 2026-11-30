@@ -4,7 +4,7 @@ import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
 
 extension MatchStatusLabel on MatchStatus {
   String get title => switch (this) {
-    MatchStatus.pending => 'لم تبدأ',
+    MatchStatus.pending => 'لسه ما بدأتش',
     MatchStatus.playing => 'متوقفة',
     MatchStatus.finished => 'منتهية',
     MatchStatus.cancelled => 'ملغاة',
@@ -44,6 +44,8 @@ class MatchStatusChip extends StatelessWidget {
           fontSize: 12,
           fontWeight: FontWeight.w600,
         ),
+        textDirection: TextDirection.rtl,
+        textAlign: TextAlign.left,
       ),
     );
   }

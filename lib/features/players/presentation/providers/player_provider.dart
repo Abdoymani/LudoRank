@@ -74,7 +74,7 @@ class PlayerProvider extends ChangeNotifier {
         _stats = const {};
       }
     } catch (e) {
-      _error = userMessage(e, 'تعذر تحميل اللاعبين، حاول مرة تانية.');
+      _error = userMessage(e, 'حصلت مشكلة في تحميل اللاعبين، جرّب تاني.');
     } finally {
       _isLoading = false;
 
@@ -100,7 +100,7 @@ class PlayerProvider extends ChangeNotifier {
       _isLoading = false;
 
       if (e is! DuplicatePlayerNameException) {
-        _error = 'تعذر إضافة اللاعب، حاول مرة أخرى';
+        _error = 'حصلت مشكلة في إضافة اللاعب، جرّب تاني';
       }
 
       notifyListeners();
@@ -127,7 +127,7 @@ class PlayerProvider extends ChangeNotifier {
       _isLoading = false;
 
       if (e is! DuplicatePlayerNameException) {
-        _error = 'تعذر حفظ اللاعب، حاول مرة أخرى';
+        _error = 'حصلت مشكلة في حفظ اللاعب، جرّب تاني';
       }
 
       notifyListeners();
@@ -151,7 +151,7 @@ class PlayerProvider extends ChangeNotifier {
 
       await loadPlayers();
     } catch (e) {
-      _error = userMessage(e, 'تعذر مسح اللاعب، حاول مرة تانية.');
+      _error = userMessage(e, 'حصلت مشكلة في مسح اللاعب، جرّب تاني.');
 
       _isLoading = false;
 

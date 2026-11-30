@@ -28,6 +28,7 @@ class AppEmptyState extends StatelessWidget {
               title,
               style: Theme.of(context).textTheme.titleLarge,
               textAlign: TextAlign.center,
+              textDirection: TextDirection.rtl,
             ),
             if (subtitle != null) ...[
               const SizedBox(height: 10),
@@ -35,6 +36,7 @@ class AppEmptyState extends StatelessWidget {
                 subtitle!,
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodyMedium,
+                textDirection: TextDirection.rtl,
               ),
             ],
             if (action != null) ...[const SizedBox(height: 20), action!],

@@ -31,7 +31,7 @@ class MatchProvider extends ChangeNotifier {
         ..clear()
         ..addAll(result);
     } catch (e) {
-      _error = userMessage(e, 'تعذر تحميل المباريات، حاول مرة تانية.');
+      _error = userMessage(e, 'حصلت مشكلة في تحميل المباريات، جرّب تاني.');
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -50,7 +50,7 @@ class MatchProvider extends ChangeNotifier {
         ..clear()
         ..addAll(result);
     } catch (e) {
-      _error = userMessage(e, 'تعذر حفظ التغيير، حاول مرة تانية.');
+      _error = userMessage(e, 'حصلت مشكلة في حفظ التغيير، جرّب تاني.');
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -66,7 +66,7 @@ class MatchProvider extends ChangeNotifier {
 
       await loadMatches(match.tournamentId);
     } catch (e) {
-      _error = userMessage(e, 'تعذر حفظ التغيير، حاول مرة تانية.');
+      _error = userMessage(e, 'حصلت مشكلة في حفظ التغيير، جرّب تاني.');
       _isLoading = false;
       notifyListeners();
     }
@@ -81,7 +81,7 @@ class MatchProvider extends ChangeNotifier {
 
       await loadMatches(match.tournamentId);
     } catch (e) {
-      _error = userMessage(e, 'تعذر حفظ التغيير، حاول مرة تانية.');
+      _error = userMessage(e, 'حصلت مشكلة في حفظ التغيير، جرّب تاني.');
       _isLoading = false;
       notifyListeners();
     }
@@ -96,7 +96,7 @@ class MatchProvider extends ChangeNotifier {
 
       await loadMatches(tournamentId);
     } catch (e) {
-      _error = userMessage(e, 'تعذر تحميل البيانات، حاول مرة تانية.');
+      _error = userMessage(e, 'حصلت مشكلة في تحميل البيانات، جرّب تاني.');
       _isLoading = false;
       notifyListeners();
     }

@@ -10,6 +10,8 @@ import 'package:ludo_rank/features/match_players/domain/entities/match_player.da
 import 'package:ludo_rank/features/ludo_game/domain/entities/ludo_player.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/game_result.dart';
 import 'package:ludo_rank/features/ludo_game/presentation/widgets/match_ui/match_ui_colors.dart';
+import 'package:ludo_rank/features/matches/presentation/widgets/by_progress_badge.dart';
+import 'package:ludo_rank/shared/widgets/app_ui.dart';
 
 /// The final result. It enters with a fade and a scale, then the ranks
 /// appear one after the other, each with a short reveal sound.
@@ -35,6 +37,9 @@ class LudoGameResultOverlay extends StatefulWidget {
   /// finish are ranked by how far their pieces got.
   final bool endedByLimit;
 
+  /// How long the match lasted ("30 دورة · 120 دور · وقت اللعب 25:10").
+  final String? lengthLabel;
+
   /// The card's fade + scale.
   static const Duration entranceDuration = Duration(milliseconds: 380);
 
@@ -57,6 +62,7 @@ class LudoGameResultOverlay extends StatefulWidget {
     this.gamePlayers = const <LudoPlayer>[],
     this.sounds,
     this.endedByLimit = false,
+    this.lengthLabel,
   });
 
   @override
@@ -147,6 +153,13 @@ class _LudoGameResultOverlayState extends State<LudoGameResultOverlay>
     final matchPlayers = widget.matchPlayers;
     final gamePlayers = widget.gamePlayers;
 
+    // Ranked by how far their pieces got, not by reaching the goal.
+    final byProgress = <String>{
+      if (widget.endedByLimit && gameResult != null)
+        for (final result in gameResult.players)
+          if (!result.finished) result.playerId,
+    };
+
     final sortedPlayers = [...players]
       ..sort((a, b) => (a.rank ?? 999).compareTo(b.rank ?? 999));
 
@@ -199,25 +212,53 @@ class _LudoGameResultOverlayState extends State<LudoGameResultOverlay>
                         style: Theme.of(context).textTheme.headlineSmall
                             ?.copyWith(fontWeight: FontWeight.w800),
                         textAlign: TextAlign.center,
+                        textDirection: TextDirection.rtl,
                       ),
 
                       const SizedBox(height: 6),
 
                       Text(
                         isSaved
-                            ? 'تم حفظ ترتيب اللاعبين والنقاط.'
-                            : 'اللعبة انتهت، لكن لم يتم حفظ النتيجة في قاعدة البيانات بعد.',
+                            ? 'ترتيب اللاعبين والنقط اتحفظوا.'
+                            : 'اللعبة خلصت، بس النتيجة لسه ما اتحفظتش.',
                         textAlign: TextAlign.center,
+                        textDirection: TextDirection.rtl,
                       ),
+
+                      if (widget.lengthLabel != null) ...[
+                        const SizedBox(height: 8),
+                        Row(
+                          key: const ValueKey('result-length'),
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.timer_outlined,
+                              size: 18,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                'المدة: ${widget.lengthLabel}',
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(fontWeight: FontWeight.w700),
+                                textDirection: TextDirection.rtl,
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
 
                       if (widget.endedByLimit) ...[
                         const SizedBox(height: 8),
                         Text(
                           'المباراة خلصت لما وصلت للحد، واللي ما خلّصوش '
-                          'اترتبوا حسب تقدّم عساكرهم.',
+                          'اترتبوا حسب تقدّم قطعهم.',
                           key: const ValueKey('result-ended-by-limit'),
                           textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.bodySmall,
+                          textDirection: TextDirection.rtl,
                         ),
                       ],
 
@@ -228,6 +269,7 @@ class _LudoGameResultOverlayState extends State<LudoGameResultOverlay>
                           players: sortedPlayers,
                           playerNames: playerNames,
                           playerColors: playerColors,
+                          byProgress: byProgress,
                           reveal: _reveal,
                         )
                       else if (gameResult != null)
@@ -236,6 +278,7 @@ class _LudoGameResultOverlayState extends State<LudoGameResultOverlay>
                           matchPlayers: matchPlayers,
                           playerNames: playerNames,
                           playerColors: playerColors,
+                          byProgress: byProgress,
                           reveal: _reveal,
                         ),
 
@@ -256,9 +299,9 @@ class _LudoGameResultOverlayState extends State<LudoGameResultOverlay>
                                   )
                                 : const Icon(Icons.sync),
                             label: Text(
-                              isLoading
-                                  ? 'جاري إعادة الحفظ...'
-                                  : 'إعادة حفظ النتيجة',
+                              isLoading ? 'بنحفظ تاني...' : 'إعادة حفظ النتيجة',
+                              textDirection: TextDirection.rtl,
+                              textAlign: TextAlign.left,
                             ),
                           ),
                         ),
@@ -268,7 +311,11 @@ class _LudoGameResultOverlayState extends State<LudoGameResultOverlay>
                           width: double.infinity,
                           child: FilledButton(
                             onPressed: onClose,
-                            child: const Text('العودة'),
+                            child: const Text(
+                              'العودة',
+                              textDirection: TextDirection.rtl,
+                              textAlign: TextAlign.left,
+                            ),
                           ),
                         ),
                     ],
@@ -294,12 +341,14 @@ class _ResultsList extends StatelessWidget {
   final List<MatchPlayer> players;
   final Map<String, String> playerNames;
   final Map<String, Color> playerColors;
+  final Set<String> byProgress;
   final _RankReveal reveal;
 
   const _ResultsList({
     required this.players,
     required this.playerNames,
     required this.playerColors,
+    required this.byProgress,
     required this.reveal,
   });
 
@@ -318,6 +367,7 @@ class _ResultsList extends StatelessWidget {
                     playerNames[players[index].playerId] ??
                     'اللاعب ${players[index].seat}',
                 color: playerColors[players[index].playerId],
+                byProgress: byProgress.contains(players[index].playerId),
               ),
             ),
           ),
@@ -334,11 +384,13 @@ class _ResultRow extends StatelessWidget {
   final MatchPlayer player;
   final String displayName;
   final Color? color;
+  final bool byProgress;
 
   const _ResultRow({
     required this.player,
     required this.displayName,
     required this.color,
+    this.byProgress = false,
   });
 
   @override
@@ -378,15 +430,24 @@ class _ResultRow extends StatelessWidget {
                 color: Colors.white,
               ),
               overflow: TextOverflow.ellipsis,
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
             ),
           ),
+          if (byProgress) ...[
+            const SizedBox(width: 6),
+            ByProgressBadge(color: playerColor),
+            const SizedBox(width: 6),
+          ],
 
           Text(
-            '${player.points} نقطة',
+            pointsLabel(player.points),
             style: Theme.of(context).textTheme.labelLarge?.copyWith(
               fontWeight: FontWeight.w800,
               color: playerColor,
             ),
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.left,
           ),
         ],
       ),
@@ -403,6 +464,7 @@ class _EngineResultsList extends StatelessWidget {
   final List<MatchPlayer> matchPlayers;
   final Map<String, String> playerNames;
   final Map<String, Color> playerColors;
+  final Set<String> byProgress;
   final _RankReveal reveal;
 
   const _EngineResultsList({
@@ -410,6 +472,7 @@ class _EngineResultsList extends StatelessWidget {
     required this.matchPlayers,
     required this.playerNames,
     required this.playerColors,
+    required this.byProgress,
     required this.reveal,
   });
 
@@ -431,6 +494,7 @@ class _EngineResultsList extends StatelessWidget {
                     playerNames[results[index].playerId] ??
                     _fallbackName(results[index].playerId),
                 color: playerColors[results[index].playerId],
+                byProgress: byProgress.contains(results[index].playerId),
               ),
             ),
           ),
@@ -457,11 +521,13 @@ class _EngineResultRow extends StatelessWidget {
   final int rank;
   final String displayName;
   final Color? color;
+  final bool byProgress;
 
   const _EngineResultRow({
     required this.rank,
     required this.displayName,
     required this.color,
+    this.byProgress = false,
   });
 
   @override
@@ -501,8 +567,15 @@ class _EngineResultRow extends StatelessWidget {
                 color: Colors.white,
               ),
               overflow: TextOverflow.ellipsis,
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
             ),
           ),
+          if (byProgress) ...[
+            const SizedBox(width: 6),
+            ByProgressBadge(color: playerColor),
+            const SizedBox(width: 6),
+          ],
         ],
       ),
     );

@@ -26,7 +26,11 @@ class AppScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(title),
+        title: Text(
+          title,
+          textDirection: TextDirection.rtl,
+          textAlign: TextAlign.left,
+        ),
         centerTitle: true,
         actions: [
           ...?actions,

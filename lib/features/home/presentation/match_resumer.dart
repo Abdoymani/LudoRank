@@ -15,7 +15,15 @@ Future<void> resumeMatch(BuildContext context, MatchOverview match) async {
   void tell(String message) {
     messenger
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            message,
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.left,
+          ),
+        ),
+      );
   }
 
   final Map<String, String> playerNames;
@@ -33,7 +41,7 @@ Future<void> resumeMatch(BuildContext context, MatchOverview match) async {
     }
   } catch (error) {
     debugPrint('Resume match ${match.matchId} failed: $error');
-    tell('تعذر فتح المباراة، حاول مرة أخرى.');
+    tell('حصلت مشكلة في فتح المباراة، جرّب تاني.');
     return;
   }
 

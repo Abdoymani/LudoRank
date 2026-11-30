@@ -575,7 +575,7 @@ class MatchGameProvider extends ChangeNotifier {
       playSeconds.value = createdSession.state.record.playSeconds;
       _syncClock();
     } catch (e) {
-      _error = userMessage(e, 'تعذر بدء المباراة، حاول مرة تانية.');
+      _error = userMessage(e, 'حصلت مشكلة في بدء المباراة، جرّب تاني.');
     } finally {
       _setLoading(false);
     }
@@ -632,13 +632,13 @@ class MatchGameProvider extends ChangeNotifier {
       if (e is StateError &&
           e.toString().contains('لا توجد Snapshot محفوظة للمباراة')) {
         _error =
-            'لا يمكن استكمال هذه المباراة. لا توجد نسخة محفوظة من حالة اللعب، '
-            'لأن المباراة بدأت قبل تفعيل نظام الحفظ والاستعادة. '
-            'يمكنك بدء مباراة جديدة.';
+            'المباراة دي مينفعش تكمل: مفيش نسخة محفوظة من اللعب، '
+            'لأنها بدأت قبل ما الحفظ يتضاف للتطبيق. '
+            'تقدر تبدأ مباراة جديدة.';
       } else {
         _error =
-            'تعذر استكمال المباراة بسبب مشكلة في البيانات المحفوظة. '
-            'لم يتم حذف المباراة أو بيانات البطولة.';
+            'المباراة مش راضية تكمل بسبب مشكلة في البيانات المحفوظة. '
+            'المباراة وبيانات البطولة زي ما هي، ما اتمسحوش.';
       }
     } finally {
       _setLoading(false);
@@ -746,7 +746,10 @@ class MatchGameProvider extends ChangeNotifier {
         _isSavingSnapshot = false;
         _snapshotSaveFailed = true;
 
-        _error = userMessage(e, 'تعذر حفظ الرمية. دوس "إعادة المحاولة".');
+        _error = userMessage(
+          e,
+          'حصلت مشكلة في حفظ الرمية. دوس "إعادة المحاولة".',
+        );
 
         notifyListeners();
       }
@@ -963,7 +966,7 @@ class MatchGameProvider extends ChangeNotifier {
     }
 
     if (currentSession == null) {
-      _setError('لا توجد جلسة مباراة نشطة.');
+      _setError('مفيش مباراة شغالة دلوقتي.');
       return;
     }
 
@@ -1028,7 +1031,10 @@ class MatchGameProvider extends ChangeNotifier {
       } catch (e) {
         _isSavingSnapshot = false;
         _snapshotSaveFailed = true;
-        _error = userMessage(e, 'تعذر حفظ الحركة. دوس "إعادة المحاولة".');
+        _error = userMessage(
+          e,
+          'حصلت مشكلة في حفظ الحركة. دوس "إعادة المحاولة".',
+        );
       }
 
       notifyListeners();
@@ -1107,7 +1113,7 @@ class MatchGameProvider extends ChangeNotifier {
     final currentSession = _session;
 
     if (currentSession == null) {
-      _setError('لا توجد جلسة مباراة نشطة.');
+      _setError('مفيش مباراة شغالة دلوقتي.');
       return;
     }
 
@@ -1135,7 +1141,7 @@ class MatchGameProvider extends ChangeNotifier {
     } catch (e) {
       _error = userMessage(
         e,
-        'تعذر حفظ نتيجة المباراة. اخرج وادخل تاني من «كمّل» '
+        'حصلت مشكلة في حفظ نتيجة المباراة. اخرج وادخل تاني من «كمّل» '
         'والنتيجة هتتحفظ.',
       );
     } finally {
@@ -1155,12 +1161,12 @@ class MatchGameProvider extends ChangeNotifier {
     final currentSession = _session;
 
     if (currentSession == null) {
-      _setError('لا توجد جلسة مباراة نشطة.');
+      _setError('مفيش مباراة شغالة دلوقتي.');
       return;
     }
 
     if (!currentSession.isFinished) {
-      _setError('لا يمكن إعادة حفظ النتيجة قبل انتهاء اللعبة.');
+      _setError('النتيجة بتتحفظ بعد ما اللعبة تخلص.');
       return;
     }
 

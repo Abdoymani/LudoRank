@@ -111,7 +111,7 @@ void main() {
 
     await provider.addPlayers([member('t1', 'p1')]);
 
-    expect(provider.error, contains('منتهية'));
+    expect(provider.error, contains('خلصت'));
     expect(provider.players, isEmpty);
   });
 }

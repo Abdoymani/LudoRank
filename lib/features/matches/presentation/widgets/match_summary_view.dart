@@ -2,26 +2,32 @@ import 'package:flutter/material.dart';
 
 import 'package:ludo_rank/features/ludo_game/domain/models/match_record.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match_summary.dart';
+import 'package:ludo_rank/features/matches/presentation/widgets/by_progress_badge.dart';
 
-/// "12:05" style length of play.
-String playTimeLabel(int seconds) {
-  final minutes = seconds ~/ 60;
-  final rest = (seconds % 60).toString().padLeft(2, '0');
-  return '$minutes:$rest';
-}
+export 'package:ludo_rank/features/matches/presentation/widgets/by_progress_badge.dart'
+    show playTimeLabel;
 
 /// One line of the match log, in Arabic.
 String matchEventLabel(MatchEvent event, String Function(String?) name) {
   return switch (event.type) {
     MatchEventType.capture =>
-      '${name(event.playerId)} أكل عسكري لـ${name(event.otherPlayerId)}',
-    MatchEventType.tokenHome => 'عسكري لـ${name(event.playerId)} وصل البيت',
+      '${name(event.playerId)} أكل قطعة لـ${name(event.otherPlayerId)}',
+    MatchEventType.tokenHome => 'قطعة لـ${name(event.playerId)} وصلت البيت',
     MatchEventType.playerFinished => '${name(event.playerId)} خلّص',
     MatchEventType.threeSixes =>
       '${name(event.playerId)} جاب 3 ستات والدور اتلغى',
     MatchEventType.limitReached => 'الحد خلص، والمباراة قفلت آخر الدور',
+    MatchEventType.lockOpened =>
+      '${name(event.playerId)} فتح ${_lockName(event.lock)}',
+    MatchEventType.lockClosed =>
+      '${_lockName(event.lock)} بتاع ${name(event.playerId)} '
+          'اتقفل تاني',
   };
 }
+
+/// "القفل الأول" (the lower lock at the home-lane entry) or "القفل
+/// التاني" (the upper lock at the finish).
+String _lockName(int? lock) => lock == 2 ? 'القفل التاني' : 'القفل الأول';
 
 /// The counts and the log of a finished match, under its result.
 class MatchSummaryView extends StatelessWidget {
@@ -45,13 +51,13 @@ class MatchSummaryView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final info = <String>[
-      if (starterName != null) 'بدأ $starterName',
-      '${summary.rounds} دورة',
-      '${summary.turns} دور',
-      if (summary.playSeconds > 0)
-        'وقت اللعب ${playTimeLabel(summary.playSeconds)}',
-    ];
+    final scheme = theme.colorScheme;
+    final length = matchLengthLabel(
+      rounds: summary.rounds,
+      turns: summary.turns,
+      playSeconds: summary.playSeconds,
+    );
+    final limit = limitLabel(summary.limit);
 
     return Column(
       key: const ValueKey('match-summary'),
@@ -62,14 +68,59 @@ class MatchSummaryView extends StatelessWidget {
           style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.bold,
           ),
+          textDirection: TextDirection.rtl,
+          textAlign: TextAlign.left,
         ),
-        const SizedBox(height: 4),
-        Text(info.join(' · '), style: theme.textTheme.bodySmall),
-        if (summary.endedByLimit)
+        if (starterName != null) ...[
+          const SizedBox(height: 4),
           Text(
-            'خلصت بالحد، واللي ما خلّصوش اترتبوا بالتقدّم.',
+            'بدأ $starterName',
             style: theme.textTheme.bodySmall,
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.left,
           ),
+        ],
+        const SizedBox(height: 8),
+        Container(
+          key: const ValueKey('match-length'),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            color: scheme.primaryContainer.withValues(alpha: 0.35),
+            border: Border.all(color: scheme.primary.withValues(alpha: 0.3)),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.timer_outlined, size: 20, color: scheme.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'المدة: $length',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                      textDirection: TextDirection.rtl,
+                      textAlign: TextAlign.left,
+                    ),
+                    if (limit != null)
+                      Text(
+                        summary.endedByLimit
+                            ? '$limit، وخلصت بالحد: اللي ما وصلوش '
+                                  'اترتبوا بالتقدّم.'
+                            : '$limit، والمباراة خلصت قبله.',
+                        style: theme.textTheme.bodySmall,
+                        textDirection: TextDirection.rtl,
+                        textAlign: TextAlign.left,
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
         const SizedBox(height: 8),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -80,11 +131,45 @@ class MatchSummaryView extends StatelessWidget {
             dataRowMinHeight: 34,
             dataRowMaxHeight: 40,
             columns: const [
-              DataColumn(label: Text('اللاعب')),
-              DataColumn(label: Text('أكل'), numeric: true),
-              DataColumn(label: Text('اتاكل'), numeric: true),
-              DataColumn(label: Text('ستات'), numeric: true),
-              DataColumn(label: Text('رميات'), numeric: true),
+              DataColumn(
+                label: Text(
+                  'اللاعب',
+                  textDirection: TextDirection.rtl,
+                  textAlign: TextAlign.left,
+                ),
+              ),
+              DataColumn(
+                label: Text(
+                  'أكل',
+                  textDirection: TextDirection.rtl,
+                  textAlign: TextAlign.left,
+                ),
+                numeric: true,
+              ),
+              DataColumn(
+                label: Text(
+                  'اتاكل',
+                  textDirection: TextDirection.rtl,
+                  textAlign: TextAlign.left,
+                ),
+                numeric: true,
+              ),
+              DataColumn(
+                label: Text(
+                  'ستات',
+                  textDirection: TextDirection.rtl,
+                  textAlign: TextAlign.left,
+                ),
+                numeric: true,
+              ),
+              DataColumn(
+                label: Text(
+                  'رميات',
+                  textDirection: TextDirection.rtl,
+                  textAlign: TextAlign.left,
+                ),
+                numeric: true,
+              ),
             ],
             rows: [
               for (final entry in names.entries)
@@ -92,7 +177,13 @@ class MatchSummaryView extends StatelessWidget {
                   final tally = summary.tallies[entry.key] ?? PlayerTally.zero;
                   return DataRow(
                     cells: [
-                      DataCell(Text(entry.value)),
+                      DataCell(
+                        Text(
+                          entry.value,
+                          textDirection: TextDirection.rtl,
+                          textAlign: TextAlign.left,
+                        ),
+                      ),
                       DataCell(Text('${tally.captures}')),
                       DataCell(Text('${tally.timesCaptured}')),
                       DataCell(Text('${tally.sixes}')),
@@ -107,7 +198,11 @@ class MatchSummaryView extends StatelessWidget {
           ExpansionTile(
             key: const ValueKey('match-log'),
             tilePadding: EdgeInsets.zero,
-            title: Text('سجل المباراة (${summary.events.length})'),
+            title: Text(
+              'سجل المباراة (${summary.events.length})',
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
+            ),
             children: [
               for (final event in summary.events)
                 ListTile(
@@ -116,8 +211,14 @@ class MatchSummaryView extends StatelessWidget {
                   leading: Text(
                     'دور ${event.turn}',
                     style: theme.textTheme.bodySmall,
+                    textDirection: TextDirection.rtl,
+                    textAlign: TextAlign.left,
                   ),
-                  title: Text(matchEventLabel(event, _name)),
+                  title: Text(
+                    matchEventLabel(event, _name),
+                    textDirection: TextDirection.rtl,
+                    textAlign: TextAlign.left,
+                  ),
                 ),
             ],
           ),

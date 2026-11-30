@@ -28,7 +28,7 @@ class TournamentDao extends DatabaseAccessor<AppDatabase>
       '(SELECT COUNT(*) FROM tournament_players tp '
       'WHERE tp.tournament_id = t.id) AS players, '
       '(SELECT COUNT(*) FROM matches m '
-      'WHERE m.tournament_id = t.id) AS matches '
+      "WHERE m.tournament_id = t.id AND m.status != 'cancelled') AS matches "
       'FROM tournaments t',
       readsFrom: {tournaments},
     ).get();

@@ -5,6 +5,7 @@ import 'package:ludo_rank/features/ludo_game/domain/entities/ludo_player.dart';
 import 'package:ludo_rank/features/ludo_game/domain/entities/ludo_token.dart';
 import 'package:ludo_rank/features/ludo_game/domain/entities/position.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/ludo_game_state.dart';
+import 'package:ludo_rank/features/ludo_game/domain/models/match_record.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/move_option.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/turn_state.dart';
 import 'package:ludo_rank/features/ludo_game/domain/rules/game_rules.dart';
@@ -301,6 +302,70 @@ void main() {
 
         expect(engine.state.players[1].captureCount, to, reason: 'from $from');
       }
+    });
+
+    test('the match log records each lock that opens or closes', () {
+      List<(MatchEventType, String?, int?)> lockEvents(LudoGameEngine e) => [
+        for (final event in e.state.record.events)
+          if (event.type == MatchEventType.lockOpened ||
+              event.type == MatchEventType.lockClosed)
+            (event.type, event.playerId, event.lock),
+      ];
+
+      for (final (aFrom, bFrom, expected) in [
+        (0, 0, [(MatchEventType.lockOpened, 'a', 1)]),
+        (
+          1,
+          2,
+          [
+            (MatchEventType.lockClosed, 'b', 2),
+            (MatchEventType.lockOpened, 'a', 2),
+          ],
+        ),
+        (2, 1, [(MatchEventType.lockClosed, 'b', 1)]),
+      ]) {
+        final engine = engineFor(
+          GameRules.hunter,
+          aCaptures: aFrom,
+          bCaptures: bFrom,
+          a: [
+            _onMainLoop(green, 'a', 0, 10),
+            for (var i = 1; i < 4; i++) _token('a', i),
+          ],
+          b: [
+            yellowOnGreenStep(0, 14),
+            for (var i = 1; i < 4; i++) _token('b', i),
+          ],
+        );
+
+        engine.registerDiceRoll(value: 4, sequence: 1);
+        engine.executeMove(
+          const MoveToken(tokenId: 'a-token-0', steps: 4, rollSequence: 1),
+        );
+
+        expect(lockEvents(engine), expected, reason: 'a $aFrom, b $bFrom');
+      }
+    });
+
+    test('Fast logs no lock events', () {
+      final engine = engineFor(
+        GameRules.fast,
+        a: [
+          _onMainLoop(green, 'a', 0, 10),
+          for (var i = 1; i < 4; i++) _token('a', i),
+        ],
+        b: [
+          yellowOnGreenStep(0, 14),
+          for (var i = 1; i < 4; i++) _token('b', i),
+        ],
+      );
+      engine.registerDiceRoll(value: 4, sequence: 1);
+      engine.executeMove(
+        const MoveToken(tokenId: 'a-token-0', steps: 4, rollSequence: 1),
+      );
+      expect(engine.state.record.events.map((e) => e.type), [
+        MatchEventType.capture,
+      ]);
     });
 
     test('Fast: being captured does not close the lane', () {

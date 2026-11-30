@@ -1080,6 +1080,44 @@ class LudoGameEngine {
     updatedPlayers[playerIndex] = updatedPlayer;
 
     _state = _state.copyWith(players: updatedPlayers);
+
+    _recordLockChanges(player.playerId, player.captureCount, nextCaptureCount);
+  }
+
+  /// Hunter: logs each home lock that opened or closed when a player's
+  /// capture count went from [before] to [after].
+  void _recordLockChanges(String playerId, int before, int after) {
+    final rules = _state.rules;
+    if (before == after || !rules.loseCaptureWhenCaptured) return;
+    final thresholds = [
+      rules.capturesToOpenHomeLane,
+      if (rules.hasFinishLock) rules.capturesToFinish,
+    ];
+    final opened = after > before;
+    // Opening goes lower lock then upper; closing goes upper then lower.
+    final order = opened
+        ? [for (var i = 0; i < thresholds.length; i++) i]
+        : [for (var i = thresholds.length - 1; i >= 0; i--) i];
+    for (final index in order) {
+      final threshold = thresholds[index];
+      if (threshold <= 0) continue;
+      final crossed = opened
+          ? before < threshold && after >= threshold
+          : before >= threshold && after < threshold;
+      if (!crossed) continue;
+      _record(
+        (r) => r.addEvent(
+          MatchEvent(
+            type: opened
+                ? MatchEventType.lockOpened
+                : MatchEventType.lockClosed,
+            turn: r.turns,
+            playerId: playerId,
+            lock: index + 1,
+          ),
+        ),
+      );
+    }
   }
 
   // ============================================================
@@ -1210,6 +1248,7 @@ class LudoGameEngine {
               ),
             ),
       );
+      _recordLockChanges(defender, player.captureCount, nextCaptureCount);
 
       return true;
     }
