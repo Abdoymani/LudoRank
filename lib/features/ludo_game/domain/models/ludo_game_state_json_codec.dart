@@ -64,6 +64,9 @@ class LudoGameStateJsonCodec {
     return {
       'players': state.players.map(_playerToJson).toList(),
       'currentPlayerIndex': state.currentPlayerIndex,
+      // Added later inside format 2; absent = 0 (seat 1 started).
+      if (state.startingPlayerIndex != 0)
+        'startingPlayerIndex': state.startingPlayerIndex,
       'turnState': _turnStateToJson(state.turnState),
       'isStarted': state.isStarted,
       'isFinished': state.isFinished,
@@ -99,6 +102,9 @@ class LudoGameStateJsonCodec {
         json['currentPlayerIndex'],
         'currentPlayerIndex',
       ),
+      startingPlayerIndex: json['startingPlayerIndex'] == null
+          ? 0
+          : _asInt(json['startingPlayerIndex'], 'startingPlayerIndex'),
       turnState: _turnStateFromJson(_asMap(json['turnState'], 'turnState')),
       isStarted: _asBool(json['isStarted'], 'isStarted'),
       isFinished: _asBool(json['isFinished'], 'isFinished'),

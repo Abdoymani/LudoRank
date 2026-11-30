@@ -155,6 +155,65 @@ void main() {
     return session;
   }
 
+  test('a chosen starting seat is saved, plays first, survives a resume and '
+      'the match still completes', () async {
+    await CreateMatch(
+      matchRepository: matches,
+      matchPlayerRepository: matchPlayers,
+    )(
+      match: Match(
+        id: 'm2',
+        tournamentId: 't1',
+        playersCount: 3,
+        status: MatchStatus.pending,
+        createdAt: _now,
+        updatedAt: _now,
+        startingSeat: 3,
+      ),
+      players: [
+        for (final (i, id) in names.keys.indexed)
+          MatchPlayer(
+            id: 'm2-$id',
+            matchId: 'm2',
+            playerId: id,
+            seat: i + 1,
+            points: 0,
+            finished: false,
+          ),
+      ],
+    );
+    expect((await matches.getById('m2'))!.startingSeat, 3);
+
+    final session = await service.startMatch(
+      matchId: 'm2',
+      playerNames: names,
+      random: Random(3),
+    );
+    expect(session.engine.currentPlayer.seat, 3);
+    expect(session.engine.currentPlayer.playerId, 'p3');
+
+    // A few turns, saved, then resumed as after closing the app.
+    for (var i = 0; i < 5; i++) {
+      final engine = session.engine;
+      if (engine.state.turnState.phase == TurnPhase.rolling) {
+        engine.rollDice();
+      } else {
+        engine.executeMove(engine.getValidMoves().first);
+      }
+    }
+    await service.saveSnapshot(session: session);
+
+    final resumed = await service.resumeMatch(matchId: 'm2');
+    expect(resumed.match.startingSeat, 3);
+    expect(resumed.engine.state.startingPlayer.seat, 3);
+    expect(resumed.engine.state, session.engine.state);
+
+    playToEnd(resumed, seed: 4);
+    matches.crash = false;
+    await service.completeMatch(resumed);
+    expect((await matches.getById('m2'))!.status, MatchStatus.finished);
+  });
+
   test('a crash while saving the result leaves no partial change', () async {
     final session = await finishedSession();
 

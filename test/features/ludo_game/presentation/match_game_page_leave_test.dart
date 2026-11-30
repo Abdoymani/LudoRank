@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:ludo_rank/app/theme_controller.dart';
 import 'package:ludo_rank/core/audio/sound_controller.dart';
 import 'package:ludo_rank/core/ui/keep_screen_on.dart';
 import 'package:ludo_rank/core/settings/app_settings.dart';
@@ -13,6 +14,7 @@ import 'package:ludo_rank/features/matches/domain/Use-cases/cancel_match.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
 import 'package:ludo_rank/features/matches/presentation/providers/match_game_provider.dart';
+import 'package:ludo_rank/shared/widgets/theme_mode_button.dart';
 
 import '../../matches/domain/services/match_game_service_test.dart'
     show
@@ -29,6 +31,7 @@ void main() {
   late FakeMatchRepository matchRepository;
   late FakeMatchGameService service;
   late SoundController sounds;
+  late AppSettings themeSettings;
   late List<bool> screenOn;
 
   setUp(() async {
@@ -37,6 +40,7 @@ void main() {
     await sl.reset();
     SharedPreferences.setMockInitialValues({'sound_enabled': false});
     sounds = SoundController(await AppSettings.load());
+    themeSettings = await AppSettings.load();
     matchRepository = FakeMatchRepository();
     final gameStates = FakeMatchGameStateRepository();
     service = FakeMatchGameService(
@@ -75,8 +79,13 @@ void main() {
 
     final results = <Object?>[];
     await tester.pumpWidget(
-      ChangeNotifierProvider<SoundController>.value(
-        value: sounds,
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<SoundController>.value(value: sounds),
+          ChangeNotifierProvider<ThemeController>(
+            create: (_) => ThemeController(settings: themeSettings),
+          ),
+        ],
         child: MaterialApp(
           home: Builder(
             builder: (context) => Scaffold(
@@ -133,6 +142,35 @@ void main() {
       (await matchRepository.getById('match-1'))!.status,
       MatchStatus.playing,
     );
+  });
+
+  testWidgets('the look button sits next to the sound button in the match '
+      'and opens the same sheet', (tester) async {
+    await pumpGame(tester);
+
+    final appBar = find.byType(AppBar);
+    expect(
+      find.descendant(of: appBar, matching: find.byTooltip('المظهر')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byTooltip('المظهر'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ThemeSheet), findsOneWidget);
+
+    await tester.tap(find.text('داكن'));
+    await tester.pumpAndSettle();
+    final context = tester.element(find.byType(MatchGamePage));
+    expect(
+      Provider.of<ThemeController>(context, listen: false).themeMode,
+      ThemeMode.dark,
+    );
+
+    // Closing the sheet leaves the player in the match.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(ThemeSheet), findsNothing);
+    expect(find.byType(MatchGamePage), findsOneWidget);
   });
 
   testWidgets('keep playing closes the sheet and stays in the match', (

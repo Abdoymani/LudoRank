@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 /// Board colour of a seat, as the match board deals them: two players
 /// get green and blue; three or four get green, yellow, blue, red.
-/// Seat 1 is always green and moves first.
+/// Seat 1 is green; it plays first unless the match chose another seat.
 Color seatColor(int seat, int playersCount) {
   if (playersCount == 2) {
     return seat == 1 ? Colors.green : Colors.blue;

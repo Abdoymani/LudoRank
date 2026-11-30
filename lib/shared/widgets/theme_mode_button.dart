@@ -11,7 +11,11 @@ import 'package:ludo_rank/shared/widgets/app_backdrop.dart';
 /// background and the sound switches (all saved across restarts and
 /// applied live).
 class ThemeModeButton extends StatelessWidget {
-  const ThemeModeButton({super.key});
+  /// Told true when the sheet opens and false when it closes (the match
+  /// screen stops its play clock meanwhile).
+  final ValueChanged<bool>? onSheetOpen;
+
+  const ThemeModeButton({super.key, this.onSheetOpen});
 
   static const Map<ThemeMode, String> labels = {
     ThemeMode.system: 'تلقائي',
@@ -42,16 +46,23 @@ class ThemeModeButton extends StatelessWidget {
     return IconButton(
       tooltip: 'المظهر',
       icon: Icon(icons[current]),
-      onPressed: () => showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        showDragHandle: true,
-        useSafeArea: true,
-        builder: (_) => ChangeNotifierProvider.value(
-          value: context.read<ThemeController>(),
-          child: ThemeSheet(sounds: _soundsOf(context)),
-        ),
-      ),
+      onPressed: () async {
+        onSheetOpen?.call(true);
+        try {
+          await showModalBottomSheet<void>(
+            context: context,
+            isScrollControlled: true,
+            showDragHandle: true,
+            useSafeArea: true,
+            builder: (_) => ChangeNotifierProvider.value(
+              value: context.read<ThemeController>(),
+              child: ThemeSheet(sounds: _soundsOf(context)),
+            ),
+          );
+        } finally {
+          onSheetOpen?.call(false);
+        }
+      },
     );
   }
 }

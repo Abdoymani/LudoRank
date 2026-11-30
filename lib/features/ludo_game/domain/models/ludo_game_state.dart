@@ -14,6 +14,12 @@ class LudoGameState extends Equatable {
   /// Index اللاعب صاحب الدور الحالي.
   final int currentPlayerIndex;
 
+  /// Index of the player who plays the first turn (chosen, or drawn at
+  /// random, when the match is made; 0 = seat 1, the old fixed starter).
+  /// Turns then follow seat order from there, and a round is complete
+  /// each time play comes back around to this player.
+  final int startingPlayerIndex;
+
   /// حالة الدور الحالي بالكامل.
   final TurnState turnState;
 
@@ -56,6 +62,7 @@ class LudoGameState extends Equatable {
     required this.players,
     required this.currentPlayerIndex,
     required this.turnState,
+    this.startingPlayerIndex = 0,
     this.isStarted = false,
     this.isFinished = false,
     this.finishedPlayerIds = const [],
@@ -66,10 +73,13 @@ class LudoGameState extends Equatable {
   });
 
   /// الحالة الأولية للعبة.
+  ///
+  /// [startingSeat] is the seat that plays first (1 by default).
   factory LudoGameState.initial({
     required List<LudoPlayer> players,
     GameRules rules = GameRules.fast,
     MatchLimit limit = MatchLimit.none,
+    int startingSeat = 1,
   }) {
     if (players.isEmpty) {
       throw ArgumentError('يجب أن تحتوي اللعبة على لاعب واحد على الأقل.');
@@ -78,10 +88,18 @@ class LudoGameState extends Equatable {
     final sortedPlayers = [...players]
       ..sort((a, b) => a.seat.compareTo(b.seat));
 
+    final startingIndex = sortedPlayers.indexWhere(
+      (player) => player.seat == startingSeat,
+    );
+    if (startingIndex == -1) {
+      throw ArgumentError('مقعد البداية $startingSeat مش موجود في المباراة.');
+    }
+
     return LudoGameState(
       players: List.unmodifiable(sortedPlayers),
-      currentPlayerIndex: 0,
-      turnState: TurnState.initial(sortedPlayers.first.playerId),
+      currentPlayerIndex: startingIndex,
+      startingPlayerIndex: startingIndex,
+      turnState: TurnState.initial(sortedPlayers[startingIndex].playerId),
       isStarted: false,
       isFinished: false,
       finishedPlayerIds: const [],
@@ -144,6 +162,16 @@ class LudoGameState extends Equatable {
   int finishedTokensOf(LudoPlayer player) =>
       player.tokens.where((token) => token.isFinished).length;
 
+  /// The player who plays the first turn.
+  LudoPlayer get startingPlayer => players[startingPlayerIndex];
+
+  /// How many seats after the starter [index] plays in each round
+  /// (0 = the starter). A round ends when this goes back down.
+  int turnOrderOf(int index) {
+    final count = players.length;
+    return ((index - startingPlayerIndex) % count + count) % count;
+  }
+
   /// اللاعب صاحب الدور الحالي.
   LudoPlayer get currentPlayer {
     return players[currentPlayerIndex];
@@ -194,6 +222,7 @@ class LudoGameState extends Equatable {
   LudoGameState copyWith({
     List<LudoPlayer>? players,
     int? currentPlayerIndex,
+    int? startingPlayerIndex,
     TurnState? turnState,
     bool? isStarted,
     bool? isFinished,
@@ -208,6 +237,7 @@ class LudoGameState extends Equatable {
       // play clock) does not look like a board change.
       players: players == null ? this.players : List.unmodifiable(players),
       currentPlayerIndex: currentPlayerIndex ?? this.currentPlayerIndex,
+      startingPlayerIndex: startingPlayerIndex ?? this.startingPlayerIndex,
       turnState: turnState ?? this.turnState,
       isStarted: isStarted ?? this.isStarted,
       isFinished: isFinished ?? this.isFinished,
@@ -225,6 +255,7 @@ class LudoGameState extends Equatable {
   List<Object?> get props => [
     players,
     currentPlayerIndex,
+    startingPlayerIndex,
     turnState,
     isStarted,
     isFinished,

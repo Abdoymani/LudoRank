@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
@@ -74,6 +75,13 @@ void main() {
     return [for (final player in players) names[player.playerId]!];
   }
 
+  Future<int> storedStartingSeat() async {
+    final match = (await sl<MatchRepository>().getTournamentMatches(
+      tournamentId,
+    )).single;
+    return match.startingSeat;
+  }
+
   testWidgets('draw is on by default: seats are drawn, shown, then saved', (
     tester,
   ) async {
@@ -102,7 +110,15 @@ void main() {
     expect(find.text('نتيجة القرعة'), findsOneWidget);
     expect(dialogOrder(tester), [for (final id in firstDraw) names[id]]);
     expect(find.text('أخضر'), findsOneWidget);
-    expect(find.text('بيبدأ الأول'), findsOneWidget);
+    // Seat 1 (green) starts unless another seat is picked.
+    expect(find.text('بيبدأ'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('seat-row-1')),
+        matching: find.text('بيبدأ'),
+      ),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('قرعة تاني'));
     await tester.pumpAndSettle();
@@ -114,6 +130,81 @@ void main() {
 
     expect(find.byType(MatchGamePage), findsOneWidget);
     expect(await storedSeatOrder(), [for (final id in secondDraw) names[id]]);
+    expect(await storedStartingSeat(), 1);
+  });
+
+  Future<void> openSeatOrder(WidgetTester tester) async {
+    await tester.tap(find.text('ترتيب يدوي'));
+    await tester.pumpAndSettle();
+    await pickThree(tester);
+    await tester.ensureVisible(find.text('إنشاء المباراة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('إنشاء المباراة'));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> startMatch(WidgetTester tester) async {
+    await tester.tap(find.text('ابدأ المباراة'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+  }
+
+  bool startsOn(int seat) => find
+      .descendant(
+        of: find.byKey(ValueKey('seat-row-$seat')),
+        matching: find.text('بيبدأ'),
+      )
+      .evaluate()
+      .isNotEmpty;
+
+  testWidgets('tapping a seat makes it start first', (tester) async {
+    await seed();
+    await app.pumpPage(
+      tester,
+      CreateMatchPage(tournamentId: tournamentId, random: Random(5)),
+    );
+    await tester.pumpAndSettle();
+    await openSeatOrder(tester);
+
+    expect(startsOn(1), isTrue);
+    await tester.tap(find.byKey(const ValueKey('seat-row-3')));
+    await tester.pumpAndSettle();
+    expect(startsOn(1), isFalse);
+    expect(startsOn(3), isTrue);
+    expect(find.text('بيبدأ'), findsOneWidget);
+
+    await startMatch(tester);
+
+    expect(await storedSeatOrder(), ['علي', 'منى', 'سارة']);
+    expect(await storedStartingSeat(), 3);
+  });
+
+  testWidgets('random starter: drawn once, shown, and saved', (tester) async {
+    await seed();
+    await app.pumpPage(
+      tester,
+      CreateMatchPage(tournamentId: tournamentId, random: Random(8)),
+    );
+    await tester.pumpAndSettle();
+    await openSeatOrder(tester);
+
+    // Manual order draws no seats, so this is the dialog's first draw.
+    final expected = drawStartingSeat(3, Random(8));
+
+    await tester.tap(find.byKey(const ValueKey('starter-random')));
+    await tester.pump(const Duration(milliseconds: 100));
+    // While the badge spins nothing can be confirmed.
+    final start = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'ابدأ المباراة'),
+    );
+    expect(start.onPressed, isNull);
+
+    await tester.pumpAndSettle();
+    expect(startsOn(expected), isTrue);
+    expect(find.text('بيبدأ'), findsOneWidget);
+
+    await startMatch(tester);
+    expect(await storedStartingSeat(), expected);
   });
 
   testWidgets('manual order keeps the pick order', (tester) async {

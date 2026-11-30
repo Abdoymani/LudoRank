@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ludo_rank/core/database/database.dart'
     show MatchPlayerStatsCompanion;
 import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show Value, Variable;
 import 'package:ludo_rank/features/ludo_game/domain/models/game_result.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/match_record.dart';
 import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
@@ -186,6 +186,22 @@ void main() {
           ),
           matches[0],
         ]);
+    // Seat 2 played first in this match.
+    await app.database.customStatement(
+      'UPDATE matches SET starting_seat = 2 WHERE id = ?',
+      [matches[0]],
+    );
+    final starter = await app.database
+        .customSelect(
+          'SELECT player_id FROM match_players WHERE match_id = ? AND seat = 2',
+          variables: [Variable<String>(matches[0])],
+        )
+        .getSingle();
+    final starterName = {
+      ali: 'علي',
+      mona: 'منى',
+      sara: 'سارة',
+    }[starter.read<String>('player_id')];
     await addStats(matches[0], ali, captures: 1, rolls: 18);
     await addStats(matches[0], mona, captured: 1, rolls: 17);
     await addStats(matches[0], sara, rolls: 16);
@@ -196,7 +212,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('إحصائيات المباراة'), findsOneWidget);
-    expect(find.text('12 دورة · 37 دور · وقت اللعب 12:34'), findsOneWidget);
+    expect(
+      find.text('بدأ $starterName · 12 دورة · 37 دور · وقت اللعب 12:34'),
+      findsOneWidget,
+    );
     // Out from under the "new match" button.
     await tester.scrollUntilVisible(
       find.text('سجل المباراة (2)'),

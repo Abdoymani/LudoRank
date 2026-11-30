@@ -86,4 +86,36 @@ void main() {
     expect(match.summaryJson, isNull);
     expect(await db.select(db.matchPlayerStats).get(), isEmpty);
   });
+
+  test('schema 9 -> 10 adds the starting seat; old matches start with '
+      'seat 1', () async {
+    final dir = await Directory.systemTemp.createTemp('ludorank_v10_');
+    addTearDown(() => dir.delete(recursive: true));
+    final path = '${dir.path}/app.db';
+
+    final fresh = AppDatabase.forTesting(NativeDatabase(File(path)));
+    await fresh.customSelect('SELECT 1').get();
+    await fresh.close();
+    final raw = sqlite.sqlite3.open(path);
+    raw.execute('ALTER TABLE matches DROP COLUMN starting_seat');
+    raw.execute(
+      "INSERT INTO tournaments (id, name, status, created_at, updated_at) "
+      "VALUES ('t1', 'كأس', 'running', 0, 0)",
+    );
+    raw.execute(
+      "INSERT INTO matches (id, tournament_id, match_number, status, "
+      "created_at, updated_at, players_count) "
+      "VALUES ('m1', 't1', 1, 'playing', 0, 0, 4)",
+    );
+    raw.execute('PRAGMA user_version = 9');
+    raw.close();
+
+    final db = AppDatabase.forTesting(NativeDatabase(File(path)));
+    addTearDown(db.close);
+
+    final match = await db.select(db.matches).getSingle();
+    expect(match.startingSeat, 1);
+    final version = await db.customSelect('PRAGMA user_version').getSingle();
+    expect(version.read<int>('user_version'), 10);
+  });
 }

@@ -70,6 +70,8 @@ Future<void> _seedBackup(AppDatabase db) async {
             createdAt: Value(_now),
             updatedAt: Value(_now),
             gameMode: const Value('hunter'),
+            // The playing match started with seat 2.
+            startingSeat: Value(status == 'playing' ? 2 : 1),
             gameStateJson: Value(status == 'playing' ? '{"saved":1}' : null),
           ),
         );
@@ -223,6 +225,30 @@ void main() {
     expect(tournament.gameModes, 'fast');
     final matches = await live.select(live.matches).get();
     expect(matches.map((m) => m.gameMode), ['fast', 'fast']);
+  });
+
+  test('the starting seat survives a backup, and older exports without '
+      'it restore as seat 1', () async {
+    await service.apply(await service.inspect(export.jsonFile));
+    final restored = await (live.select(
+      live.matches,
+    )..orderBy([(m) => OrderingTerm.asc(m.matchNumber)])).get();
+    expect(restored.map((m) => m.startingSeat), [1, 2]);
+
+    final data =
+        jsonDecode(await export.jsonFile.readAsString())
+            as Map<String, dynamic>;
+    data['schemaVersion'] = 9;
+    for (final m in data['matches'] as List) {
+      (m as Map).remove('startingSeat');
+    }
+    final old = File('${dir.path}/old9.json')
+      ..writeAsStringSync(jsonEncode(data));
+
+    await service.apply(await service.inspect(old));
+
+    final matches = await live.select(live.matches).get();
+    expect(matches.map((m) => m.startingSeat), [1, 1]);
   });
 
   test('an older .db is upgraded by the normal migrations', () async {
