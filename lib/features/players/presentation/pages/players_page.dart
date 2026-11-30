@@ -190,8 +190,8 @@ class _PlayersPageState extends State<PlayersPage> {
                         onPressed: () => showPlayerStatsSheet(
                           context,
                           player: player,
-                          load: () =>
-                              sl<PlayerInsightsService>().load(player.id),
+                          load: (tournamentId) => sl<PlayerInsightsService>()
+                              .load(player.id, tournamentId: tournamentId),
                           nameOf: provider.getPlayerName,
                         ),
                       ),

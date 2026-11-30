@@ -15,7 +15,9 @@ import 'package:ludo_rank/features/home/presentation/providers/home_provider.dar
 import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
 import 'package:ludo_rank/features/ludo_game/presentation/widgets/game_mode_widgets.dart';
 import 'package:ludo_rank/shared/widgets/app_ui.dart';
+import 'package:ludo_rank/features/home/presentation/widgets/honours_board_card.dart';
 import 'package:ludo_rank/features/tournaments/domain/entities/tournament.dart';
+import 'package:ludo_rank/features/tournaments/domain/services/honours_service.dart';
 import 'package:ludo_rank/features/tournaments/presentation/widgets/create_tournament_dialog.dart';
 import 'package:ludo_rank/features/tournaments/presentation/widgets/tournament_card.dart';
 import 'package:ludo_rank/shared/widgets/app_error_widget.dart';
@@ -39,7 +41,22 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
-  Future<void> _reload() => context.read<HomeProvider>().loadDashboard();
+  HonoursBoard? _honours;
+
+  Future<void> _reload() async {
+    final dashboard = context.read<HomeProvider>().loadDashboard();
+    await Future.wait([dashboard, _loadHonours()]);
+  }
+
+  Future<void> _loadHonours() async {
+    if (!sl.isRegistered<HonoursService>()) return;
+    try {
+      final board = await sl<HonoursService>().board();
+      if (mounted) setState(() => _honours = board);
+    } catch (e) {
+      debugPrint('Honours board failed: $e');
+    }
+  }
 
   BackupDependencies _backupDependencies() => BackupDependencies(
     exportService: () => sl<DataExportService>(),
@@ -206,6 +223,11 @@ class _HomePageState extends State<HomePage> {
             onOpen: (id) => _open('${AppRoutes.tournaments}/$id'),
             onCreate: _createTournament,
           ),
+
+          if (_honours != null && !_honours!.isEmpty) ...[
+            const SizedBox(height: 12),
+            HonoursBoardCard(board: _honours!),
+          ],
 
           const SizedBox(height: 12),
 

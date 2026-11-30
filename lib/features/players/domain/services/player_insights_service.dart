@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import 'package:ludo_rank/core/database/database.dart';
 import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
+import 'package:ludo_rank/features/tournaments/domain/services/honours_service.dart';
 
 /// Wins over matches in one game mode.
 class ModeRecord {
@@ -35,7 +36,16 @@ class HeadToHeadRecord {
   });
 }
 
-/// A player's deeper numbers over every finished match.
+/// A tournament a player has finished matches in.
+class PlayedTournament {
+  final String id;
+  final String name;
+
+  const PlayedTournament({required this.id, required this.name});
+}
+
+/// A player's deeper numbers over every finished match (or one
+/// tournament's, see [PlayerInsightsService.load]).
 class PlayerInsights {
   final int matches;
   final int wins;
@@ -51,6 +61,15 @@ class PlayerInsights {
   final List<ModeRecord> modes;
   final List<HeadToHeadRecord> opponents;
 
+  /// Names of the tournaments this player won, newest first.
+  final List<String> titles;
+
+  final WinStreak streak;
+
+  /// Every tournament the player has finished matches in (for the filter;
+  /// always all of them, even when the numbers cover one).
+  final List<PlayedTournament> tournaments;
+
   const PlayerInsights({
     required this.matches,
     required this.wins,
@@ -61,7 +80,34 @@ class PlayerInsights {
     required this.rolls,
     required this.modes,
     required this.opponents,
+    this.titles = const [],
+    this.streak = const WinStreak(current: 0, best: 0),
+    this.tournaments = const [],
   });
+
+  /// The opponent who finished above this player most often: at least
+  /// [nemesisMinMatches] matches together and more often above than below.
+  HeadToHeadRecord? get nemesis {
+    HeadToHeadRecord? worst;
+    for (final rival in opponents) {
+      if (rival.matches < nemesisMinMatches || rival.behind <= rival.ahead) {
+        continue;
+      }
+      if (worst == null) {
+        worst = rival;
+        continue;
+      }
+      final margin = rival.behind - rival.ahead;
+      final worstMargin = worst.behind - worst.ahead;
+      if (margin > worstMargin ||
+          (margin == worstMargin && rival.behind > worst.behind)) {
+        worst = rival;
+      }
+    }
+    return worst;
+  }
+
+  static const int nemesisMinMatches = 2;
 
   int get winRate => matches == 0 ? 0 : (wins * 100 / matches).round();
 }
@@ -70,11 +116,19 @@ class PlayerInsights {
 /// only; cancelled and open matches never count).
 class PlayerInsightsService {
   final AppDatabase _db;
+  final HonoursService _honours;
 
-  PlayerInsightsService(this._db);
+  PlayerInsightsService(this._db, {HonoursService? honours})
+    : _honours = honours ?? HonoursService(_db);
 
-  Future<PlayerInsights> load(String playerId) async {
+  /// All finished matches, or only [tournamentId]'s.
+  Future<PlayerInsights> load(String playerId, {String? tournamentId}) async {
     final id = Variable<String>(playerId);
+    final inTournament = tournamentId == null ? '' : 'AND m.tournament_id = ? ';
+    List<Variable<Object>> vars() => [
+      id,
+      if (tournamentId != null) Variable<String>(tournamentId),
+    ];
 
     final modeRows = await _db
         .customSelect(
@@ -82,8 +136,9 @@ class PlayerInsightsService {
           'SUM(CASE WHEN mp.rank = 1 THEN 1 ELSE 0 END) AS wins '
           'FROM match_players mp JOIN matches m ON m.id = mp.match_id '
           "WHERE mp.player_id = ? AND m.status = 'finished' "
+          '$inTournament'
           'GROUP BY m.game_mode',
-          variables: [id],
+          variables: vars(),
           readsFrom: {_db.matchPlayers, _db.matches},
         )
         .get();
@@ -110,8 +165,9 @@ class PlayerInsightsService {
           'COALESCE(SUM(s.sixes), 0) AS sixes, '
           'COALESCE(SUM(s.rolls), 0) AS rolls '
           'FROM match_player_stats s JOIN matches m ON m.id = s.match_id '
-          "WHERE s.player_id = ? AND m.status = 'finished'",
-          variables: [id],
+          "WHERE s.player_id = ? AND m.status = 'finished' "
+          '$inTournament',
+          variables: vars(),
           readsFrom: {_db.matchPlayerStats, _db.matches},
         )
         .getSingle();
@@ -126,13 +182,42 @@ class PlayerInsightsService {
           'AND op.player_id != mp.player_id '
           'JOIN matches m ON m.id = mp.match_id '
           "WHERE mp.player_id = ? AND m.status = 'finished' "
+          '$inTournament'
           'GROUP BY op.player_id ORDER BY matches DESC',
-          variables: [id],
+          variables: vars(),
           readsFrom: {_db.matchPlayers, _db.matches},
         )
         .get();
 
+    final played = await _db
+        .customSelect(
+          'SELECT t.id AS id, t.name AS name, MAX(m.updated_at) AS last '
+          'FROM match_players mp JOIN matches m ON m.id = mp.match_id '
+          'JOIN tournaments t ON t.id = m.tournament_id '
+          "WHERE mp.player_id = ? AND m.status = 'finished' "
+          'GROUP BY t.id ORDER BY last DESC',
+          variables: [id],
+          readsFrom: {_db.matchPlayers, _db.matches, _db.tournaments},
+        )
+        .get();
+
+    final titles = [
+      for (final title in await _honours.titles())
+        if (title.championIds.contains(playerId) &&
+            (tournamentId == null || title.tournamentId == tournamentId))
+          title.tournamentName,
+    ];
+
     return PlayerInsights(
+      titles: titles,
+      streak: await _honours.streakOf(playerId, tournamentId: tournamentId),
+      tournaments: [
+        for (final row in played)
+          PlayedTournament(
+            id: row.read<String>('id'),
+            name: row.read<String>('name'),
+          ),
+      ],
       matches: matches,
       wins: wins,
       matchesWithCounts: counts.read<int>('n'),
