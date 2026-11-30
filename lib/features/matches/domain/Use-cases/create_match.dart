@@ -75,6 +75,9 @@ class CreateMatch {
   }
 
   void _validateMatch(Match match) {
+    if (!match.limit.isValid) {
+      throw ArgumentError('حد المباراة غير صالح.');
+    }
     if (match.gameMode == null) {
       throw ArgumentError('نمط اللعب "${match.gameModeId}" غير معروف.');
     }

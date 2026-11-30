@@ -1,0 +1,256 @@
+import 'package:drift/drift.dart';
+
+import 'package:ludo_rank/core/database/database.dart' hide Tournament;
+import 'package:ludo_rank/core/errors/user_message.dart';
+import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
+import 'package:ludo_rank/features/tournaments/data/models/tournament_model.dart';
+import 'package:ludo_rank/features/tournaments/domain/entities/tournament.dart';
+import 'package:ludo_rank/features/tournaments/domain/services/tournament_lifecycle_service.dart';
+
+/// What the organiser may still change in a tournament.
+class TournamentPermissions {
+  final bool canRename;
+  final bool canEditModes;
+  final bool canCancel;
+  final bool canDelete;
+
+  const TournamentPermissions({
+    required this.canRename,
+    required this.canEditModes,
+    required this.canCancel,
+    required this.canDelete,
+  });
+
+  static const none = TournamentPermissions(
+    canRename: false,
+    canEditModes: false,
+    canCancel: false,
+    canDelete: false,
+  );
+
+  /// The rules, from the tournament's status and how many matches it has
+  /// (cancelled ones included).
+  factory TournamentPermissions.of(TournamentStatus status, int matches) {
+    if (status == TournamentStatus.unknown) return none;
+    final open = TournamentStatusTransitions.isOpen(status);
+    return TournamentPermissions(
+      canRename: true,
+      canEditModes: open && matches == 0,
+      canCancel: open,
+      canDelete: matches == 0,
+    );
+  }
+}
+
+/// Renaming, editing, cancelling and deleting tournaments, and removing
+/// players who never played. Every change that touches more than one
+/// table runs in one transaction, and every refusal is a
+/// [UserFacingError] with an Arabic message.
+class TournamentManagementService {
+  final AppDatabase _db;
+  final DateTime Function() _now;
+
+  TournamentManagementService(this._db, {DateTime Function()? now})
+    : _now = now ?? DateTime.now;
+
+  Future<Tournament> _load(String id) async {
+    final row = await (_db.select(
+      _db.tournaments,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
+    if (row == null) throw UserFacingError('البطولة دي مش موجودة.');
+    return TournamentModel.fromDrift(row);
+  }
+
+  Future<int> _matchCount(String tournamentId) async {
+    final count = _db.matches.id.count();
+    final row =
+        await (_db.selectOnly(_db.matches)
+              ..addColumns([count])
+              ..where(_db.matches.tournamentId.equals(tournamentId)))
+            .getSingle();
+    return row.read(count) ?? 0;
+  }
+
+  Future<TournamentPermissions> permissions(String tournamentId) async {
+    final tournament = await _load(tournamentId);
+    return TournamentPermissions.of(
+      tournament.status,
+      await _matchCount(tournamentId),
+    );
+  }
+
+  Future<void> _write(Tournament tournament) {
+    return (_db.update(_db.tournaments)
+          ..where((t) => t.id.equals(tournament.id)))
+        .write(TournamentModel.fromEntity(tournament).toCompanion());
+  }
+
+  Future<Tournament> rename(String tournamentId, String name) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) throw UserFacingError('اكتب اسم البطولة.');
+    if (trimmed.length > Tournament.maxNameLength) {
+      throw UserFacingError(
+        'الاسم طويل، أقصى حاجة ${Tournament.maxNameLength} حرف.',
+      );
+    }
+
+    final tournament = await _load(tournamentId);
+    if (!TournamentPermissions.of(tournament.status, 0).canRename) {
+      throw UserFacingError('مينفعش تعدّل البطولة دي.');
+    }
+
+    final updated = tournament.copyWith(name: trimmed, updatedAt: _now());
+    await _write(updated);
+    return updated;
+  }
+
+  /// Only before the first match: matches keep the mode they were made in.
+  Future<Tournament> updateGameModes(String tournamentId, Set<GameMode> modes) {
+    if (modes.isEmpty) {
+      throw UserFacingError('اختار نمط واحد على الأقل.');
+    }
+    return _db.transaction(() async {
+      final tournament = await _load(tournamentId);
+      final allowed = TournamentPermissions.of(
+        tournament.status,
+        await _matchCount(tournamentId),
+      );
+      if (!allowed.canEditModes) {
+        throw UserFacingError(
+          'الأنماط بتتعدّل قبل أول مباراة بس، عشان المباريات اللي اتعملت '
+          'تفضل بنمطها.',
+        );
+      }
+      final updated = tournament.copyWith(
+        gameModes: GameModeSet.sorted(modes),
+        updatedAt: _now(),
+      );
+      await _write(updated);
+      return updated;
+    });
+  }
+
+  /// Cancels the tournament and every match of it that has not finished.
+  /// Finished matches and their points stay as they are.
+  Future<Tournament> cancel(String tournamentId) {
+    return _db.transaction(() async {
+      final tournament = await _load(tournamentId);
+      if (!TournamentStatusTransitions.canTransition(
+        tournament.status,
+        TournamentStatus.cancelled,
+      )) {
+        throw UserFacingError('البطولة دي خلصت أو اتلغت قبل كده.');
+      }
+
+      final now = _now();
+      await (_db.update(_db.matches)..where(
+            (m) =>
+                m.tournamentId.equals(tournamentId) &
+                m.status.isIn(const ['pending', 'playing']),
+          ))
+          .write(
+            MatchesCompanion(
+              status: const Value('cancelled'),
+              gameStateJson: const Value(null),
+              updatedAt: Value(now),
+            ),
+          );
+
+      final updated = tournament.copyWith(
+        status: TournamentStatus.cancelled,
+        updatedAt: now,
+      );
+      await _write(updated);
+      return updated;
+    });
+  }
+
+  /// Deletes a tournament that never had a match (its player list goes
+  /// with it).
+  Future<void> delete(String tournamentId) {
+    return _db.transaction(() async {
+      final tournament = await _load(tournamentId);
+      final allowed = TournamentPermissions.of(
+        tournament.status,
+        await _matchCount(tournamentId),
+      );
+      if (!allowed.canDelete) {
+        throw UserFacingError(
+          'البطولة دي فيها مباريات، فمينفعش تتمسح. تقدر تلغيها بدل كده.',
+        );
+      }
+      await (_db.delete(
+        _db.tournamentPlayers,
+      )..where((t) => t.tournamentId.equals(tournamentId))).go();
+      await (_db.delete(
+        _db.tournaments,
+      )..where((t) => t.id.equals(tournamentId))).go();
+    });
+  }
+
+  /// Ids of the tournament's players who have a match in it that was not
+  /// cancelled (they cannot be removed).
+  Future<Set<String>> playersWithMatches(String tournamentId) async {
+    final rows = await _db
+        .customSelect(
+          'SELECT DISTINCT mp.player_id AS id FROM match_players mp '
+          'JOIN matches m ON m.id = mp.match_id '
+          "WHERE m.tournament_id = ? AND m.status != 'cancelled'",
+          variables: [Variable<String>(tournamentId)],
+          readsFrom: {_db.matchPlayers, _db.matches},
+        )
+        .get();
+    return {for (final row in rows) row.read<String>('id')};
+  }
+
+  /// Takes a player out of an open tournament they never played in.
+  Future<void> removePlayer(String tournamentId, String playerId) {
+    return _db.transaction(() async {
+      final tournament = await _load(tournamentId);
+      if (!TournamentStatusTransitions.isOpen(tournament.status)) {
+        throw UserFacingError('البطولة مقفولة، مينفعش تغيّر لاعبينها.');
+      }
+      if ((await playersWithMatches(tournamentId)).contains(playerId)) {
+        throw UserFacingError(
+          'اللاعب ده لعب في البطولة (أو عنده مباراة لسه ما خلصتش)، '
+          'فمينفعش يتشال.',
+        );
+      }
+      await (_db.delete(_db.tournamentPlayers)..where(
+            (t) =>
+                t.tournamentId.equals(tournamentId) &
+                t.playerId.equals(playerId),
+          ))
+          .go();
+    });
+  }
+
+  /// Players who appear in at least one match (any status): they cannot
+  /// be deleted.
+  Future<Set<String>> playersInAnyMatch() async {
+    final rows = await _db
+        .customSelect(
+          'SELECT DISTINCT player_id AS id FROM match_players',
+          readsFrom: {_db.matchPlayers},
+        )
+        .get();
+    return {for (final row in rows) row.read<String>('id')};
+  }
+
+  /// Deletes a player who never played a match, and takes them out of
+  /// every tournament they joined.
+  Future<void> deletePlayer(String playerId) {
+    return _db.transaction(() async {
+      if ((await playersInAnyMatch()).contains(playerId)) {
+        throw UserFacingError(
+          'اللاعب ده ليه مباريات متسجلة، فمينفعش يتمسح عشان النتايج '
+          'ما تبوظش.',
+        );
+      }
+      await (_db.delete(
+        _db.tournamentPlayers,
+      )..where((t) => t.playerId.equals(playerId))).go();
+      await (_db.delete(_db.players)..where((t) => t.id.equals(playerId))).go();
+    });
+  }
+}

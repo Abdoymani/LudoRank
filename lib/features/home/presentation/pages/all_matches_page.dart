@@ -1,3 +1,4 @@
+import 'package:ludo_rank/core/errors/user_message.dart';
 import 'package:flutter/material.dart';
 
 import 'package:ludo_rank/shared/widgets/arabic_text.dart';
@@ -42,7 +43,9 @@ class _AllMatchesPageState extends State<AllMatchesPage> {
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.toString());
+      setState(
+        () => _error = userMessage(e, 'تعذر تحميل المباريات، حاول مرة تانية.'),
+      );
     }
   }
 

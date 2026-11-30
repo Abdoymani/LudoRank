@@ -8,6 +8,7 @@ import '../rules/game_rules.dart';
 import 'available_rolls.dart';
 import 'dice_roll.dart';
 import 'ludo_game_state.dart';
+import 'match_record.dart';
 import 'turn_state.dart';
 
 /// مسؤول فقط عن تحويل LudoGameState من وإلى JSON.
@@ -68,6 +69,9 @@ class LudoGameStateJsonCodec {
       'isFinished': state.isFinished,
       'finishedPlayerIds': state.finishedPlayerIds,
       'rules': state.rules.toJson(),
+      if (!state.limit.isNone) 'limit': state.limit.toJson(),
+      'record': state.record.toJson(),
+      if (state.endedByLimit) 'endedByLimit': true,
     };
   }
 
@@ -101,6 +105,16 @@ class LudoGameStateJsonCodec {
       finishedPlayerIds: _asList(json['finishedPlayerIds'], 'finishedPlayerIds')
           .map((item) => _asString(item, 'finishedPlayerIds[]'))
           .toList(growable: false),
+      // Added later inside format 2: older snapshots have none of them.
+      limit: json['limit'] == null
+          ? MatchLimit.none
+          : MatchLimit.fromJson(_asMap(json['limit'], 'limit')),
+      record: json['record'] == null
+          ? MatchRecord.empty
+          : MatchRecord.fromJson(_asMap(json['record'], 'record')),
+      endedByLimit: json['endedByLimit'] == null
+          ? false
+          : _asBool(json['endedByLimit'], 'endedByLimit'),
     );
   }
 

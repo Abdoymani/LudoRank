@@ -1,0 +1,287 @@
+import 'dart:io';
+
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ludo_rank/core/database/database.dart';
+import 'package:ludo_rank/core/settings/app_settings.dart';
+import 'package:ludo_rank/features/backup/data/backup_restore_service.dart';
+import 'package:ludo_rank/features/backup/data/data_export_service.dart';
+import 'package:ludo_rank/features/backup/presentation/widgets/backup_sheet.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+final _now = DateTime(2026, 11, 29, 21);
+
+class _FakeExport extends DataExportService {
+  final bool fail;
+  int calls = 0;
+
+  _FakeExport(AppDatabase db, {this.fail = false})
+    : super(
+        database: db,
+        waitForPendingSaves: () async {},
+        outputDirectory: () async => Directory.systemTemp,
+      );
+
+  @override
+  Future<DataExport> export() async {
+    calls++;
+    if (fail) throw const FileSystemException('disk full');
+    return DataExport(databaseFile: File('a.db'), jsonFile: File('a.json'));
+  }
+}
+
+class _FakeRestore extends BackupRestoreService {
+  RestoreFailure? inspectFailure;
+  RestoreFailure? applyFailure;
+  final inspected = <String>[];
+  var applied = 0;
+  var discarded = 0;
+  List<File> safety = const [];
+
+  _FakeRestore(AppDatabase db)
+    : super(
+        database: db,
+        waitForPendingSaves: () async {},
+        stagingDirectory: () async => Directory.systemTemp,
+        safetyDirectory: () async => Directory.systemTemp,
+      );
+
+  @override
+  Future<RestorePreview> inspect(File source) async {
+    inspected.add(source.path);
+    if (inspectFailure != null) throw inspectFailure!;
+    return RestorePreview(
+      stagingFile: File('staging.db'),
+      counts: const BackupCounts(
+        players: 8,
+        tournaments: 3,
+        matches: 21,
+        finishedMatches: 19,
+      ),
+      currentCounts: const BackupCounts(
+        players: 2,
+        tournaments: 1,
+        matches: 0,
+        finishedMatches: 0,
+      ),
+      createdAt: DateTime(2026, 11, 20, 18, 5),
+      sourceSchemaVersion: 7,
+      fromJson: false,
+    );
+  }
+
+  @override
+  Future<File> apply(RestorePreview preview) async {
+    if (applyFailure != null) throw applyFailure!;
+    applied++;
+    return File('before-restore-20261129210000.db');
+  }
+
+  @override
+  Future<void> discard(RestorePreview preview) async => discarded++;
+
+  @override
+  Future<List<File>> safetyBackups() async => safety;
+}
+
+void main() {
+  late AppDatabase db;
+  late AppSettings settings;
+  late _FakeExport exporter;
+  late _FakeRestore restorer;
+  late List<DataExport> shared;
+  late bool shareResult;
+  File? picked;
+  late int changes;
+
+  setUp(() async {
+    db = AppDatabase.forTesting(NativeDatabase.memory());
+    SharedPreferences.setMockInitialValues({});
+    settings = AppSettings(await SharedPreferences.getInstance());
+    exporter = _FakeExport(db);
+    restorer = _FakeRestore(db);
+    shared = [];
+    shareResult = true;
+    picked = File('/sdcard/Download/ludorank-20261120-160500.db');
+    changes = 0;
+  });
+
+  tearDown(() => db.close());
+
+  BackupDependencies deps() => BackupDependencies(
+    exportService: () => exporter,
+    restoreService: () => restorer,
+    settings: settings,
+    share: (export, origin) async {
+      shared.add(export);
+      return shareResult;
+    },
+    pickFile: () async => picked,
+    now: () => _now,
+  );
+
+  Future<void> openSheet(WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          appBar: AppBar(
+            actions: [
+              BackupButton(dependencies: deps, onChanged: () => changes++),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byTooltip('النسخ الاحتياطي'));
+    await tester.pumpAndSettle();
+  }
+
+  group('labels and reminder', () {
+    test('how long ago the last backup was', () {
+      expect(lastBackupLabel(null, _now), 'لسه ما عملتش ولا نسخة احتياطية');
+      expect(daysAgoLabel(0), 'النهارده');
+      expect(daysAgoLabel(1), 'امبارح');
+      expect(daysAgoLabel(2), 'من يومين');
+      expect(daysAgoLabel(5), 'من 5 أيام');
+      expect(daysAgoLabel(12), 'من 12 يوم');
+      expect(
+        lastBackupLabel(_now.subtract(const Duration(days: 3)), _now),
+        'آخر نسخة احتياطية: من 3 أيام',
+      );
+    });
+
+    test('reminds after a week, or when there was never a backup', () {
+      bool remind({DateTime? last, DateTime? snoozed, bool hasData = true}) =>
+          shouldRemindBackup(
+            lastBackupAt: last,
+            snoozedUntil: snoozed,
+            now: _now,
+            hasData: hasData,
+          );
+
+      expect(remind(), isTrue);
+      expect(remind(hasData: false), isFalse);
+      expect(remind(last: _now.subtract(const Duration(days: 6))), isFalse);
+      expect(remind(last: _now.subtract(const Duration(days: 7))), isTrue);
+      expect(remind(snoozed: _now.add(const Duration(hours: 1))), isFalse);
+      expect(remind(snoozed: _now.subtract(const Duration(hours: 1))), isTrue);
+    });
+  });
+
+  testWidgets('a shared backup saves the backup time', (tester) async {
+    await openSheet(tester);
+    expect(find.text('لسه ما عملتش ولا نسخة احتياطية'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('backup-export')));
+    await tester.pumpAndSettle();
+
+    expect(exporter.calls, 1);
+    expect(shared, hasLength(1));
+    expect(settings.lastBackupAt, _now);
+    expect(changes, 1);
+  });
+
+  testWidgets('a closed share sheet is not counted as a backup', (
+    tester,
+  ) async {
+    shareResult = false;
+    await openSheet(tester);
+    await tester.tap(find.byKey(const ValueKey('backup-export')));
+    await tester.pumpAndSettle();
+
+    expect(shared, hasLength(1));
+    expect(settings.lastBackupAt, isNull);
+    expect(changes, 0);
+  });
+
+  testWidgets('a failed export shows a message', (tester) async {
+    exporter = _FakeExport(db, fail: true);
+    await openSheet(tester);
+    await tester.tap(find.byKey(const ValueKey('backup-export')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('تعذر عمل النسخة، حاول مرة تانية.'), findsOneWidget);
+    expect(settings.lastBackupAt, isNull);
+  });
+
+  testWidgets('restore shows the summary and replaces after confirmation', (
+    tester,
+  ) async {
+    await openSheet(tester);
+    await tester.tap(find.byKey(const ValueKey('backup-restore')));
+    await tester.pumpAndSettle();
+
+    expect(restorer.inspected, [picked!.path]);
+    expect(find.text('استرجاع النسخة؟'), findsOneWidget);
+    expect(find.text('تاريخ النسخة: 2026/11/20 18:05'), findsOneWidget);
+    expect(find.text('21'), findsOneWidget);
+    expect(find.text('8'), findsOneWidget);
+    expect(restorer.applied, 0);
+
+    await tester.tap(find.byKey(const ValueKey('confirm-restore')));
+    await tester.pumpAndSettle();
+
+    expect(restorer.applied, 1);
+    expect(changes, 1);
+    expect(find.textContaining('تم استرجاع النسخة'), findsOneWidget);
+  });
+
+  testWidgets('going back from the summary changes nothing', (tester) async {
+    await openSheet(tester);
+    await tester.tap(find.byKey(const ValueKey('backup-restore')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('رجوع'));
+    await tester.pumpAndSettle();
+
+    expect(restorer.applied, 0);
+    expect(restorer.discarded, 1);
+    expect(changes, 0);
+  });
+
+  testWidgets('a file that is not a backup is explained', (tester) async {
+    restorer.inspectFailure = const RestoreFailure(
+      RestoreFailureReason.newerVersion,
+    );
+    await openSheet(tester);
+    await tester.tap(find.byKey(const ValueKey('backup-restore')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('استرجاع النسخة؟'), findsNothing);
+    expect(
+      find.text(
+        const RestoreFailure(RestoreFailureReason.newerVersion).message,
+      ),
+      findsOneWidget,
+    );
+    expect(restorer.applied, 0);
+  });
+
+  testWidgets('cancelling the file picker does nothing', (tester) async {
+    picked = null;
+    await openSheet(tester);
+    await tester.tap(find.byKey(const ValueKey('backup-restore')));
+    await tester.pumpAndSettle();
+
+    expect(restorer.inspected, isEmpty);
+    // The sheet stays open.
+    expect(find.byKey(const ValueKey('backup-export')), findsOneWidget);
+  });
+
+  testWidgets('the data from before the last restore can be brought back', (
+    tester,
+  ) async {
+    restorer.safety = [File('/data/backups/before-restore-20261129190000.db')];
+    await openSheet(tester);
+
+    final undo = find.byKey(const ValueKey('backup-undo-restore'));
+    expect(undo, findsOneWidget);
+    await tester.tap(undo);
+    await tester.pumpAndSettle();
+
+    expect(restorer.inspected, [restorer.safety.single.path]);
+    await tester.tap(find.byKey(const ValueKey('confirm-restore')));
+    await tester.pumpAndSettle();
+    expect(restorer.applied, 1);
+  });
+}

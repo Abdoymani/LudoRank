@@ -1,6 +1,8 @@
+import 'package:ludo_rank/core/errors/user_message.dart';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:ludo_rank/features/ludo_game/domain/models/match_record.dart';
 import 'package:ludo_rank/shared/widgets/app_ui.dart';
 import 'package:uuid/uuid.dart';
 
@@ -61,6 +63,9 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
   /// The match's mode: set automatically when the tournament allows one
   /// mode, otherwise null until the user picks one.
   GameMode? _gameMode;
+
+  /// Optional length limit: off unless the organiser picks one.
+  MatchLimit _limit = MatchLimit.none;
 
   @override
   void initState() {
@@ -163,6 +168,7 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
         createdAt: now,
         updatedAt: now,
         gameModeId: _gameMode!.id,
+        limit: _limit,
       );
 
       await playerProvider.loadPlayers();
@@ -214,9 +220,11 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('فشل إنشاء المباراة: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(userMessage(e, 'تعذر إنشاء المباراة، حاول مرة تانية.')),
+        ),
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -450,6 +458,17 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
                     );
                   }),
 
+                  const SizedBox(height: 24),
+
+                  const _StepTitle(number: 5, title: 'طول المباراة (اختياري)'),
+
+                  const SizedBox(height: 12),
+
+                  MatchLimitPicker(
+                    value: _limit,
+                    onChanged: (limit) => setState(() => _limit = limit),
+                  ),
+
                   const SizedBox(height: 20),
 
                   Text(
@@ -678,6 +697,96 @@ class _ChooseCountHint extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+enum _LimitKind { none, rounds, minutes }
+
+/// Picks an optional match length limit: none (the default), a number of
+/// rounds, or minutes of play.
+class MatchLimitPicker extends StatelessWidget {
+  final MatchLimit value;
+  final ValueChanged<MatchLimit> onChanged;
+
+  const MatchLimitPicker({
+    super.key,
+    required this.value,
+    required this.onChanged,
+  });
+
+  _LimitKind get _kind => value.rounds != null
+      ? _LimitKind.rounds
+      : value.minutes != null
+      ? _LimitKind.minutes
+      : _LimitKind.none;
+
+  @override
+  Widget build(BuildContext context) {
+    final kind = _kind;
+    final choices = kind == _LimitKind.rounds
+        ? MatchLimit.roundChoices
+        : MatchLimit.minuteChoices;
+    final current = kind == _LimitKind.rounds ? value.rounds : value.minutes;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SegmentedButton<_LimitKind>(
+          key: const ValueKey('match-limit-kind'),
+          segments: const [
+            ButtonSegment(value: _LimitKind.none, label: Text('بدون حد')),
+            ButtonSegment(value: _LimitKind.rounds, label: Text('دورات')),
+            ButtonSegment(value: _LimitKind.minutes, label: Text('وقت')),
+          ],
+          selected: {kind},
+          onSelectionChanged: (selection) {
+            switch (selection.single) {
+              case _LimitKind.none:
+                onChanged(MatchLimit.none);
+              case _LimitKind.rounds:
+                onChanged(MatchLimit(rounds: MatchLimit.roundChoices[1]));
+              case _LimitKind.minutes:
+                onChanged(MatchLimit(minutes: MatchLimit.minuteChoices[1]));
+            }
+          },
+        ),
+        if (kind != _LimitKind.none) ...[
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final choice in choices)
+                ChoiceChip(
+                  key: ValueKey('match-limit-$choice'),
+                  label: Text(
+                    kind == _LimitKind.rounds
+                        ? '$choice دورة'
+                        : '$choice دقيقة',
+                  ),
+                  selected: current == choice,
+                  onSelected: (_) => onChanged(
+                    kind == _LimitKind.rounds
+                        ? MatchLimit(rounds: choice)
+                        : MatchLimit(minutes: choice),
+                  ),
+                ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 8),
+        Text(switch (kind) {
+          _LimitKind.none => 'المباراة بتكمل لحد ما الترتيب يكمل، زي العادي.',
+          _LimitKind.rounds =>
+            'لما الدورات تخلص، المباراة بتقفل في آخر الدور، '
+                'واللي ما خلّصوش بيترتبوا حسب تقدّم عساكرهم.',
+          _LimitKind.minutes =>
+            'الوقت بيتحسب وشاشة المباراة مفتوحة بس. لما يخلص، '
+                'المباراة بتقفل في آخر الدور، واللي ما خلّصوش بيترتبوا '
+                'حسب تقدّم عساكرهم.',
+        }, style: Theme.of(context).textTheme.bodySmall),
+      ],
     );
   }
 }

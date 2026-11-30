@@ -212,7 +212,11 @@ void main() {
       final provider = await started([6, 2], autoMoveDelay: autoMoveDelay);
       await provider.rollDice();
       await provider.rollDice();
-      expect(provider.pendingAutoMove, isNull, reason: 'several exits');
+      // Every exit is the same move, so one is offered (right away, or
+      // after the delay); the tests below play the exit by hand.
+      if (autoMoveDelay == Duration.zero) {
+        expect(provider.pendingAutoMove, isA<ExitToken>());
+      }
       return provider;
     }
 

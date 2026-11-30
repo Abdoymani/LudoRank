@@ -1,3 +1,4 @@
+import 'package:ludo_rank/core/errors/user_message.dart';
 import 'package:flutter/material.dart';
 
 import 'package:ludo_rank/features/players/domain/services/player_name_normalizer.dart';
@@ -85,7 +86,7 @@ class TournamentProvider extends ChangeNotifier {
         ..addAll(result);
       _counts = counts;
     } catch (e) {
-      _error = e.toString();
+      _error = userMessage(e, 'تعذر تحميل البطولات، حاول مرة تانية.');
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -100,7 +101,7 @@ class TournamentProvider extends ChangeNotifier {
 
       _currentTournament = await repository.getTournamentById(id);
     } catch (e) {
-      _error = e.toString();
+      _error = userMessage(e, 'تعذر تحميل البطولة، حاول مرة تانية.');
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -117,7 +118,7 @@ class TournamentProvider extends ChangeNotifier {
 
       await repository.addTournament(tournament);
     } catch (e) {
-      _error = e.toString();
+      _error = userMessage(e, 'تعذر إنشاء البطولة، حاول مرة تانية.');
 
       _isLoading = false;
       notifyListeners();

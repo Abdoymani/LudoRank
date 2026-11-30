@@ -1,4 +1,6 @@
+import 'package:ludo_rank/features/players/domain/services/player_insights_service.dart';
 import 'dart:async';
+import 'dart:io';
 
 import 'package:ludo_rank/core/transactions/transaction_runner.dart';
 import 'package:get_it/get_it.dart';
@@ -6,10 +8,13 @@ import 'package:ludo_rank/core/audio/sound_controller.dart';
 import 'package:ludo_rank/core/settings/app_settings.dart';
 import 'package:ludo_rank/features/matches/domain/Use-cases/cancel_match.dart';
 import 'package:ludo_rank/features/tournaments/domain/services/tournament_lifecycle_service.dart';
+import 'package:ludo_rank/features/tournaments/domain/services/tournament_management_service.dart';
 
 import 'package:ludo_rank/core/database/database.dart';
 import 'package:ludo_rank/core/database/database_checkpointer.dart';
+import 'package:ludo_rank/features/backup/data/backup_restore_service.dart';
 import 'package:ludo_rank/features/backup/data/data_export_service.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:ludo_rank/features/home/data/data_sources/local/home_dao.dart';
 import 'package:ludo_rank/features/home/data/repositories/home_repository_impl.dart';
@@ -23,6 +28,8 @@ import 'package:ludo_rank/features/match_players/domain/repositories/match_playe
 import 'package:ludo_rank/features/match_players/presentation/providers/match_player_provider.dart';
 import 'package:ludo_rank/features/matches/data/repositories/match_game_state_repository_impl.dart';
 import 'package:ludo_rank/features/matches/domain/repositories/match_game_state_repository.dart';
+import 'package:ludo_rank/features/matches/data/repositories/match_record_repository_impl.dart';
+import 'package:ludo_rank/features/matches/domain/repositories/match_record_repository.dart';
 import 'package:ludo_rank/features/matches/domain/services/match_game_service.dart';
 import 'package:ludo_rank/features/matches/presentation/providers/match_game_provider.dart';
 
@@ -87,6 +94,23 @@ Future<void> initDependencies({
       outputDirectory: getTemporaryDirectory,
     ),
   );
+  sl.registerLazySingleton<BackupRestoreService>(
+    () => BackupRestoreService(
+      database: sl<AppDatabase>(),
+      waitForPendingSaves: sl<DatabaseCheckpointer>().waitForPendingSaves,
+      stagingDirectory: getApplicationSupportDirectory,
+      safetyDirectory: () async => Directory(
+        p.join((await getApplicationDocumentsDirectory()).path, 'backups'),
+      ),
+    ),
+  );
+
+  sl.registerLazySingleton<PlayerInsightsService>(
+    () => PlayerInsightsService(sl<AppDatabase>()),
+  );
+  sl.registerLazySingleton<TournamentManagementService>(
+    () => TournamentManagementService(sl<AppDatabase>()),
+  );
 
   // UseCase
   sl.registerLazySingleton<GetDashboard>(
@@ -150,8 +174,13 @@ Future<void> initDependencies({
     () => HomeRepositoryImpl(sl<HomeDao>()),
   );
 
+  sl.registerLazySingleton<MatchRecordRepository>(
+    () => MatchRecordRepositoryImpl(sl<AppDatabase>()),
+  );
+
   sl.registerLazySingleton<MatchGameService>(
     () => MatchGameService(
+      recordRepository: sl<MatchRecordRepository>(),
       matchRepository: sl<MatchRepository>(),
       matchPlayerRepository: sl<MatchPlayerRepository>(),
       gameStateRepository: sl<MatchGameStateRepository>(),

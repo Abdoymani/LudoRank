@@ -31,6 +31,10 @@ class LudoGameResultOverlay extends StatefulWidget {
   /// Plays the reveal sound for each rank. Null: silent.
   final GameSoundPlayer? sounds;
 
+  /// The match stopped at its length limit: the players who did not
+  /// finish are ranked by how far their pieces got.
+  final bool endedByLimit;
+
   /// The card's fade + scale.
   static const Duration entranceDuration = Duration(milliseconds: 380);
 
@@ -52,6 +56,7 @@ class LudoGameResultOverlay extends StatefulWidget {
     this.matchPlayers = const <MatchPlayer>[],
     this.gamePlayers = const <LudoPlayer>[],
     this.sounds,
+    this.endedByLimit = false,
   });
 
   @override
@@ -204,6 +209,17 @@ class _LudoGameResultOverlayState extends State<LudoGameResultOverlay>
                             : 'اللعبة انتهت، لكن لم يتم حفظ النتيجة في قاعدة البيانات بعد.',
                         textAlign: TextAlign.center,
                       ),
+
+                      if (widget.endedByLimit) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          'المباراة خلصت لما وصلت للحد، واللي ما خلّصوش '
+                          'اترتبوا حسب تقدّم عساكرهم.',
+                          key: const ValueKey('result-ended-by-limit'),
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
 
                       const SizedBox(height: 18),
 

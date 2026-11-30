@@ -9,6 +9,7 @@ import 'package:ludo_rank/app/app_provider.dart';
 import 'package:ludo_rank/app/app_router.dart';
 import 'package:ludo_rank/app/app_routes.dart';
 import 'package:ludo_rank/core/database/database.dart' show AppDatabase;
+import 'package:ludo_rank/core/ui/keep_screen_on.dart';
 import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
 import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
 import 'package:ludo_rank/features/match_players/domain/entities/match_player.dart';
@@ -34,6 +35,7 @@ class TestApp {
 
   Future<void> setUp() async {
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    setKeepScreenOnImpl = (_) async {};
     await sl.reset();
     SharedPreferences.setMockInitialValues({'sound_enabled': false});
     database = AppDatabase.forTesting(NativeDatabase.memory());
@@ -101,7 +103,6 @@ class TestApp {
         // Players can only join an open tournament; the real status is
         // set afterwards.
         status: TournamentStatus.draft,
-        rounds: 1,
         createdAt: createdAt,
         updatedAt: createdAt,
         gameModes: gameModes,

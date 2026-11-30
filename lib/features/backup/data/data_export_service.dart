@@ -125,6 +125,14 @@ class DataExportService {
             .get(),
       );
 
+      final matchPlayerStats = json(
+        await (db.select(db.matchPlayerStats)..orderBy([
+              (t) => OrderingTerm.asc(t.matchId),
+              (t) => OrderingTerm.asc(t.playerId),
+            ]))
+            .get(),
+      );
+
       return <String, Object?>{
         'format': format,
         'schemaVersion': db.schemaVersion,
@@ -135,12 +143,14 @@ class DataExportService {
           'tournamentPlayers': tournamentPlayers.length,
           'matches': matches.length,
           'matchPlayers': matchPlayers.length,
+          'matchPlayerStats': matchPlayerStats.length,
         },
         'players': players,
         'tournaments': tournaments,
         'tournamentPlayers': tournamentPlayers,
         'matches': matches,
         'matchPlayers': matchPlayers,
+        'matchPlayerStats': matchPlayerStats,
       };
     });
   }

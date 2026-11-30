@@ -6,7 +6,9 @@ import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 import 'package:ludo_rank/app/app_routes.dart';
 import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
 import 'package:ludo_rank/features/backup/data/data_export_service.dart';
-import 'package:ludo_rank/features/backup/presentation/widgets/export_data_button.dart';
+import 'package:ludo_rank/core/settings/app_settings.dart';
+import 'package:ludo_rank/features/backup/data/backup_restore_service.dart';
+import 'package:ludo_rank/features/backup/presentation/widgets/backup_sheet.dart';
 import 'package:ludo_rank/features/home/domain/entities/dashboard_summary.dart';
 import 'package:ludo_rank/features/home/presentation/match_resumer.dart';
 import 'package:ludo_rank/features/home/presentation/providers/home_provider.dart';
@@ -39,6 +41,50 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _reload() => context.read<HomeProvider>().loadDashboard();
 
+  BackupDependencies _backupDependencies() => BackupDependencies(
+    exportService: () => sl<DataExportService>(),
+    restoreService: () => sl<BackupRestoreService>(),
+    settings: sl<AppSettings>(),
+  );
+
+  /// After a backup or a restore: the counts and the reminder change.
+  void _afterBackupChange() {
+    if (!mounted) return;
+    setState(() {});
+    _reload();
+  }
+
+  Future<void> _backupFromReminder() async {
+    await exportAndShare(context, _backupDependencies());
+    _afterBackupChange();
+  }
+
+  Future<void> _snoozeBackupReminder() async {
+    await sl<AppSettings>().setBackupReminderSnoozedUntil(
+      DateTime.now().add(const Duration(days: 3)),
+    );
+    if (mounted) setState(() {});
+  }
+
+  Widget? _buildBackupReminder(HomeProvider provider) {
+    if (!sl.isRegistered<AppSettings>()) return null;
+    final settings = sl<AppSettings>();
+    final now = DateTime.now();
+    final remind = shouldRemindBackup(
+      lastBackupAt: settings.lastBackupAt,
+      snoozedUntil: settings.backupReminderSnoozedUntil,
+      now: now,
+      hasData: provider.matchesCount > 0,
+    );
+    if (!remind) return null;
+    return BackupReminderCard(
+      lastBackupAt: settings.lastBackupAt,
+      now: now,
+      onBackup: _backupFromReminder,
+      onLater: _snoozeBackupReminder,
+    );
+  }
+
   /// Opens [location] and refreshes the counts when coming back.
   Future<void> _open(String location) async {
     await context.push(location);
@@ -61,7 +107,12 @@ class _HomePageState extends State<HomePage> {
       builder: (context, provider, child) {
         return AppScaffold(
           title: 'LudoRank',
-          actions: [ExportDataButton(service: () => sl<DataExportService>())],
+          actions: [
+            BackupButton(
+              dependencies: _backupDependencies,
+              onChanged: _afterBackupChange,
+            ),
+          ],
           body: _buildBody(provider),
         );
       },
@@ -80,6 +131,7 @@ class _HomePageState extends State<HomePage> {
     }
 
     final resumable = dashboard?.resumableMatch;
+    final backupReminder = _buildBackupReminder(provider);
 
     return RefreshIndicator(
       onRefresh: _reload,
@@ -88,6 +140,10 @@ class _HomePageState extends State<HomePage> {
         children: [
           const _HomeHero(),
           const SizedBox(height: 16),
+          if (backupReminder != null) ...[
+            backupReminder,
+            const SizedBox(height: 16),
+          ],
           if (resumable != null) ...[
             _ResumeMatchCard(
               match: resumable,

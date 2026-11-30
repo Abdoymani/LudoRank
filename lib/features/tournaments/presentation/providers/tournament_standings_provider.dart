@@ -1,3 +1,4 @@
+import 'package:ludo_rank/core/errors/user_message.dart';
 import 'package:flutter/foundation.dart';
 
 import 'package:ludo_rank/features/tournament_players/domain/entities/tournament_player.dart';
@@ -34,7 +35,7 @@ class TournamentStandingsProvider extends ChangeNotifier {
         playerNames: playerNames,
       );
     } catch (e) {
-      _error = e.toString();
+      _error = userMessage(e, 'تعذر تحميل ترتيب البطولة.');
     } finally {
       _isLoading = false;
       notifyListeners();

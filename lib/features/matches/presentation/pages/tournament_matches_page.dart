@@ -1,3 +1,4 @@
+import 'package:ludo_rank/core/errors/user_message.dart';
 import 'package:flutter/material.dart';
 import 'package:ludo_rank/core/audio/game_sound.dart';
 import 'package:ludo_rank/core/audio/ui_sounds.dart';
@@ -7,6 +8,9 @@ import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
 
 import 'package:ludo_rank/features/matches/domain/Use-cases/cancel_match.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match.dart';
+import 'package:ludo_rank/features/matches/domain/entities/match_summary.dart';
+import 'package:ludo_rank/features/matches/domain/repositories/match_record_repository.dart';
+import 'package:ludo_rank/features/matches/presentation/widgets/match_summary_view.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
 import 'package:ludo_rank/features/matches/presentation/providers/match_provider.dart';
 import 'package:ludo_rank/features/matches/presentation/pages/create_match_page.dart';
@@ -44,6 +48,7 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
   late final PlayerRepository playerRepository;
   String? _expandedMatchId;
   final Map<String, List<_FinishedPlayerResult>> _finishedResults = {};
+  final Map<String, MatchSummary> _summaries = {};
   final Set<String> _loadingResults = {};
 
   /// Null until loaded. New matches are offered only while it is open.
@@ -164,7 +169,13 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('تعذر إلغاء المباراة: $e')));
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              userMessage(e, 'تعذر إلغاء المباراة، حاول مرة تانية.'),
+            ),
+          ),
+        );
     }
   }
 
@@ -195,6 +206,7 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
           );
 
           return _FinishedPlayerResult(
+            playerId: matchPlayer.playerId,
             name: player?.name ?? 'لاعب غير معروف',
             seat: matchPlayer.seat,
             rank: matchPlayer.rank,
@@ -211,9 +223,19 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
         return rankA.compareTo(rankB);
       });
 
+      // The log is extra: matches finished before it existed have none,
+      // and a failure to read it never hides the result.
+      MatchSummary? summary;
+      try {
+        summary = await sl<MatchRecordRepository>().getSummary(match.id);
+      } catch (_) {
+        summary = null;
+      }
+
       if (!mounted) return;
 
       setState(() {
+        if (summary != null) _summaries[match.id] = summary;
         _finishedResults[match.id] = results;
         _loadingResults.remove(match.id);
       });
@@ -225,7 +247,7 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          SnackBar(content: Text('تعذر تحميل نتيجة المباراة: $e')),
+          SnackBar(content: Text(userMessage(e, 'تعذر تحميل نتيجة المباراة.'))),
         );
     }
   }
@@ -319,7 +341,11 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
 
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('تعذر فتح المباراة: $e')));
+        ..showSnackBar(
+          SnackBar(
+            content: Text(userMessage(e, 'تعذر فتح المباراة، حاول مرة تانية.')),
+          ),
+        );
     }
   }
 
@@ -436,6 +462,7 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
                   expanded: _expandedMatchId == match.id,
                   loadingResult: _loadingResults.contains(match.id),
                   results: _finishedResults[match.id] ?? const [],
+                  summary: _summaries[match.id],
                   onTap: () {
                     if (match.status == MatchStatus.finished) {
                       _toggleFinishedMatch(match);
@@ -545,6 +572,7 @@ class _MatchCard extends StatelessWidget {
   final bool expanded;
   final bool loadingResult;
   final List<_FinishedPlayerResult> results;
+  final MatchSummary? summary;
   final VoidCallback? onResume;
   final VoidCallback? onStart;
   final VoidCallback? onCancel;
@@ -556,6 +584,7 @@ class _MatchCard extends StatelessWidget {
     required this.expanded,
     required this.loadingResult,
     required this.results,
+    this.summary,
     required this.onResume,
     required this.onStart,
     required this.onCancel,
@@ -804,6 +833,19 @@ class _MatchCard extends StatelessWidget {
               ],
             ),
           ),
+
+        if (summary != null) ...[
+          const SizedBox(height: 8),
+          MatchSummaryView(
+            summary: summary!,
+            names: {
+              for (final result in [
+                ...results,
+              ]..sort((a, b) => a.seat.compareTo(b.seat)))
+                result.playerId: result.name,
+            },
+          ),
+        ],
       ],
     );
   }
@@ -852,6 +894,7 @@ class _ErrorView extends StatelessWidget {
 }
 
 class _FinishedPlayerResult {
+  final String playerId;
   final String name;
   final int seat;
   final int? rank;
@@ -860,6 +903,7 @@ class _FinishedPlayerResult {
   final String colorName;
 
   const _FinishedPlayerResult({
+    required this.playerId,
     required this.name,
     required this.seat,
     required this.rank,

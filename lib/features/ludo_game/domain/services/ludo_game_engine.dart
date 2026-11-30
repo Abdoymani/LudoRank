@@ -10,6 +10,7 @@ import '../entities/position.dart';
 import '../models/available_rolls.dart';
 import '../models/dice_roll.dart';
 import '../models/game_result.dart';
+import '../models/match_record.dart';
 import '../models/ludo_game_state.dart';
 import '../models/move_option.dart';
 import '../models/turn_state.dart';
@@ -228,6 +229,17 @@ class LudoGameEngine {
     final roll = DiceRoll(value: value, sequence: sequence);
     _lastRolledValue = value;
 
+    final roller = _state.currentPlayer.playerId;
+    _record(
+      (r) => r.updateTally(
+        roller,
+        (t) => t.copyWith(
+          rolls: t.rolls + 1,
+          sixes: t.sixes + (value == 6 ? 1 : 0),
+        ),
+      ),
+    );
+
     final updatedRolls = [...turn.rolls, roll];
 
     // ==========================================================
@@ -241,6 +253,15 @@ class LudoGameEngine {
     // ==========================================================
 
     if (sixRollCount >= 3) {
+      _record(
+        (r) => r.addEvent(
+          MatchEvent(
+            type: MatchEventType.threeSixes,
+            turn: r.turns,
+            playerId: roller,
+          ),
+        ),
+      );
       _state = _state.copyWith(
         turnState: turn.copyWith(
           rolls: updatedRolls,
@@ -345,6 +366,95 @@ class LudoGameEngine {
   }
 
   // ============================================================
+  // AUTOMATIC MOVE
+  // ============================================================
+
+  /// Most positions explored before giving up (the player then chooses).
+  static const int _automaticMoveBudget = 300;
+
+  /// The move to play without asking, or null when the player has a real
+  /// choice.
+  ///
+  /// Not only when there is one legal move: also when every legal move
+  /// ends the turn in the same position. That covers tokens that are the
+  /// same for the rules (several at home after a 6, two on one square)
+  /// and one token with two rolls whose order changes nothing (6 then 3
+  /// with no capture or blocked step on the way).
+  MoveOption? automaticMove() {
+    final moves = getValidMoves();
+    if (moves.isEmpty) return null;
+    if (moves.length == 1) return moves.single;
+
+    final outcomes = <String>{};
+    var budget = _automaticMoveBudget;
+
+    // False when the search gave up or found two outcomes.
+    bool explore(LudoGameState state) {
+      final engine = LudoGameEngine(initialState: state, random: _random);
+      final seen = <String>{};
+      for (final move in engine.getValidMoves()) {
+        // Moves that are the same for the rules lead to the same place.
+        if (!seen.add(engine._moveKey(move))) continue;
+        if (--budget < 0) return false;
+
+        final branch = LudoGameEngine(initialState: state, random: _random)
+          ..executeMove(move);
+        final after = branch.state;
+        final sameTurn =
+            !after.isFinished &&
+            after.currentPlayerIndex == state.currentPlayerIndex &&
+            after.turnState.phase == TurnPhase.playing &&
+            branch.getValidMoves().isNotEmpty;
+
+        if (sameTurn) {
+          if (!explore(after)) return false;
+        } else {
+          outcomes.add(_outcomeOf(after));
+        }
+        if (outcomes.length > 1) return false;
+      }
+      return true;
+    }
+
+    return explore(_state) && outcomes.length == 1 ? moves.first : null;
+  }
+
+  /// What makes two moves the same for the rules: the kind of move, where
+  /// the token stands, and the roll's value.
+  String _moveKey(MoveOption move) {
+    final player = _state.currentPlayer;
+    final tokenId = switch (move) {
+      MoveToken(:final tokenId) => tokenId,
+      ExitToken(:final tokenId) => tokenId,
+    };
+    final token = player.tokens.firstWhere((t) => t.id == tokenId);
+    final roll = _state.turnState.availableRolls.rolls
+        .firstWhere((r) => r.sequence == move.rollSequence)
+        .value;
+    final kind = move is ExitToken ? 'exit' : 'move';
+    return '$kind:${token.state.name}:${token.positionInPath}:$roll';
+  }
+
+  /// The position at the end of a turn, with tokens of one player taken
+  /// as interchangeable.
+  static String _outcomeOf(LudoGameState state) {
+    final buffer = StringBuffer()
+      ..write(state.currentPlayerIndex)
+      ..write('|${state.isFinished}|${state.turnState.phase.name}|')
+      ..write(
+        state.turnState.availableRolls.rolls.map((r) => r.value).join(','),
+      )
+      ..write('|${state.finishedPlayerIds.join(',')}');
+    for (final player in state.players) {
+      final tokens = [
+        for (final t in player.tokens) '${t.state.name}:${t.positionInPath}',
+      ]..sort();
+      buffer.write('|${player.playerId}:${player.captureCount}:$tokens');
+    }
+    return buffer.toString();
+  }
+
+  // ============================================================
   // GET MOVE DESTINATION
   // ============================================================
   Position? getMoveDestination(MoveOption move) {
@@ -412,6 +522,9 @@ class LudoGameEngine {
     _lastMoveWasCapture = false;
     _lastMoveEarnedHomeBonus = false;
 
+    final mover = _state.currentPlayer.playerId;
+    final homeBefore = _state.finishedTokensOf(_state.currentPlayer);
+
     // ==========================================================
     // EXECUTE ACTUAL MOVE
     // ==========================================================
@@ -430,6 +543,20 @@ class LudoGameEngine {
 
     final updatedPlayer = _state.currentPlayer;
 
+    if (_state.finishedTokensOf(updatedPlayer) > homeBefore) {
+      _record(
+        (r) => r
+            .updateTally(mover, (t) => t.copyWith(tokensHome: t.tokensHome + 1))
+            .addEvent(
+              MatchEvent(
+                type: MatchEventType.tokenHome,
+                turn: r.turns,
+                playerId: mover,
+              ),
+            ),
+      );
+    }
+
     // ==========================================================
     // PLAYER FINISH
     // ==========================================================
@@ -445,6 +572,15 @@ class LudoGameEngine {
 
       // تسجيل Rank الحقيقي للاعب الذي وصل Finish.
       _registerPlayerFinished(updatedPlayer.playerId);
+      _record(
+        (r) => r.addEvent(
+          MatchEvent(
+            type: MatchEventType.playerFinished,
+            turn: r.turns,
+            playerId: mover,
+          ),
+        ),
+      );
     }
 
     // ==========================================================
@@ -1047,6 +1183,27 @@ class LudoGameEngine {
 
       _state = _state.copyWith(players: updatedPlayers);
 
+      final defender = player.playerId;
+      _record(
+        (r) => r
+            .updateTally(
+              attackerPlayerId,
+              (t) => t.copyWith(captures: t.captures + 1),
+            )
+            .updateTally(
+              defender,
+              (t) => t.copyWith(timesCaptured: t.timesCaptured + 1),
+            )
+            .addEvent(
+              MatchEvent(
+                type: MatchEventType.capture,
+                turn: r.turns,
+                playerId: attackerPlayerId,
+                otherPlayerId: defender,
+              ),
+            ),
+      );
+
       return true;
     }
 
@@ -1185,6 +1342,20 @@ class LudoGameEngine {
         continue;
       }
 
+      // Back to an earlier seat: every remaining player had a turn.
+      final roundDone = nextIndex <= _state.currentPlayerIndex;
+      _record(
+        (r) => r.copyWith(
+          turns: r.turns + 1,
+          rounds: roundDone ? r.rounds + 1 : r.rounds,
+        ),
+      );
+
+      if (_state.limitReached) {
+        _endByLimit();
+        return _state;
+      }
+
       _state = _state.copyWith(
         currentPlayerIndex: nextIndex,
         turnState: TurnState.initial(nextPlayer.playerId),
@@ -1205,6 +1376,61 @@ class LudoGameEngine {
     _lastMoveWasCapture = false;
 
     return _state;
+  }
+
+  // ============================================================
+  // MATCH RECORD / LENGTH LIMIT
+  // ============================================================
+
+  void _record(MatchRecord Function(MatchRecord record) update) {
+    _state = _state.copyWith(record: update(_state.record));
+  }
+
+  /// Counts [seconds] more of play toward a time limit. When the limit is
+  /// reached the match ends at the end of the current turn.
+  void addPlayTime(int seconds) {
+    if (seconds <= 0 || !_state.isStarted || _state.isFinished) return;
+    _record((r) => r.copyWith(playSeconds: r.playSeconds + seconds));
+  }
+
+  /// Ends the match because the length limit was reached. Players who did
+  /// not finish are ranked by progress in [getResult].
+  void _endByLimit() {
+    _record(
+      (r) => r.addEvent(
+        MatchEvent(type: MatchEventType.limitReached, turn: r.turns),
+      ),
+    );
+    _state = _state.copyWith(
+      isFinished: true,
+      endedByLimit: true,
+      turnState: _state.turnState.copyWith(
+        availableRolls: const AvailableRolls(),
+        phase: TurnPhase.completed,
+      ),
+    );
+    _lastMoveWasCapture = false;
+    _lastMoveEarnedHomeBonus = false;
+  }
+
+  /// How far [player] got: tokens home first, then the distance of their
+  /// best tokens (as many as the mode needs to finish). Higher is better.
+  (int, int) progressOf(LudoPlayer player) {
+    final distances =
+        player.tokens
+            .map(
+              (token) => token.isFinished
+                  ? LudoPath.totalLength
+                  : token.isInitial
+                  ? 0
+                  : token.positionInPath + 1,
+            )
+            .toList()
+          ..sort((a, b) => b.compareTo(a));
+    final best = distances
+        .take(_state.rules.tokensToFinish)
+        .fold<int>(0, (sum, d) => sum + d);
+    return (_state.finishedTokensOf(player), best);
   }
 
   // ============================================================
@@ -1339,7 +1565,20 @@ class LudoGameEngine {
     if (_state.isFinished) {
       var nextRank = results.length + 1;
 
-      for (final player in _state.players) {
+      final remaining = _state.players
+          .where((player) => !rankedPlayerIds.contains(player.playerId))
+          .toList();
+      if (_state.endedByLimit) {
+        remaining.sort((a, b) {
+          final pa = progressOf(a);
+          final pb = progressOf(b);
+          if (pa.$1 != pb.$1) return pb.$1.compareTo(pa.$1);
+          if (pa.$2 != pb.$2) return pb.$2.compareTo(pa.$2);
+          return a.seat.compareTo(b.seat);
+        });
+      }
+
+      for (final player in remaining) {
         if (rankedPlayerIds.contains(player.playerId)) {
           continue;
         }

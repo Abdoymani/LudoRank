@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 
 import 'package:ludo_rank/core/database/database.dart';
+import 'package:ludo_rank/features/ludo_game/domain/models/match_record.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
 
@@ -15,6 +16,7 @@ class MatchModel extends Match {
     required super.createdAt,
     required super.updatedAt,
     super.gameModeId,
+    super.limit,
   });
 
   factory MatchModel.fromDrift(MatchData row) {
@@ -28,6 +30,7 @@ class MatchModel extends Match {
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       gameModeId: row.gameMode,
+      limit: MatchLimit(rounds: row.limitRounds, minutes: row.limitMinutes),
     );
   }
 
@@ -51,6 +54,7 @@ class MatchModel extends Match {
       createdAt: match.createdAt,
       updatedAt: match.updatedAt,
       gameModeId: match.gameModeId,
+      limit: match.limit,
     );
   }
 
@@ -68,6 +72,8 @@ class MatchModel extends Match {
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
       gameMode: Value(gameModeId),
+      limitRounds: Value(limit.rounds),
+      limitMinutes: Value(limit.minutes),
     );
   }
 }
