@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
 import 'package:ludo_rank/features/ludo_game/presentation/pages/match_game_page.dart';
 import 'package:ludo_rank/features/match_players/domain/repositories/match_player_repository.dart';
+import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
 import 'package:ludo_rank/features/matches/domain/repositories/match_repository.dart';
 import 'package:ludo_rank/features/matches/domain/services/seat_draw.dart';
 import 'package:ludo_rank/features/matches/presentation/pages/create_match_page.dart';
@@ -42,6 +43,8 @@ void main() {
     await tester.pumpAndSettle();
     final picked = names.keys.take(3).toList();
     for (final id in picked) {
+      await tester.ensureVisible(find.text(names[id]!));
+      await tester.pumpAndSettle();
       await tester.tap(find.text(names[id]!));
       await tester.pump();
     }
@@ -94,7 +97,7 @@ void main() {
 
     final picked = await pickThree(tester);
     // While drawing, the list does not promise seats.
-    expect(find.text('المقعد بالقرعة'), findsNWidgets(3));
+    expect(find.textContaining('المقعد بالقرعة'), findsNWidgets(3));
 
     final expected = Random(5);
     final firstDraw = drawSeats(picked, expected);
@@ -218,7 +221,7 @@ void main() {
     await tester.tap(find.text('ترتيب يدوي'));
     await tester.pumpAndSettle();
     await pickThree(tester);
-    expect(find.text('المقعد: 1'), findsOneWidget);
+    expect(find.textContaining('المقعد: 1'), findsOneWidget);
 
     await tester.ensureVisible(find.text('إنشاء المباراة'));
     await tester.pumpAndSettle();
@@ -254,5 +257,82 @@ void main() {
       await sl<MatchRepository>().getTournamentMatches(tournamentId),
       isEmpty,
     );
+  });
+
+  testWidgets('the players who played least come first and are marked', (
+    tester,
+  ) async {
+    await seed();
+    final ids = names.keys.toList(); // علي منى سارة كريم
+    await app.addMatch(
+      tournamentId,
+      playerIds: [ids[0], ids[1]],
+      status: MatchStatus.finished,
+    );
+    await app.addMatch(
+      tournamentId,
+      playerIds: [ids[0], ids[2]],
+      status: MatchStatus.finished,
+    );
+    await app.pumpPage(tester, CreateMatchPage(tournamentId: tournamentId));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('2 لاعبين'));
+    await tester.pumpAndSettle();
+
+    double y(String name) => tester.getTopLeft(find.text(name)).dy;
+    // كريم (0) above منى and سارة (1) above علي (2).
+    expect(y('كريم'), lessThan(y('منى')));
+    expect(y('منى'), lessThan(y('سارة')));
+    expect(y('سارة'), lessThan(y('علي')));
+    expect(find.text('⏳ لعب 0 مباراة'), findsOneWidget);
+    expect(find.text('لعب 2 مباراة'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('quick-pick-players')));
+    await tester.pumpAndSettle();
+    expect(find.text('2/2'), findsOneWidget);
+    final tiles = tester
+        .widgetList<CheckboxListTile>(find.byType(CheckboxListTile))
+        .toList();
+    expect([for (final t in tiles) t.value], [true, true, false, false]);
+  });
+
+  testWidgets('"select all" when the tournament has exactly enough', (
+    tester,
+  ) async {
+    await seed();
+    await app.pumpPage(tester, CreateMatchPage(tournamentId: tournamentId));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('4 لاعبين'));
+    await tester.pumpAndSettle();
+    expect(find.text('اختار الكل'), findsOneWidget);
+    await tester.tap(find.text('اختار الكل'));
+    await tester.pumpAndSettle();
+    expect(find.text('4/4'), findsOneWidget);
+  });
+
+  testWidgets('a rematch starts with the same players, mode and limit', (
+    tester,
+  ) async {
+    await seed();
+    final ids = names.keys.toList();
+    final old = await app.addMatch(
+      tournamentId,
+      playerIds: [ids[2], ids[0], ids[3]],
+      status: MatchStatus.finished,
+    );
+    final setup = (await MatchSetup.ofMatch(old))!;
+    expect(setup.playerIds, [ids[2], ids[0], ids[3]]);
+
+    await app.pumpPage(
+      tester,
+      CreateMatchPage(tournamentId: tournamentId, initial: setup),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('3/3'), findsOneWidget);
+    await tester.ensureVisible(find.text('إنشاء المباراة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('إنشاء المباراة'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SeatOrderDialog), findsOneWidget);
   });
 }

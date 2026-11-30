@@ -12,6 +12,8 @@ import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
 import 'package:ludo_rank/features/ludo_game/presentation/widgets/game_mode_widgets.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
+import 'package:ludo_rank/features/matches/domain/repositories/match_repository.dart';
+import 'package:ludo_rank/features/match_players/domain/repositories/match_player_repository.dart';
 import 'package:ludo_rank/features/match_players/domain/entities/match_player.dart';
 import 'package:ludo_rank/features/matches/domain/Use-cases/create_match.dart';
 import 'package:ludo_rank/features/matches/domain/services/seat_draw.dart';
@@ -23,14 +25,63 @@ import 'package:ludo_rank/features/tournaments/domain/repositories/tournament_re
 import 'package:ludo_rank/features/players/presentation/providers/player_provider.dart';
 import 'package:ludo_rank/shared/widgets/app_scaffold.dart';
 
+/// A match to start again with the same players ("نفس اللاعبين تاني").
+class MatchSetup {
+  /// In seat order.
+  final List<String> playerIds;
+  final String gameModeId;
+  final MatchLimit limit;
+
+  const MatchSetup({
+    required this.playerIds,
+    required this.gameModeId,
+    this.limit = MatchLimit.none,
+  });
+
+  /// Reads [matchId]'s players (seat order), mode and limit.
+  static Future<MatchSetup?> ofMatch(String matchId) async {
+    final match = await sl<MatchRepository>().getById(matchId);
+    if (match == null) return null;
+    final players = await sl<MatchPlayerRepository>().getMatchPlayers(matchId);
+    players.sort((a, b) => a.seat.compareTo(b.seat));
+    return MatchSetup(
+      playerIds: [for (final p in players) p.playerId],
+      gameModeId: match.gameModeId,
+      limit: match.limit,
+    );
+  }
+}
+
+/// Opens [CreateMatchPage] with [matchId]'s players already picked.
+/// Returns when that page closes.
+Future<void> openRematch(BuildContext context, String matchId) async {
+  final match = await sl<MatchRepository>().getById(matchId);
+  final setup = await MatchSetup.ofMatch(matchId);
+  if (match == null || setup == null || !context.mounted) return;
+  await Navigator.of(context).push<bool>(
+    MaterialPageRoute<bool>(
+      builder: (_) =>
+          CreateMatchPage(tournamentId: match.tournamentId, initial: setup),
+    ),
+  );
+}
+
 class CreateMatchPage extends StatefulWidget {
   final String tournamentId;
+
+  /// Players, mode and limit to start with (a rematch).
+  final MatchSetup? initial;
 
   /// Source for the seat draw. Defaults to `Random.secure()`; tests pass a
   /// seeded one.
   final Random? random;
 
-  const CreateMatchPage({super.key, required this.tournamentId, this.random});
+  const CreateMatchPage({
+    super.key,
+    required this.tournamentId,
+    this.random,
+    this.initial,
+  });
 
   @override
   State<CreateMatchPage> createState() => _CreateMatchPageState();
@@ -67,13 +118,68 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
   /// Optional length limit: off unless the organiser picks one.
   MatchLimit _limit = MatchLimit.none;
 
+  /// Finished matches each player played in this tournament (for "who
+  /// plays next"). Empty until loaded.
+  Map<String, int> _played = const {};
+
   @override
   void initState() {
     super.initState();
 
+    final initial = widget.initial;
+    if (initial != null) {
+      _playersCount = initial.playerIds.length;
+      _selectedPlayerIds.addAll(initial.playerIds);
+      _limit = initial.limit;
+    }
+
     tournamentPlayerProvider.loadPlayers(widget.tournamentId);
     playerProvider.loadPlayers();
     _loadGameModes();
+    _loadPlayedCounts();
+  }
+
+  Future<void> _loadPlayedCounts() async {
+    try {
+      final results = await sl<MatchPlayerRepository>()
+          .getFinishedTournamentMatchPlayers(widget.tournamentId);
+      final counts = <String, int>{};
+      final seen = <String>{};
+      for (final result in results) {
+        if (!seen.add('${result.matchId}:${result.playerId}')) continue;
+        counts[result.playerId] = (counts[result.playerId] ?? 0) + 1;
+      }
+      if (mounted) setState(() => _played = counts);
+    } catch (e) {
+      debugPrint('Played counts load failed: $e');
+    }
+  }
+
+  int _playedBy(String playerId) => _played[playerId] ?? 0;
+
+  /// The tournament's players, the ones who played the fewest matches
+  /// first (the list order otherwise).
+  List<T> _byLeastPlayed<T>(List<T> players, String Function(T) idOf) {
+    final order = [for (var i = 0; i < players.length; i++) i];
+    order.sort((a, b) {
+      final byPlayed = _playedBy(
+        idOf(players[a]),
+      ).compareTo(_playedBy(idOf(players[b])));
+      return byPlayed != 0 ? byPlayed : a.compareTo(b);
+    });
+    return [for (final i in order) players[i]];
+  }
+
+  /// Picks every player when the tournament has exactly as many as the
+  /// match needs, otherwise the ones who played the fewest matches.
+  void _quickPick(List<String> orderedIds) {
+    final count = _playersCount;
+    if (count == null) return;
+    setState(() {
+      _selectedPlayerIds
+        ..clear()
+        ..addAll(orderedIds.take(count));
+    });
   }
 
   Future<void> _loadGameModes() async {
@@ -95,6 +201,10 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
       _modesLoadFailed = modes == null;
       _allowedModes = modes;
       _gameMode = modes != null && modes.length == 1 ? modes.single : null;
+      final wanted = GameMode.fromId(widget.initial?.gameModeId ?? '');
+      if (_gameMode == null && wanted != null && modes != null) {
+        if (modes.contains(wanted)) _gameMode = wanted;
+      }
     });
   }
 
@@ -211,14 +321,20 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
       // so the list reloads with the match's real status. (pushReplacement
       // returned to the list immediately, while the match was still pending,
       // and a paused match then showed "start" instead of "resume".)
-      await Navigator.of(context).push<bool>(
-        MaterialPageRoute<bool>(
+      final closed = await Navigator.of(context).push<Object?>(
+        MaterialPageRoute<Object?>(
           builder: (_) =>
               MatchGamePage(matchId: match.id, playerNames: playerNames),
         ),
       );
 
       if (!mounted) return;
+      if (closed == MatchGamePage.rematch) {
+        // Same players again: they stay picked, only the seats are new.
+        setState(() => _isCreating = false);
+        await _createNewMatch();
+        return;
+      }
       Navigator.of(context).pop(true);
       return;
     } catch (e) {
@@ -263,7 +379,16 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
             );
           }
 
-          final players = tournamentPlayerProvider.players;
+          final players = _byLeastPlayed(
+            tournamentPlayerProvider.players,
+            (p) => p.playerId,
+          );
+          final fewest = players.isEmpty
+              ? 0
+              : _playedBy(players.first.playerId);
+          final someoneAhead = players.any(
+            (p) => _playedBy(p.playerId) > fewest,
+          );
 
           if (players.isEmpty) {
             return const Center(
@@ -390,14 +515,49 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
                   _StepTitle(
                     number: 4,
                     title: 'اختار $_playersCount لاعبين',
-                    trailing: Text(
-                      '${_selectedPlayerIds.length}/$_playersCount',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        color: accentInk(context),
-                        fontWeight: FontWeight.bold,
-                      ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (players.length >= _playersCount!)
+                          TextButton.icon(
+                            key: const ValueKey('quick-pick-players'),
+                            onPressed: () => _quickPick([
+                              for (final p in players) p.playerId,
+                            ]),
+                            icon: Icon(
+                              players.length == _playersCount
+                                  ? Icons.select_all_rounded
+                                  : Icons.hourglass_bottom_rounded,
+                              size: 18,
+                            ),
+                            label: Text(
+                              players.length == _playersCount
+                                  ? 'اختار الكل'
+                                  : 'الأقل لعبًا',
+                              textDirection: TextDirection.rtl,
+                            ),
+                          ),
+                        Text(
+                          '${_selectedPlayerIds.length}/$_playersCount',
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(
+                                color: accentInk(context),
+                                fontWeight: FontWeight.bold,
+                              ),
+                        ),
+                      ],
                     ),
                   ),
+
+                  if (someoneAhead) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'اللي لعبوا أقل في البطولة فوق، وعليهم علامة ⏳.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                      textDirection: TextDirection.rtl,
+                      textAlign: TextAlign.left,
+                    ),
+                  ],
 
                   const SizedBox(height: 12),
 
@@ -411,6 +571,9 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
                         _selectedPlayerIds.length >= _playersCount!;
 
                     final seat = selected ? _getSeat(playerId) : 0;
+
+                    final played = _playedBy(playerId);
+                    final behind = someoneAhead && played == fewest;
 
                     final showSeat = selected && !_drawSeats;
 
@@ -474,11 +637,11 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
                           textAlign: TextAlign.left,
                         ),
                         subtitle: Text(
-                          !selected
-                              ? 'مش مختار'
-                              : showSeat
-                              ? 'المقعد: $seat'
-                              : 'المقعد بالقرعة',
+                          [
+                            '${behind ? '⏳ ' : ''}لعب ${matchesLabel(played)}',
+                            if (selected)
+                              showSeat ? 'المقعد: $seat' : 'المقعد بالقرعة',
+                          ].join(' · '),
                           style: TextStyle(
                             color: selected ? tileColor : null,
                             fontWeight: selected

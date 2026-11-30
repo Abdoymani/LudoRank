@@ -123,8 +123,11 @@ void main() {
 
     await tester.tap(find.text('2 لاعبين'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('علي'));
-    await tester.tap(find.text('منى'));
+    for (final name in ['علي', 'منى']) {
+      await tester.ensureVisible(find.text(name));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(name));
+    }
     await tester.pump();
 
     ElevatedButton button() => tester.widget<ElevatedButton>(

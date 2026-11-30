@@ -66,6 +66,7 @@ String standingsShareText({
     };
     lines.add(
       '$medal ${nameOf(s.playerId)}: ${pointsLabel(s.points)}'
+      ' · ${matchesLabel(s.matchesPlayed)}'
       '${s.wins > 0 ? ' · ${s.wins} فوز' : ''}',
     );
   }
@@ -95,7 +96,7 @@ Future<void> showShareResultsDialog(
 }
 
 /// A preview card of the results and the two ways to share them.
-class ShareResultsDialog extends StatefulWidget {
+class ShareResultsDialog extends StatelessWidget {
   final String tournamentName;
   final bool finished;
   final int completedMatches;
@@ -112,20 +113,49 @@ class ShareResultsDialog extends StatefulWidget {
   });
 
   @override
-  State<ShareResultsDialog> createState() => _ShareResultsDialogState();
+  Widget build(BuildContext context) {
+    return ShareCardDialog(
+      text: standingsShareText(
+        tournamentName: tournamentName,
+        finished: finished,
+        completedMatches: completedMatches,
+        standings: standings,
+        nameOf: nameOf,
+      ),
+      fileName: 'ludorank-results',
+      card: ResultsShareCard(
+        tournamentName: tournamentName,
+        finished: finished,
+        completedMatches: completedMatches,
+        standings: standings,
+        nameOf: nameOf,
+      ),
+    );
+  }
 }
 
-class _ShareResultsDialogState extends State<ShareResultsDialog> {
+/// Shows [card] and shares it as a picture (with [text]) or [text] alone.
+class ShareCardDialog extends StatefulWidget {
+  final String text;
+  final Widget card;
+
+  /// The picture's file name, without the time stamp and extension.
+  final String fileName;
+
+  const ShareCardDialog({
+    super.key,
+    required this.text,
+    required this.card,
+    this.fileName = 'ludorank',
+  });
+
+  @override
+  State<ShareCardDialog> createState() => _ShareCardDialogState();
+}
+
+class _ShareCardDialogState extends State<ShareCardDialog> {
   final _cardKey = GlobalKey();
   bool _busy = false;
-
-  String get _text => standingsShareText(
-    tournamentName: widget.tournamentName,
-    finished: widget.finished,
-    completedMatches: widget.completedMatches,
-    standings: widget.standings,
-    nameOf: widget.nameOf,
-  );
 
   Future<File> _renderImage() async {
     final boundary =
@@ -135,7 +165,7 @@ class _ShareResultsDialogState extends State<ShareResultsDialog> {
     image.dispose();
     final dir = await shareImageDirectory();
     final file = File(
-      '${dir.path}/ludorank-results-${DateTime.now().millisecondsSinceEpoch}.png',
+      '${dir.path}/${widget.fileName}-${DateTime.now().millisecondsSinceEpoch}.png',
     );
     await file.writeAsBytes(bytes!.buffer.asUint8List(), flush: true);
     return file;
@@ -146,13 +176,16 @@ class _ShareResultsDialogState extends State<ShareResultsDialog> {
     setState(() => _busy = true);
     try {
       final image = withImage ? await _renderImage() : null;
-      await _shareImpl(text: _text, image: image);
+      await _shareImpl(text: widget.text, image: image);
       if (mounted) Navigator.pop(context);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(userMessage(e, 'حصلت مشكلة في مشاركة النتيجة.')),
+          content: Text(
+            userMessage(e, 'حصلت مشكلة في مشاركة النتيجة.'),
+            textDirection: TextDirection.rtl,
+          ),
         ),
       );
     } finally {
@@ -163,31 +196,22 @@ class _ShareResultsDialogState extends State<ShareResultsDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('مشاركة النتيجة'),
+      title: const Text('مشاركة النتيجة', textDirection: TextDirection.rtl),
       contentPadding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
       content: SingleChildScrollView(
-        child: RepaintBoundary(
-          key: _cardKey,
-          child: ResultsShareCard(
-            tournamentName: widget.tournamentName,
-            finished: widget.finished,
-            completedMatches: widget.completedMatches,
-            standings: widget.standings,
-            nameOf: widget.nameOf,
-          ),
-        ),
+        child: RepaintBoundary(key: _cardKey, child: widget.card),
       ),
       actions: [
         TextButton(
           key: const ValueKey('share-results-text'),
           onPressed: _busy ? null : () => _share(withImage: false),
-          child: const Text('نص بس'),
+          child: const Text('نص بس', textDirection: TextDirection.rtl),
         ),
         FilledButton.icon(
           key: const ValueKey('share-results-image'),
           onPressed: _busy ? null : () => _share(withImage: true),
           icon: const Icon(Icons.image_outlined),
-          label: const Text('صورة'),
+          label: const Text('صورة', textDirection: TextDirection.rtl),
         ),
       ],
     );
@@ -293,15 +317,27 @@ class ResultsShareCard extends StatelessWidget {
                         ),
                       ),
                       Expanded(
-                        child: Text(
-                          nameOf(s.playerId),
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              nameOf(s.playerId),
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              '${matchesLabel(s.matchesPlayed)} · '
+                              '${s.wins} فوز',
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: _muted,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                      Text(
-                        '${s.wins} فوز',
-                        style: const TextStyle(color: _muted, fontSize: 12),
                       ),
                       const SizedBox(width: 10),
                       Text(

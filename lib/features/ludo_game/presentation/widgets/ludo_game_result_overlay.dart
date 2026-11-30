@@ -24,6 +24,9 @@ class LudoGameResultOverlay extends StatefulWidget {
   final VoidCallback onRetry;
   final VoidCallback? onClose;
 
+  /// "Same players again": shown once the result is saved.
+  final VoidCallback? onRematch;
+
   final GameResult? gameResult;
   final List<MatchPlayer> matchPlayers;
 
@@ -57,6 +60,7 @@ class LudoGameResultOverlay extends StatefulWidget {
     required this.isLoading,
     required this.onRetry,
     required this.onClose,
+    this.onRematch,
     this.gameResult,
     this.matchPlayers = const <MatchPlayer>[],
     this.gamePlayers = const <LudoPlayer>[],
@@ -305,6 +309,22 @@ class _LudoGameResultOverlayState extends State<LudoGameResultOverlay>
                             ),
                           ),
                         ),
+
+                      if (isSaved && widget.onRematch != null) ...[
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            key: const ValueKey('result-rematch'),
+                            onPressed: widget.onRematch,
+                            icon: const Icon(Icons.replay_rounded),
+                            label: const Text(
+                              'نفس اللاعبين تاني',
+                              textDirection: TextDirection.rtl,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
 
                       if (isSaved && onClose != null)
                         SizedBox(
