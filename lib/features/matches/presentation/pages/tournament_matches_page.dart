@@ -221,6 +221,7 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
       MatchShareData(
         tournamentName: _tournamentName,
         matchNumber: match.matchNumber,
+        isFinal: match.isFinal,
         modeName: GameMode.fromId(match.gameModeId)?.name ?? '',
         rows: [
           for (final r in results)
@@ -1089,6 +1090,7 @@ class _FinishedPlayerResult {
 }
 
 String _matchTitle(Match match) {
+  if (match.isFinal) return 'النهائي';
   return match.matchNumber > 0
       ? 'مباراة رقم ${match.matchNumber}'
       : 'مباراة ${match.id.substring(0, 8)}';

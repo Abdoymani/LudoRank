@@ -755,5 +755,7 @@ abstract final class MatchJsonDefaults {
     'gameMode': 'fast',
     // Exports before schema 10: every match started with seat 1.
     'startingSeat': 1,
+    // Exports before schema 11 had no finals.
+    'isFinal': false,
   };
 }

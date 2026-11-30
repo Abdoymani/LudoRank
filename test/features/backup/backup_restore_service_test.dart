@@ -249,6 +249,8 @@ void main() {
 
     final matches = await live.select(live.matches).get();
     expect(matches.map((m) => m.startingSeat), [1, 1]);
+    // Exports before schema 11 had no finals.
+    expect(matches.map((m) => m.isFinal), [false, false]);
   });
 
   test('an older .db is upgraded by the normal migrations', () async {

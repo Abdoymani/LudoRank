@@ -6,6 +6,7 @@ import 'package:ludo_rank/features/match_players/domain/entities/match_player.da
 import 'package:ludo_rank/features/tournament_players/domain/repositories/tournament_player_repository.dart';
 import 'package:ludo_rank/features/tournaments/domain/services/tournament_lifecycle_service.dart';
 import '../entities/match.dart';
+import '../entities/match_status.dart';
 
 import '../repositories/match_repository.dart';
 
@@ -48,12 +49,26 @@ class CreateMatch {
         gameMode: match.gameMode,
       );
       await _ensurePlayersAreMembers(match, players);
+      if (match.isFinal) await _ensureNoOtherFinal(match);
 
       await matchRepository.create(match);
       await matchPlayerRepository.addPlayers(players);
 
       await tournamentLifecycle?.markRunning(match.tournamentId);
     });
+  }
+
+  /// One final per tournament (a cancelled one can be made again).
+  Future<void> _ensureNoOtherFinal(Match match) async {
+    final matches = await matchRepository.getTournamentMatches(
+      match.tournamentId,
+    );
+    final hasFinal = matches.any(
+      (other) => other.isFinal && other.status != MatchStatus.cancelled,
+    );
+    if (hasFinal) {
+      throw UserFacingError('البطولة دي ليها نهائي خلاص.');
+    }
   }
 
   Future<void> _ensurePlayersAreMembers(
@@ -105,6 +120,11 @@ class CreateMatch {
         'عدد اللاعبين المختارين (${players.length}) '
         'لا يطابق عدد لاعبي المباراة (${match.playersCount}).',
       );
+    }
+
+    if (match.isFinal &&
+        players.any((player) => BotPlayers.isBot(player.playerId))) {
+      throw UserFacingError('النهائي للاعبين البطولة بس، من غير كمبيوتر.');
     }
 
     if (players.every((player) => BotPlayers.isBot(player.playerId))) {

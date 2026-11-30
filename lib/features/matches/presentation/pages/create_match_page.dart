@@ -34,10 +34,14 @@ class MatchSetup {
   final String gameModeId;
   final MatchLimit limit;
 
+  /// The tournament's final (see [Match.isFinal]).
+  final bool isFinal;
+
   const MatchSetup({
     required this.playerIds,
     required this.gameModeId,
     this.limit = MatchLimit.none,
+    this.isFinal = false,
   });
 
   /// Reads [matchId]'s players (seat order), mode and limit.
@@ -310,6 +314,7 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
         gameModeId: _gameMode!.id,
         limit: _limit,
         startingSeat: seating.startingSeat,
+        isFinal: _isFinal,
       );
 
       await sl<BotPlayerStore>().ensure(_botCount);
@@ -357,7 +362,7 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
       );
 
       if (!mounted) return;
-      if (closed == MatchGamePage.rematch) {
+      if (closed == MatchGamePage.rematch && !_isFinal) {
         // Same players again: they stay picked, only the seats are new.
         setState(() => _isCreating = false);
         await _createNewMatch();
@@ -386,10 +391,12 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
     }
   }
 
+  bool get _isFinal => widget.initial?.isFinal ?? false;
+
   @override
   Widget build(BuildContext context) {
     return AppScaffold(
-      title: 'إنشاء مباراة',
+      title: _isFinal ? 'النهائي' : 'إنشاء مباراة',
       body: ListenableBuilder(
         listenable: tournamentPlayerProvider,
         builder: (context, _) {
@@ -433,6 +440,10 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (_isFinal) ...[
+                  const FinalBanner(),
+                  const SizedBox(height: 16),
+                ],
                 const _StepTitle(number: 1, title: 'عدد اللاعبين في المباراة'),
 
                 const SizedBox(height: 12),
@@ -537,7 +548,7 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
 
                 const SizedBox(height: 24),
 
-                if (_playersCount != null) ...[
+                if (_playersCount != null && !_isFinal) ...[
                   _BotCountRow(
                     count: _botCount,
                     max: _playersCount! - 1,
@@ -1144,6 +1155,39 @@ class _BotCountRow extends StatelessWidget {
             key: const ValueKey('bot-count-plus'),
             onPressed: count < max ? () => onChanged(count + 1) : null,
             icon: const Icon(Icons.add_circle_outline),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Says what the final is, on the page that creates it.
+class FinalBanner extends StatelessWidget {
+  const FinalBanner({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    const gold = Color(0xFFE0A526);
+    return Container(
+      key: const ValueKey('final-banner'),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: gold.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: gold.withValues(alpha: 0.5)),
+      ),
+      child: const Row(
+        children: [
+          Icon(Icons.emoji_events_rounded, color: gold),
+          SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'دي مباراة النهائي: اللي يكسبها هو بطل البطولة، '
+              'ونقطها مش بتتزود على الترتيب.',
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
+            ),
           ),
         ],
       ),

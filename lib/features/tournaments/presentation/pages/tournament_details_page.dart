@@ -10,6 +10,8 @@ import 'package:uuid/uuid.dart';
 import 'package:ludo_rank/features/ludo_game/presentation/widgets/game_mode_widgets.dart';
 import 'package:ludo_rank/shared/widgets/app_ui.dart';
 import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
+import 'package:ludo_rank/features/matches/presentation/pages/create_match_page.dart';
+import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
 import 'package:ludo_rank/features/matches/presentation/pages/tournament_matches_page.dart';
 import 'package:ludo_rank/features/players/presentation/providers/player_provider.dart';
 import 'package:ludo_rank/features/tournament_players/domain/entities/tournament_player.dart';
@@ -298,6 +300,7 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
                   completedMatches: snapshot.completedMatches,
                   standings: snapshot.standings,
                   nameOf: playerProvider.getPlayerName,
+                  finalWinnerId: snapshot.finalWinnerId,
                 ),
         );
       },
@@ -445,6 +448,184 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
     await tournamentProvider.loadTournament(widget.tournamentId);
     if (!mounted) return;
     await Future.wait([_loadStandings(), _loadPermissions()]);
+  }
+
+  /// Players at the top of the standings who played, in order.
+  List<TournamentStanding> _ranked() => [
+    for (final standing
+        in standingsProvider.snapshot?.standings ??
+            const <TournamentStanding>[])
+      if (standing.matchesPlayed > 0) standing,
+  ];
+
+  String _nameOf(String playerId) => playerProvider.getPlayerName(playerId);
+
+  Future<void> _createFinal() async {
+    final ranked = _ranked();
+    final tournament = tournamentProvider.currentTournament;
+    if (ranked.length < 2 || tournament == null) return;
+
+    final size = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text(
+          'نهائي بين مين؟',
+          textDirection: TextDirection.rtl,
+          textAlign: TextAlign.left,
+        ),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+            child: Text(
+              'اللي يكسب النهائي هو بطل البطولة. '
+              'نقط النهائي مش بتتزود على الترتيب.',
+              style: Theme.of(dialogContext).textTheme.bodySmall,
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
+            ),
+          ),
+          for (final count in [2, 4])
+            if (ranked.length >= count)
+              SimpleDialogOption(
+                key: ValueKey('final-top-$count'),
+                onPressed: () => Navigator.pop(dialogContext, count),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'أول $count',
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                      textDirection: TextDirection.rtl,
+                      textAlign: TextAlign.left,
+                    ),
+                    Text(
+                      ranked
+                          .take(count)
+                          .map((s) => _nameOf(s.playerId))
+                          .join('، '),
+                      textDirection: TextDirection.rtl,
+                      textAlign: TextAlign.left,
+                    ),
+                    if (ranked.length > count &&
+                        ranked[count - 1].points == ranked[count].points)
+                      Text(
+                        'فيه تعادل على المركز $count مع '
+                        '${_nameOf(ranked[count].playerId)}: '
+                        'تقدر تغيّر اللاعبين في الصفحة الجاية.',
+                        style: TextStyle(
+                          color: Theme.of(dialogContext).colorScheme.error,
+                          fontSize: 12,
+                        ),
+                        textDirection: TextDirection.rtl,
+                        textAlign: TextAlign.left,
+                      ),
+                  ],
+                ),
+              ),
+        ],
+      ),
+    );
+    if (size == null || !mounted) return;
+
+    final modes = tournament.gameModes.toList()
+      ..sort((a, b) => a.index.compareTo(b.index));
+    await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CreateMatchPage(
+          tournamentId: widget.tournamentId,
+          initial: MatchSetup(
+            playerIds: [for (final s in ranked.take(size)) s.playerId],
+            gameModeId: modes.first.id,
+            isFinal: true,
+          ),
+        ),
+      ),
+    );
+    if (!mounted) return;
+    await tournamentProvider.loadTournament(widget.tournamentId);
+    if (!mounted) return;
+    await Future.wait([_loadStandings(), _loadPermissions()]);
+  }
+
+  /// The final: a button to make it, or where it stands, or the champion.
+  Widget _buildFinalSection() {
+    return ListenableBuilder(
+      listenable: Listenable.merge([tournamentProvider, standingsProvider]),
+      builder: (context, _) {
+        final snapshot = standingsProvider.snapshot;
+        final status = tournamentProvider.currentTournament?.status;
+        if (snapshot == null) return const SizedBox.shrink();
+        final finalMatch = snapshot.finalMatch;
+        final winner = snapshot.finalWinnerId;
+        const gold = Color(0xFFE0A526);
+
+        if (finalMatch != null) {
+          final done = finalMatch.status == MatchStatus.finished;
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: Container(
+              key: const ValueKey('tournament-final'),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: gold.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: gold.withValues(alpha: 0.55)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.emoji_events_rounded, color: gold, size: 32),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          done && winner != null
+                              ? 'بطل البطولة: ${_nameOf(winner)}'
+                              : 'النهائي',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 16,
+                          ),
+                          textDirection: TextDirection.rtl,
+                          textAlign: TextAlign.left,
+                        ),
+                        Text(
+                          done
+                              ? 'كسب النهائي'
+                              : 'اتعمل ولسه ما خلصش، العبوه من المباريات.',
+                          style: Theme.of(context).textTheme.bodySmall,
+                          textDirection: TextDirection.rtl,
+                          textAlign: TextAlign.left,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
+        if (status != TournamentStatus.running || _ranked().length < 2) {
+          return const SizedBox.shrink();
+        }
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: OutlinedButton.icon(
+            key: const ValueKey('create-final'),
+            onPressed: _createFinal,
+            icon: const Icon(Icons.emoji_events_outlined, color: gold),
+            label: const Text(
+              'اعمل نهائي (اختياري)',
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
+            ),
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _finishTournament() async {
@@ -1106,6 +1287,8 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
             // الأزرار موجودة مباشرة بعد الهيدر والإحصائيات.
             _buildActionButtons(),
             const SizedBox(height: 16),
+
+            _buildFinalSection(),
 
             _buildStandingsSection(),
             const SizedBox(height: 12),
