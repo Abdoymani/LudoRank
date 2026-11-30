@@ -351,13 +351,17 @@ class _LimitLayer extends StatelessWidget {
       right: 0,
       child: IgnorePointer(
         child: Center(
-          child: ValueListenableBuilder<int>(
-            valueListenable: seconds,
-            builder: (context, played, _) => MatchLimitChip(
-              limit: limit,
-              roundsPlayed: rounds,
-              playSeconds: played,
-              lastTurn: lastTurn,
+          // Its own layer: the clock ticking every second must not repaint
+          // the board under it.
+          child: RepaintBoundary(
+            child: ValueListenableBuilder<int>(
+              valueListenable: seconds,
+              builder: (context, played, _) => MatchLimitChip(
+                limit: limit,
+                roundsPlayed: rounds,
+                playSeconds: played,
+                lastTurn: lastTurn,
+              ),
             ),
           ),
         ),

@@ -289,7 +289,18 @@ class MatchGameProvider extends ChangeNotifier {
     if (session == null) return const <MoveOption>[];
 
     final engineState = session.engine.state;
-    if (!identical(engineState, _movesCacheState)) {
+    final cached = _movesCacheState;
+    // The play clock replaces the state every second without touching the
+    // board or the turn: keep the same list then.
+    final sameBoard =
+        cached != null &&
+        identical(cached.players, engineState.players) &&
+        identical(cached.turnState, engineState.turnState) &&
+        cached.currentPlayerIndex == engineState.currentPlayerIndex &&
+        cached.isFinished == engineState.isFinished;
+    if (sameBoard) {
+      _movesCacheState = engineState;
+    } else if (!identical(engineState, cached)) {
       _movesCacheState = engineState;
       _movesCache = List<MoveOption>.unmodifiable(
         session.engine.getValidMoves(),
@@ -612,9 +623,8 @@ class MatchGameProvider extends ChangeNotifier {
 
       // The match may have been left right after a roll with only one legal
       // move; restore the automatic move so the board doesn't look frozen.
-      final moves = availableMoves;
-      if (turnState?.isPlaying == true && moves.length == 1) {
-        _pendingAutoMove = moves.single;
+      if (turnState?.isPlaying == true) {
+        _pendingAutoMove = restoredSession.engine.automaticMove();
       }
     } catch (e) {
       _session = null;
@@ -700,10 +710,9 @@ class MatchGameProvider extends ChangeNotifier {
       }
 
       // الحركة الوحيدة تتنفذ تلقائيًا، لكن بعد ما اللاعب يشوف النرد.
-      final legalMoves = availableMoves;
       final stateAfterRoll = currentSession.engine.state;
-      final autoMove = turnState?.isPlaying == true && legalMoves.length == 1
-          ? legalMoves.single
+      final autoMove = turnState?.isPlaying == true
+          ? currentSession.engine.automaticMove()
           : null;
       final autoDelay = _autoMoveDelayAfterRoll;
 
@@ -992,10 +1001,9 @@ class MatchGameProvider extends ChangeNotifier {
 
       // The turn goes on (e.g. 6 then 3, the 6 was played) and the rest
       // has a single legal move: play it automatically, like after a roll.
-      final legalMoves = availableMoves;
       final stateAfterMove = currentSession.engine.state;
-      final autoMove = turnState?.isPlaying == true && legalMoves.length == 1
-          ? legalMoves.single
+      final autoMove = turnState?.isPlaying == true
+          ? currentSession.engine.automaticMove()
           : null;
 
       if (autoMove != null && autoMoveDelay == Duration.zero) {
@@ -1258,13 +1266,22 @@ class MatchGameProvider extends ChangeNotifier {
     await Future<void>.delayed(delay);
     if (!_disposed &&
         identical(_session, session) &&
-        identical(session.engine.state, expectedState) &&
+        _samePosition(session.engine.state, expectedState) &&
         _pendingAutoMove == null &&
         !isSnapshotSaveBlocked) {
       _pendingAutoMove = move;
       notifyListeners();
     }
   }
+
+  /// Same board and turn. The play clock of a time limit changes the
+  /// state every second, and that alone must not cancel the automatic move.
+  static bool _samePosition(LudoGameState a, LudoGameState b) =>
+      identical(a, b) ||
+      (a.turnState == b.turnState &&
+          listEquals(a.players, b.players) &&
+          a.currentPlayerIndex == b.currentPlayerIndex &&
+          a.isFinished == b.isFinished);
 
   Future<void> _trackSave(Future<void> save) {
     _pendingSave = save;

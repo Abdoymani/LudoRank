@@ -204,7 +204,9 @@ class LudoGameState extends Equatable {
     bool? endedByLimit,
   }) {
     return LudoGameState(
-      players: List.unmodifiable(players ?? this.players),
+      // Unchanged players keep the same list, so a change elsewhere (the
+      // play clock) does not look like a board change.
+      players: players == null ? this.players : List.unmodifiable(players),
       currentPlayerIndex: currentPlayerIndex ?? this.currentPlayerIndex,
       turnState: turnState ?? this.turnState,
       isStarted: isStarted ?? this.isStarted,

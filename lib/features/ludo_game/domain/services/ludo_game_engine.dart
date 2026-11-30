@@ -366,6 +366,95 @@ class LudoGameEngine {
   }
 
   // ============================================================
+  // AUTOMATIC MOVE
+  // ============================================================
+
+  /// Most positions explored before giving up (the player then chooses).
+  static const int _automaticMoveBudget = 300;
+
+  /// The move to play without asking, or null when the player has a real
+  /// choice.
+  ///
+  /// Not only when there is one legal move: also when every legal move
+  /// ends the turn in the same position. That covers tokens that are the
+  /// same for the rules (several at home after a 6, two on one square)
+  /// and one token with two rolls whose order changes nothing (6 then 3
+  /// with no capture or blocked step on the way).
+  MoveOption? automaticMove() {
+    final moves = getValidMoves();
+    if (moves.isEmpty) return null;
+    if (moves.length == 1) return moves.single;
+
+    final outcomes = <String>{};
+    var budget = _automaticMoveBudget;
+
+    // False when the search gave up or found two outcomes.
+    bool explore(LudoGameState state) {
+      final engine = LudoGameEngine(initialState: state, random: _random);
+      final seen = <String>{};
+      for (final move in engine.getValidMoves()) {
+        // Moves that are the same for the rules lead to the same place.
+        if (!seen.add(engine._moveKey(move))) continue;
+        if (--budget < 0) return false;
+
+        final branch = LudoGameEngine(initialState: state, random: _random)
+          ..executeMove(move);
+        final after = branch.state;
+        final sameTurn =
+            !after.isFinished &&
+            after.currentPlayerIndex == state.currentPlayerIndex &&
+            after.turnState.phase == TurnPhase.playing &&
+            branch.getValidMoves().isNotEmpty;
+
+        if (sameTurn) {
+          if (!explore(after)) return false;
+        } else {
+          outcomes.add(_outcomeOf(after));
+        }
+        if (outcomes.length > 1) return false;
+      }
+      return true;
+    }
+
+    return explore(_state) && outcomes.length == 1 ? moves.first : null;
+  }
+
+  /// What makes two moves the same for the rules: the kind of move, where
+  /// the token stands, and the roll's value.
+  String _moveKey(MoveOption move) {
+    final player = _state.currentPlayer;
+    final tokenId = switch (move) {
+      MoveToken(:final tokenId) => tokenId,
+      ExitToken(:final tokenId) => tokenId,
+    };
+    final token = player.tokens.firstWhere((t) => t.id == tokenId);
+    final roll = _state.turnState.availableRolls.rolls
+        .firstWhere((r) => r.sequence == move.rollSequence)
+        .value;
+    final kind = move is ExitToken ? 'exit' : 'move';
+    return '$kind:${token.state.name}:${token.positionInPath}:$roll';
+  }
+
+  /// The position at the end of a turn, with tokens of one player taken
+  /// as interchangeable.
+  static String _outcomeOf(LudoGameState state) {
+    final buffer = StringBuffer()
+      ..write(state.currentPlayerIndex)
+      ..write('|${state.isFinished}|${state.turnState.phase.name}|')
+      ..write(
+        state.turnState.availableRolls.rolls.map((r) => r.value).join(','),
+      )
+      ..write('|${state.finishedPlayerIds.join(',')}');
+    for (final player in state.players) {
+      final tokens = [
+        for (final t in player.tokens) '${t.state.name}:${t.positionInPath}',
+      ]..sort();
+      buffer.write('|${player.playerId}:${player.captureCount}:$tokens');
+    }
+    return buffer.toString();
+  }
+
+  // ============================================================
   // GET MOVE DESTINATION
   // ============================================================
   Position? getMoveDestination(MoveOption move) {

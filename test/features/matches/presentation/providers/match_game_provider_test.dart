@@ -232,7 +232,9 @@ void main() {
       // تنظيف اختيارات الواجهة القديمة.
       expect(provider.selectedTokenId, isNull);
       expect(provider.selectedRollSequence, isNull);
-      expect(provider.pendingAutoMove, isNull);
+      // A 6 with every token at home: any exit is the same, so the
+      // automatic move is offered again.
+      expect(provider.pendingAutoMove, isA<ExitToken>());
       expect(provider.isAutoMoveExecuting, isFalse);
 
       // التأكد من استدعاء resumeMatch فقط دون بدء مباراة جديدة.
