@@ -13,12 +13,17 @@ class TournamentTitle {
   final String tournamentName;
 
   /// Usually one player; several only when they are level on everything.
+  /// The final's winner when the tournament had one.
   final List<String> championIds;
+
+  /// Set when the champion won the tournament's final.
+  final String? finalWinnerId;
 
   const TournamentTitle({
     required this.tournamentId,
     required this.tournamentName,
     required this.championIds,
+    this.finalWinnerId,
   });
 }
 
@@ -100,7 +105,8 @@ class HonoursService {
 
   /// Every finished tournament with its champion(s), newest first.
   ///
-  /// The champion is the top of the standings (total points, then the
+  /// The champion is the winner of the tournament's final when it had
+  /// one, else the top of the standings (total points, then the
   /// tie-breakers), exactly what the tournament page shows.
   Future<List<TournamentTitle>> titles() async {
     final tournaments = await _db
@@ -132,7 +138,8 @@ class HonoursService {
         .customSelect(
           'SELECT mp.id AS id, mp.match_id AS match_id, '
           'mp.player_id AS player_id, mp.seat AS seat, mp.rank AS rank, '
-          'mp.points AS points, m.tournament_id AS t '
+          'mp.points AS points, m.tournament_id AS t, '
+          'm.is_final AS is_final '
           'FROM match_players mp '
           'JOIN matches m ON m.id = mp.match_id '
           'JOIN tournaments t ON t.id = m.tournament_id '
@@ -141,6 +148,7 @@ class HonoursService {
         )
         .get();
     final resultsOf = <String, List<MatchPlayer>>{};
+    final finalWinner = <String, String>{};
     final matchesOf = <String, Map<String, Match>>{};
     final epoch = DateTime.fromMillisecondsSinceEpoch(0);
     for (final row in results) {
@@ -159,7 +167,12 @@ class HonoursService {
               finished: true,
             ),
           );
+      final isFinal = row.read<bool>('is_final');
+      if (isFinal && row.read<int?>('rank') == 1) {
+        finalWinner[tournamentId] = row.read<String>('player_id');
+      }
       matchesOf.putIfAbsent(tournamentId, () => {})[matchId] = Match(
+        isFinal: isFinal,
         id: matchId,
         tournamentId: tournamentId,
         playersCount: 0,
@@ -174,11 +187,15 @@ class HonoursService {
         TournamentTitle(
           tournamentId: row.read<String>('id'),
           tournamentName: row.read<String>('name'),
-          championIds: _champions(
-            participants: membersOf[row.read<String>('id')] ?? const [],
-            matches: matchesOf[row.read<String>('id')]?.values.toList() ?? [],
-            results: resultsOf[row.read<String>('id')] ?? const [],
-          ),
+          finalWinnerId: finalWinner[row.read<String>('id')],
+          championIds: finalWinner.containsKey(row.read<String>('id'))
+              ? [finalWinner[row.read<String>('id')]!]
+              : _champions(
+                  participants: membersOf[row.read<String>('id')] ?? const [],
+                  matches:
+                      matchesOf[row.read<String>('id')]?.values.toList() ?? [],
+                  results: resultsOf[row.read<String>('id')] ?? const [],
+                ),
         ),
     ];
   }

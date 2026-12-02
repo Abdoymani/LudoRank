@@ -64,6 +64,14 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
     return status == null || TournamentStatusTransitions.isOpen(status);
   }
 
+  /// A regular match can be added (no final made yet: the final closes
+  /// regular play).
+  bool get _canCreateRegularMatches =>
+      _canCreateMatches &&
+      !matchProvider.matches.any(
+        (match) => match.isFinal && match.status != MatchStatus.cancelled,
+      );
+
   @override
   void initState() {
     super.initState();
@@ -224,6 +232,7 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
       MatchShareData(
         tournamentName: _tournamentName,
         matchNumber: match.matchNumber,
+        isFinal: match.isFinal,
         modeName: GameMode.fromId(match.gameModeId)?.name ?? '',
         rows: [
           for (final r in results)
@@ -447,17 +456,20 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
   Widget build(BuildContext context) {
     return AppScaffold(
       title: 'مباريات البطولة',
-      floatingActionButton: _canCreateMatches
-          ? FloatingActionButton.extended(
-              onPressed: _createNewMatch,
-              icon: const Icon(Icons.add),
-              label: const Text(
-                'مباراة جديدة',
-                textDirection: TextDirection.rtl,
-                textAlign: TextAlign.left,
-              ),
-            )
-          : null,
+      floatingActionButton: ListenableBuilder(
+        listenable: matchProvider,
+        builder: (context, _) => _canCreateRegularMatches
+            ? FloatingActionButton.extended(
+                onPressed: _createNewMatch,
+                icon: const Icon(Icons.add),
+                label: const Text(
+                  'مباراة جديدة',
+                  textDirection: TextDirection.rtl,
+                  textAlign: TextAlign.left,
+                ),
+              )
+            : const SizedBox.shrink(),
+      ),
       body: ListenableBuilder(
         listenable: matchProvider,
         builder: (context, _) {
@@ -1124,6 +1136,7 @@ class _FinishedPlayerResult {
 }
 
 String _matchTitle(Match match) {
+  if (match.isFinal) return 'النهائي';
   return match.matchNumber > 0
       ? 'مباراة رقم ${match.matchNumber}'
       : 'مباراة ${match.id.substring(0, 8)}';

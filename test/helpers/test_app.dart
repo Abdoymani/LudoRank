@@ -130,6 +130,7 @@ class TestApp {
     MatchStatus status = MatchStatus.pending,
     DateTime? updatedAt,
     GameMode gameMode = GameMode.fast,
+    bool isFinal = false,
   }) async {
     final id = _nextId('m');
     final time = updatedAt ?? DateTime(2026, 1, 2);
@@ -142,6 +143,7 @@ class TestApp {
         createdAt: time,
         updatedAt: time,
         gameModeId: gameMode.id,
+        isFinal: isFinal,
       ),
     );
     await sl<MatchPlayerRepository>().addPlayers([

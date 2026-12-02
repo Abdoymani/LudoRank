@@ -190,6 +190,7 @@ Future<void> initDependencies({
   sl.registerLazySingleton<MatchGameService>(
     () => MatchGameService(
       recordRepository: sl<MatchRecordRepository>(),
+      tournamentLifecycle: sl<TournamentLifecycleService>(),
       matchRepository: sl<MatchRepository>(),
       matchPlayerRepository: sl<MatchPlayerRepository>(),
       gameStateRepository: sl<MatchGameStateRepository>(),

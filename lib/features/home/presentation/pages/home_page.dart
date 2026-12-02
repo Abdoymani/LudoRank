@@ -36,9 +36,22 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _reload();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      await _reload();
+      await _weeklyBackup();
     });
+  }
+
+  /// Saves the weekly copy on the device when one is due.
+  Future<void> _weeklyBackup() async {
+    if (!sl.isRegistered<BackupRestoreService>()) return;
+    try {
+      final file = await sl<BackupRestoreService>().weeklyBackupIfDue();
+      if (file != null) debugPrint('Weekly backup saved: ${file.path}');
+    } catch (e) {
+      debugPrint('Weekly backup failed: $e');
+    }
   }
 
   HonoursBoard? _honours;

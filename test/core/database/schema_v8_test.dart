@@ -116,6 +116,40 @@ void main() {
     final match = await db.select(db.matches).getSingle();
     expect(match.startingSeat, 1);
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 10);
+    expect(version.read<int>('user_version'), db.schemaVersion);
   });
+
+  test(
+    'schema 10 -> 11 adds the final flag; no old match is a final',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('ludorank_v11_');
+      addTearDown(() => dir.delete(recursive: true));
+      final path = '${dir.path}/app.db';
+
+      final fresh = AppDatabase.forTesting(NativeDatabase(File(path)));
+      await fresh.customSelect('SELECT 1').get();
+      await fresh.close();
+      final raw = sqlite.sqlite3.open(path);
+      raw.execute('ALTER TABLE matches DROP COLUMN is_final');
+      raw.execute(
+        "INSERT INTO tournaments (id, name, status, created_at, updated_at) "
+        "VALUES ('t1', 'كأس', 'running', 0, 0)",
+      );
+      raw.execute(
+        "INSERT INTO matches (id, tournament_id, match_number, status, "
+        "created_at, updated_at, players_count) "
+        "VALUES ('m1', 't1', 1, 'finished', 0, 0, 2)",
+      );
+      raw.execute('PRAGMA user_version = 10');
+      raw.close();
+
+      final db = AppDatabase.forTesting(NativeDatabase(File(path)));
+      addTearDown(db.close);
+
+      final match = await db.select(db.matches).getSingle();
+      expect(match.isFinal, isFalse);
+      final version = await db.customSelect('PRAGMA user_version').getSingle();
+      expect(version.read<int>('user_version'), 11);
+    },
+  );
 }

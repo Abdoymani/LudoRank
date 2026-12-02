@@ -34,6 +34,9 @@ class MatchShareData {
   final String? length;
   final bool endedByLimit;
 
+  /// The tournament's final: its winner is the champion.
+  final bool isFinal;
+
   const MatchShareData({
     required this.tournamentName,
     required this.matchNumber,
@@ -41,9 +44,14 @@ class MatchShareData {
     required this.rows,
     this.length,
     this.endedByLimit = false,
+    this.isFinal = false,
   });
 
-  String get title => matchNumber > 0 ? 'مباراة رقم $matchNumber' : 'مباراة';
+  String get title => isFinal
+      ? 'النهائي'
+      : matchNumber > 0
+      ? 'مباراة رقم $matchNumber'
+      : 'مباراة';
 }
 
 /// The result as plain text, ready for a chat.
@@ -133,7 +141,9 @@ class MatchShareCard extends StatelessWidget {
               if (winner != null) ...[
                 const SizedBox(height: 6),
                 Text(
-                  'الكسبان: ${winner.name}',
+                  data.isFinal
+                      ? 'بطل البطولة: ${winner.name}'
+                      : 'الكسبان: ${winner.name}',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     color: _gold,

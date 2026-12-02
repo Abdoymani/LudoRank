@@ -45,9 +45,12 @@ String standingsShareText({
   required int completedMatches,
   required List<TournamentStanding> standings,
   required String Function(String playerId) nameOf,
+  String? finalWinnerId,
 }) {
   final lines = <String>['🏆 $tournamentName'];
-  if (finished && standings.isNotEmpty) {
+  if (finalWinnerId != null) {
+    lines.add('البطل: ${nameOf(finalWinnerId)} (كسب النهائي)');
+  } else if (finished && standings.isNotEmpty) {
     final champions = standings.where((s) => s.position == 1).toList();
     lines.add(
       '${champions.length > 1 ? 'الأبطال' : 'البطل'}: '
@@ -85,6 +88,7 @@ Future<void> showShareResultsDialog(
   required int completedMatches,
   required List<TournamentStanding> standings,
   required String Function(String playerId) nameOf,
+  String? finalWinnerId,
 }) {
   return showDialog<void>(
     context: context,
@@ -94,6 +98,7 @@ Future<void> showShareResultsDialog(
       completedMatches: completedMatches,
       standings: standings,
       nameOf: nameOf,
+      finalWinnerId: finalWinnerId,
     ),
   );
 }
@@ -106,6 +111,9 @@ class ShareResultsDialog extends StatelessWidget {
   final List<TournamentStanding> standings;
   final String Function(String playerId) nameOf;
 
+  /// The final's winner: the champion, whatever the standings say.
+  final String? finalWinnerId;
+
   const ShareResultsDialog({
     super.key,
     required this.tournamentName,
@@ -113,6 +121,7 @@ class ShareResultsDialog extends StatelessWidget {
     required this.completedMatches,
     required this.standings,
     required this.nameOf,
+    this.finalWinnerId,
   });
 
   @override
@@ -124,6 +133,7 @@ class ShareResultsDialog extends StatelessWidget {
         completedMatches: completedMatches,
         standings: standings,
         nameOf: nameOf,
+        finalWinnerId: finalWinnerId,
       ),
       fileName: 'ludorank-results',
       card: ResultsShareCard(
@@ -132,6 +142,7 @@ class ShareResultsDialog extends StatelessWidget {
         completedMatches: completedMatches,
         standings: standings,
         nameOf: nameOf,
+        finalWinnerId: finalWinnerId,
       ),
     );
   }
@@ -231,6 +242,7 @@ class ResultsShareCard extends StatelessWidget {
   final int completedMatches;
   final List<TournamentStanding> standings;
   final String Function(String playerId) nameOf;
+  final String? finalWinnerId;
 
   const ResultsShareCard({
     super.key,
@@ -239,6 +251,7 @@ class ResultsShareCard extends StatelessWidget {
     required this.completedMatches,
     required this.standings,
     required this.nameOf,
+    this.finalWinnerId,
   });
 
   static const _background = Color(0xFF1F1A26);
@@ -248,7 +261,9 @@ class ResultsShareCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final champion = finished && standings.isNotEmpty ? standings.first : null;
+    final championId =
+        finalWinnerId ??
+        (finished && standings.isNotEmpty ? standings.first.playerId : null);
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Container(
@@ -275,10 +290,12 @@ class ResultsShareCard extends StatelessWidget {
                   fontWeight: FontWeight.w900,
                 ),
               ),
-              if (champion != null) ...[
+              if (championId != null) ...[
                 const SizedBox(height: 4),
                 Text(
-                  'البطل: ${nameOf(champion.playerId)}',
+                  finalWinnerId != null
+                      ? 'البطل: ${nameOf(championId)} (كسب النهائي)'
+                      : 'البطل: ${nameOf(championId)}',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     color: _gold,
