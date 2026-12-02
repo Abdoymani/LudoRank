@@ -39,10 +39,25 @@ void main() {
     );
   }
 
+  /// Unticks the players filled in when the count was chosen.
+  Future<void> clearPicks(WidgetTester tester) async {
+    while (true) {
+      final ticked = find.byWidgetPredicate(
+        (w) => w is CheckboxListTile && w.value == true,
+      );
+      if (ticked.evaluate().isEmpty) return;
+      await tester.ensureVisible(ticked.first);
+      await tester.pumpAndSettle();
+      await tester.tap(ticked.first);
+      await tester.pump();
+    }
+  }
+
   /// Picks 3 players (علي, منى, سارة in that order).
   Future<List<String>> pickThree(WidgetTester tester) async {
     await tester.tap(find.text('3 لاعبين'));
     await tester.pumpAndSettle();
+    await clearPicks(tester);
     final picked = names.keys.take(3).toList();
     for (final id in picked) {
       await tester.ensureVisible(find.text(names[id]!));
@@ -280,6 +295,18 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('2 لاعبين'));
     await tester.pumpAndSettle();
+    // Choosing the count fills the seats with the least-played players.
+    expect(find.text('2/2'), findsOneWidget);
+    expect(
+      [
+        for (final t in tester.widgetList<CheckboxListTile>(
+          find.byType(CheckboxListTile),
+        ))
+          t.value,
+      ],
+      [true, true, false, false],
+    );
+    await clearPicks(tester);
 
     double y(String name) => tester.getTopLeft(find.text(name)).dy;
     // كريم (0) above منى and سارة (1) above علي (2).
@@ -306,6 +333,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('4 لاعبين'));
     await tester.pumpAndSettle();
+    // Everyone is picked as soon as the count is chosen.
+    expect(find.text('4/4'), findsOneWidget);
+    await clearPicks(tester);
+    expect(find.text('0/4'), findsOneWidget);
     expect(find.text('اختار الكل'), findsOneWidget);
     await tester.tap(find.text('اختار الكل'));
     await tester.pumpAndSettle();

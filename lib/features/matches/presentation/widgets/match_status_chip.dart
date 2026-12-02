@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 
 import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
 
@@ -44,7 +45,7 @@ class MatchStatusChip extends StatelessWidget {
           fontSize: 12,
           fontWeight: FontWeight.w600,
         ),
-        textDirection: TextDirection.rtl,
+        textDirection: textDirectionOf(status.title),
         textAlign: TextAlign.left,
       ),
     );

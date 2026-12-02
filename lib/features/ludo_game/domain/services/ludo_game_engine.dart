@@ -1462,9 +1462,10 @@ class LudoGameEngine {
     _lastMoveEarnedHomeBonus = false;
   }
 
-  /// How far [player] got: tokens home first, then the distance of their
-  /// best tokens (as many as the mode needs to finish). Higher is better.
-  (int, int) progressOf(LudoPlayer player) {
+  /// How far [player] got: tokens home first, then (Hunter) how many home
+  /// locks they have open, then the distance of their best tokens (as many
+  /// as the mode needs to finish). Higher is better.
+  (int, int, int) progressOf(LudoPlayer player) {
     final distances =
         player.tokens
             .map(
@@ -1479,7 +1480,21 @@ class LudoGameEngine {
     final best = distances
         .take(_state.rules.tokensToFinish)
         .fold<int>(0, (sum, d) => sum + d);
-    return (_state.finishedTokensOf(player), best);
+    return (_state.finishedTokensOf(player), openLocksOf(player), best);
+  }
+
+  /// Hunter: home locks [player] has open now (0, 1 or 2). Other modes
+  /// never close a lock again, so this is 0 there and does not rank.
+  int openLocksOf(LudoPlayer player) {
+    final rules = _state.rules;
+    if (!rules.loseCaptureWhenCaptured) return 0;
+    var open = 0;
+    if (rules.capturesToOpenHomeLane > 0 &&
+        rules.homeLaneOpen(player.captureCount)) {
+      open++;
+    }
+    if (rules.hasFinishLock && rules.finishOpen(player.captureCount)) open++;
+    return open;
   }
 
   // ============================================================
@@ -1623,6 +1638,7 @@ class LudoGameEngine {
           final pb = progressOf(b);
           if (pa.$1 != pb.$1) return pb.$1.compareTo(pa.$1);
           if (pa.$2 != pb.$2) return pb.$2.compareTo(pa.$2);
+          if (pa.$3 != pb.$3) return pb.$3.compareTo(pa.$3);
           return a.seat.compareTo(b.seat);
         });
       }

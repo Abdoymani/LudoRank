@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 
 import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
 import 'package:ludo_rank/features/home/domain/entities/dashboard_summary.dart';
@@ -20,7 +21,7 @@ Future<void> resumeMatch(BuildContext context, MatchOverview match) async {
         SnackBar(
           content: Text(
             message,
-            textDirection: TextDirection.rtl,
+            textDirection: textDirectionOf(message),
             textAlign: TextAlign.left,
           ),
         ),

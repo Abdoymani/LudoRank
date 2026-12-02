@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 
 class AppErrorWidget extends StatelessWidget {
   final String message;
@@ -33,7 +34,7 @@ class AppErrorWidget extends StatelessWidget {
               message,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium,
-              textDirection: TextDirection.rtl,
+              textDirection: textDirectionOf(message),
             ),
 
             if (onRetry != null) ...[
