@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 
 import 'package:ludo_rank/core/audio/game_sound.dart';
 import 'package:ludo_rank/core/audio/sound_controller.dart';
@@ -430,7 +431,7 @@ class _ResultRow extends StatelessWidget {
                 color: Colors.white,
               ),
               overflow: TextOverflow.ellipsis,
-              textDirection: TextDirection.rtl,
+              textDirection: textDirectionOf(displayName),
               textAlign: TextAlign.left,
             ),
           ),
@@ -446,7 +447,7 @@ class _ResultRow extends StatelessWidget {
               fontWeight: FontWeight.w800,
               color: playerColor,
             ),
-            textDirection: TextDirection.rtl,
+            textDirection: textDirectionOf(pointsLabel(player.points)),
             textAlign: TextAlign.left,
           ),
         ],
@@ -567,7 +568,7 @@ class _EngineResultRow extends StatelessWidget {
                 color: Colors.white,
               ),
               overflow: TextOverflow.ellipsis,
-              textDirection: TextDirection.rtl,
+              textDirection: textDirectionOf(displayName),
               textAlign: TextAlign.left,
             ),
           ),

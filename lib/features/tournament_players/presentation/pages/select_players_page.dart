@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 import 'package:provider/provider.dart';
 
 import 'package:ludo_rank/shared/widgets/app_scaffold.dart';
@@ -90,13 +91,13 @@ class _SelectPlayersPageState extends State<SelectPlayersPage> {
 
                 title: Text(
                   player.name,
-                  textDirection: TextDirection.rtl,
+                  textDirection: textDirectionOf(player.name),
                   textAlign: TextAlign.left,
                 ),
 
                 subtitle: Text(
                   player.nickname ?? "",
-                  textDirection: TextDirection.rtl,
+                  textDirection: textDirectionOf(player.nickname ?? ""),
                   textAlign: TextAlign.left,
                 ),
 

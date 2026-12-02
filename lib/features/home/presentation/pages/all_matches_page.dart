@@ -115,7 +115,7 @@ class _AllMatchesPageState extends State<AllMatchesPage> {
               title: Text(
                 match.title,
                 style: const TextStyle(fontWeight: FontWeight.bold),
-                textDirection: TextDirection.rtl,
+                textDirection: textDirectionOf(match.title),
                 textAlign: TextAlign.left,
               ),
               subtitle: ArabicText(
