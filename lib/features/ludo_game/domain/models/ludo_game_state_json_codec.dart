@@ -52,7 +52,7 @@ class LudoGameStateJsonCodec {
     } on FormatException {
       rethrow;
     } catch (error) {
-      throw FormatException('تعذر استعادة حالة اللعبة: $error');
+      throw FormatException('حصلت مشكلة في استعادة حالة اللعبة: $error');
     }
   }
 

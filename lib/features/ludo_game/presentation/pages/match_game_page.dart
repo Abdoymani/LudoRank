@@ -1,6 +1,8 @@
 import 'package:ludo_rank/core/ui/keep_screen_on.dart';
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 import 'package:ludo_rank/core/errors/user_message.dart';
 import 'package:flutter/material.dart';
+import 'package:ludo_rank/features/matches/presentation/widgets/by_progress_badge.dart';
 import 'package:provider/provider.dart';
 import 'package:ludo_rank/shared/widgets/sound_toggle_button.dart';
 import 'package:ludo_rank/shared/widgets/theme_mode_button.dart';
@@ -141,21 +143,35 @@ class _MatchGamePageState extends State<MatchGamePage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('إلغاء المباراة نهائيًا؟'),
+        title: const Text(
+          'إلغاء المباراة نهائيًا؟',
+          textDirection: TextDirection.rtl,
+          textAlign: TextAlign.left,
+        ),
         content: const Text(
-          'لن تُحسب هذه المباراة في ترتيب البطولة، ولن يمكن استكمالها بعد الإلغاء.',
+          'المباراة دي مش هتتحسب في ترتيب البطولة، ومش هتقدر تكمّلها بعد ما تتلغي.',
+          textDirection: TextDirection.rtl,
+          textAlign: TextAlign.left,
         ),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('رجوع'),
+            child: const Text(
+              'رجوع',
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
+            ),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: Theme.of(dialogContext).colorScheme.error,
             ),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('إلغاء المباراة'),
+            child: const Text(
+              'إلغاء المباراة',
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
+            ),
           ),
         ],
       ),
@@ -181,8 +197,10 @@ class _MatchGamePageState extends State<MatchGamePage> {
           SnackBar(
             content: Text(
               cancel
-                  ? 'تم إلغاء المباراة.'
-                  : 'تم حفظ المباراة. تقدر تكملها من قائمة المباريات بزرار «كمّل».',
+                  ? 'المباراة اتلغت.'
+                  : 'المباراة اتحفظت. تقدر تكملها من قائمة المباريات بزرار «كمّل».',
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
             ),
           ),
         );
@@ -195,8 +213,17 @@ class _MatchGamePageState extends State<MatchGamePage> {
           SnackBar(
             content: Text(
               cancel
-                  ? userMessage(e, 'تعذر إلغاء المباراة، حاول مرة تانية.')
-                  : userMessage(e, 'تعذر إيقاف المباراة، حاول مرة تانية.'),
+                  ? userMessage(e, 'حصلت مشكلة في إلغاء المباراة، جرّب تاني.')
+                  : userMessage(e, 'حصلت مشكلة في إيقاف المباراة، جرّب تاني.'),
+              textDirection: textDirectionOf(
+                cancel
+                    ? userMessage(e, 'حصلت مشكلة في إلغاء المباراة، جرّب تاني.')
+                    : userMessage(
+                        e,
+                        'حصلت مشكلة في إيقاف المباراة، جرّب تاني.',
+                      ),
+              ),
+              textAlign: TextAlign.left,
             ),
           ),
         );
@@ -429,6 +456,15 @@ class MatchLimitChip extends StatelessWidget {
           fontWeight: FontWeight.w700,
           color: Colors.white,
         ),
+        textDirection: textDirectionOf(
+          text(
+            limit: limit,
+            roundsPlayed: roundsPlayed,
+            playSeconds: playSeconds,
+            lastTurn: lastTurn,
+          ),
+        ),
+        textAlign: TextAlign.left,
       ),
     );
   }
@@ -549,6 +585,11 @@ class _ResultLayer extends StatelessWidget {
           gamePlayers: provider.players,
           sounds: provider.sounds,
           endedByLimit: provider.endedByLimit,
+          lengthLabel: matchLengthLabel(
+            rounds: provider.roundsPlayed,
+            turns: provider.session?.state.record.turns ?? 0,
+            playSeconds: provider.playSeconds.value,
+          ),
         ),
       ),
     );
@@ -582,6 +623,7 @@ class _LiveMatchLayout extends StatelessWidget {
             error ?? 'جارٍ تحميل المباراة...',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.titleMedium,
+            textDirection: textDirectionOf(error ?? 'جارٍ تحميل المباراة...'),
           ),
         ),
       );
@@ -935,6 +977,8 @@ class _ErrorBanner extends StatelessWidget {
                 style: TextStyle(
                   color: Theme.of(context).colorScheme.onErrorContainer,
                 ),
+                textDirection: textDirectionOf(message),
+                textAlign: TextAlign.left,
               ),
             ),
             IconButton(
@@ -971,35 +1015,49 @@ class _LeaveMatchSheet extends StatelessWidget {
               'الخروج من المباراة',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleLarge,
+              textDirection: TextDirection.rtl,
             ),
             const SizedBox(height: 6),
             Text(
               saveFailed
-                  ? 'تنبيه: آخر حركة لم تُحفظ. لو خرجت، المباراة هتكمل من آخر حالة محفوظة.'
+                  ? 'خد بالك: آخر حركة ما اتحفظتش. لو خرجت، المباراة هتكمل من آخر حالة محفوظة.'
                   : 'المباراة محفوظة بعد كل رمية وحركة.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: saveFailed ? scheme.error : scheme.onSurfaceVariant,
               ),
+              textDirection: TextDirection.rtl,
             ),
             const SizedBox(height: 16),
             FilledButton.icon(
               onPressed: () => Navigator.pop(context, _LeaveChoice.stay),
               icon: const Icon(Icons.play_arrow_rounded),
-              label: const Text('كمّل اللعب'),
+              label: const Text(
+                'كمّل اللعب',
+                textDirection: TextDirection.rtl,
+                textAlign: TextAlign.left,
+              ),
             ),
             const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: () => Navigator.pop(context, _LeaveChoice.pause),
               icon: const Icon(Icons.pause_rounded),
-              label: const Text('إيقاف مؤقت والخروج (تكملها بعدين)'),
+              label: const Text(
+                'إيقاف مؤقت والخروج (تكملها بعدين)',
+                textDirection: TextDirection.rtl,
+                textAlign: TextAlign.left,
+              ),
             ),
             const SizedBox(height: 8),
             TextButton.icon(
               style: TextButton.styleFrom(foregroundColor: scheme.error),
               onPressed: () => Navigator.pop(context, _LeaveChoice.cancel),
               icon: const Icon(Icons.cancel_outlined),
-              label: const Text('إلغاء المباراة نهائيًا'),
+              label: const Text(
+                'إلغاء المباراة نهائيًا',
+                textDirection: TextDirection.rtl,
+                textAlign: TextAlign.left,
+              ),
             ),
           ],
         ),
@@ -1043,11 +1101,15 @@ class _RollNoticeBanner extends StatelessWidget {
                     fontWeight: FontWeight.w800,
                     fontSize: 15,
                   ),
+                  textDirection: textDirectionOf(notice.playerName),
+                  textAlign: TextAlign.left,
                 ),
                 const SizedBox(height: 2),
                 Text(
                   message,
                   style: const TextStyle(color: Colors.white70, fontSize: 13),
+                  textDirection: textDirectionOf(message),
+                  textAlign: TextAlign.left,
                 ),
               ],
             ),

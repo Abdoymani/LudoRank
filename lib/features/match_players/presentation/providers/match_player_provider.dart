@@ -34,7 +34,7 @@ class MatchPlayerProvider extends ChangeNotifier {
         ..clear()
         ..addAll(result);
     } catch (e) {
-      _error = userMessage(e, 'تعذر تحميل البيانات، حاول مرة تانية.');
+      _error = userMessage(e, 'حصلت مشكلة في تحميل البيانات، جرّب تاني.');
     } finally {
       _isLoading = false;
       notifyListeners();

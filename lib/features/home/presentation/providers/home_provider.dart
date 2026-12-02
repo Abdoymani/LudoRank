@@ -29,7 +29,10 @@ class HomeProvider extends ChangeNotifier {
 
       _dashboard = await getDashboard();
     } catch (e) {
-      _error = userMessage(e, 'تعذر تحميل الصفحة الرئيسية، حاول مرة تانية.');
+      _error = userMessage(
+        e,
+        'حصلت مشكلة في تحميل الصفحة الرئيسية، جرّب تاني.',
+      );
     } finally {
       _isLoading = false;
       notifyListeners();

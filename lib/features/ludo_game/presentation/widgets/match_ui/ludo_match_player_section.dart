@@ -233,7 +233,7 @@ class LudoMatchPlayerSection extends StatelessWidget {
             label: FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
-                canRoll ? 'رمي النرد' : 'انتظر',
+                canRoll ? 'ارمي النرد' : 'استنى',
                 maxLines: 1,
                 style: const TextStyle(
                   fontSize: 13,
@@ -259,7 +259,7 @@ class LudoMatchPlayerSection extends StatelessWidget {
             child: Padding(
               padding: EdgeInsets.symmetric(horizontal: 2),
               child: Text(
-                'اختر حجرًا',
+                'اختار قطعة',
                 maxLines: 1,
                 style: TextStyle(color: Colors.white70, fontSize: minFontSize),
               ),

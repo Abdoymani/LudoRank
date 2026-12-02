@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 
 import 'package:ludo_rank/features/ludo_game/presentation/widgets/game_mode_widgets.dart';
 import 'package:ludo_rank/features/tournaments/domain/entities/tournament.dart';
@@ -57,6 +58,8 @@ class TournamentCard extends StatelessWidget {
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
+                      textDirection: textDirectionOf(tournament.name),
+                      textAlign: TextAlign.left,
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -114,7 +117,12 @@ class _CountLabel extends StatelessWidget {
       children: [
         Icon(icon, size: 18, color: theme.colorScheme.onSurfaceVariant),
         const SizedBox(width: 6),
-        Text(text, style: theme.textTheme.bodyMedium),
+        Text(
+          text,
+          style: theme.textTheme.bodyMedium,
+          textDirection: textDirectionOf(text),
+          textAlign: TextAlign.left,
+        ),
       ],
     );
   }
@@ -149,6 +157,8 @@ class TournamentStatusChip extends StatelessWidget {
               fontSize: 12,
               fontWeight: FontWeight.w600,
             ),
+            textDirection: textDirectionOf(status.title),
+            textAlign: TextAlign.left,
           ),
         ],
       ),

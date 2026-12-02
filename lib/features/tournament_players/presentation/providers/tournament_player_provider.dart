@@ -31,7 +31,7 @@ class TournamentPlayerProvider extends ChangeNotifier {
         ..clear()
         ..addAll(await repository.getTournamentPlayers(tournamentId));
     } catch (e) {
-      _error = userMessage(e, 'تعذر تحميل لاعبي البطولة، حاول مرة تانية.');
+      _error = userMessage(e, 'حصلت مشكلة في تحميل لاعبي البطولة، جرّب تاني.');
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -44,7 +44,7 @@ class TournamentPlayerProvider extends ChangeNotifier {
     );
 
     if (alreadyExists) {
-      _error = 'اللاعب موجود بالفعل في هذه البطولة';
+      _error = 'اللاعب ده موجود في البطولة خلاص';
       notifyListeners();
       return;
     }
@@ -59,8 +59,8 @@ class TournamentPlayerProvider extends ChangeNotifier {
       await loadPlayers(player.tournamentId);
     } catch (e) {
       _error = _isDuplicateError(e)
-          ? 'اللاعب موجود بالفعل في هذه البطولة'
-          : userMessage(e, 'تعذر إضافة اللاعب، حاول مرة تانية.');
+          ? 'اللاعب ده موجود في البطولة خلاص'
+          : userMessage(e, 'حصلت مشكلة في إضافة اللاعب، جرّب تاني.');
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -86,8 +86,8 @@ class TournamentPlayerProvider extends ChangeNotifier {
       await loadPlayers(newPlayers.first.tournamentId);
     } catch (e) {
       _error = _isDuplicateError(e)
-          ? 'اللاعب موجود بالفعل في هذه البطولة'
-          : userMessage(e, 'تعذر إضافة اللاعبين، حاول مرة تانية.');
+          ? 'اللاعب ده موجود في البطولة خلاص'
+          : userMessage(e, 'حصلت مشكلة في إضافة اللاعبين، جرّب تاني.');
     } finally {
       _isLoading = false;
       notifyListeners();

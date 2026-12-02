@@ -76,14 +76,24 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        const SnackBar(content: Text('تعذر إنشاء البطولة، حاول مرة أخرى')),
+        const SnackBar(
+          content: Text(
+            'حصلت مشكلة في إنشاء البطولة، جرّب تاني',
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.left,
+          ),
+        ),
       );
   }
 
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text("إنشاء بطولة"),
+      title: const Text(
+        "إنشاء بطولة",
+        textDirection: TextDirection.rtl,
+        textAlign: TextAlign.left,
+      ),
 
       content: Form(
         key: _formKey,
@@ -94,13 +104,15 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> {
 
             children: [
               TextFormField(
+                textDirection: TextDirection.rtl,
+                textAlign: TextAlign.left,
                 controller: _nameController,
                 autofocus: true,
                 maxLength: Tournament.maxNameLength,
                 decoration: const InputDecoration(labelText: "اسم البطولة"),
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) {
-                    return "أدخل اسم البطولة";
+                    return "اكتب اسم البطولة";
                   }
                   return null;
                 },
@@ -120,12 +132,20 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text("إلغاء"),
+          child: const Text(
+            "إلغاء",
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.left,
+          ),
         ),
 
         FilledButton(
           onPressed: _saving ? null : _save,
-          child: const Text("إنشاء"),
+          child: const Text(
+            "إنشاء",
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.left,
+          ),
         ),
       ],
     );

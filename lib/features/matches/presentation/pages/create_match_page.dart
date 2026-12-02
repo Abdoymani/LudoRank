@@ -1,4 +1,5 @@
 import 'package:ludo_rank/core/errors/user_message.dart';
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -183,7 +184,7 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
       };
 
       if (playerNames.values.any((name) => name == 'لاعب غير معروف')) {
-        throw StateError('تعذر تحميل أسماء كل اللاعبين المختارين.');
+        throw StateError('حصلت مشكلة في تحميل أسماء كل اللاعبين المختارين.');
       }
       final matchPlayers = <MatchPlayer>[];
 
@@ -226,7 +227,13 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(userMessage(e, 'تعذر إنشاء المباراة، حاول مرة تانية.')),
+          content: Text(
+            userMessage(e, 'حصلت مشكلة في إنشاء المباراة، جرّب تاني.'),
+            textDirection: textDirectionOf(
+              userMessage(e, 'حصلت مشكلة في إنشاء المباراة، جرّب تاني.'),
+            ),
+            textAlign: TextAlign.left,
+          ),
         ),
       );
     } finally {
@@ -250,13 +257,25 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
           }
 
           if (tournamentPlayerProvider.error != null) {
-            return Center(child: Text(tournamentPlayerProvider.error!));
+            return Center(
+              child: Text(
+                tournamentPlayerProvider.error!,
+                textDirection: textDirectionOf(tournamentPlayerProvider.error!),
+                textAlign: TextAlign.left,
+              ),
+            );
           }
 
           final players = tournamentPlayerProvider.players;
 
           if (players.isEmpty) {
-            return const Center(child: Text('لا يوجد لاعبين داخل البطولة'));
+            return const Center(
+              child: Text(
+                'لسه مفيش لاعبين في البطولة',
+                textDirection: TextDirection.rtl,
+                textAlign: TextAlign.left,
+              ),
+            );
           }
 
           return SingleChildScrollView(
@@ -331,12 +350,20 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
                     ButtonSegment(
                       value: true,
                       icon: Icon(Icons.casino_outlined),
-                      label: Text('قرعة'),
+                      label: Text(
+                        'قرعة',
+                        textDirection: TextDirection.rtl,
+                        textAlign: TextAlign.left,
+                      ),
                     ),
                     ButtonSegment(
                       value: false,
                       icon: Icon(Icons.format_list_numbered),
-                      label: Text('ترتيب يدوي'),
+                      label: Text(
+                        'ترتيب يدوي',
+                        textDirection: TextDirection.rtl,
+                        textAlign: TextAlign.left,
+                      ),
                     ),
                   ],
                   selected: {_drawSeats},
@@ -354,6 +381,8 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
                       : 'المقاعد بترتيب اختيارك، '
                             'وقبل البداية تختار مين يبدأ أو تخليها عشوائي.',
                   style: Theme.of(context).textTheme.bodySmall,
+                  textDirection: TextDirection.rtl,
+                  textAlign: TextAlign.left,
                 ),
 
                 const SizedBox(height: 24),
@@ -444,10 +473,14 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
                                 ? FontWeight.bold
                                 : FontWeight.normal,
                           ),
+                          textDirection: textDirectionOf(
+                            playerProvider.getPlayerName(playerId),
+                          ),
+                          textAlign: TextAlign.left,
                         ),
                         subtitle: Text(
                           !selected
-                              ? 'لم يتم اختيار المقعد'
+                              ? 'مش مختار'
                               : showSeat
                               ? 'المقعد: $seat'
                               : 'المقعد بالقرعة',
@@ -457,6 +490,14 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
                                 ? FontWeight.w600
                                 : FontWeight.normal,
                           ),
+                          textDirection: textDirectionOf(
+                            !selected
+                                ? 'مش مختار'
+                                : showSeat
+                                ? 'المقعد: $seat'
+                                : 'المقعد بالقرعة',
+                          ),
+                          textAlign: TextAlign.left,
                         ),
                       ),
                     );
@@ -476,9 +517,13 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
                   const SizedBox(height: 20),
 
                   Text(
-                    'تم اختيار ${_selectedPlayerIds.length} '
+                    'اخترت ${_selectedPlayerIds.length} '
                     'من $_playersCount',
                     textAlign: TextAlign.center,
+                    textDirection: textDirectionOf(
+                      'اخترت ${_selectedPlayerIds.length} '
+                      'من $_playersCount',
+                    ),
                   ),
 
                   const SizedBox(height: 16),
@@ -493,7 +538,9 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
                           )
                         : const Icon(Icons.add),
                     label: Text(
-                      _isCreating ? 'جاري إنشاء المباراة...' : 'إنشاء المباراة',
+                      _isCreating ? 'بنجهّز المباراة...' : 'إنشاء المباراة',
+                      textDirection: TextDirection.rtl,
+                      textAlign: TextAlign.left,
                     ),
                   ),
                 ],
@@ -526,7 +573,11 @@ class _PlayersCountButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final padding = const EdgeInsets.symmetric(vertical: 16);
-    final label = Text('$count لاعبين');
+    final label = Text(
+      '$count لاعبين',
+      textDirection: TextDirection.rtl,
+      textAlign: TextAlign.left,
+    );
 
     if (selected) {
       return FilledButton(
@@ -575,9 +626,18 @@ class _GameModeSection extends StatelessWidget {
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.error,
               ),
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
             ),
           ),
-          TextButton(onPressed: onRetry, child: const Text('حاول تاني')),
+          TextButton(
+            onPressed: onRetry,
+            child: const Text(
+              'حاول تاني',
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
+            ),
+          ),
         ],
       );
     }
@@ -613,9 +673,16 @@ class _GameModeSection extends StatelessWidget {
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
+                  textDirection: TextDirection.rtl,
+                  textAlign: TextAlign.left,
                 ),
                 const SizedBox(height: 2),
-                Text(mode.description, style: theme.textTheme.bodySmall),
+                Text(
+                  mode.description,
+                  style: theme.textTheme.bodySmall,
+                  textDirection: textDirectionOf(mode.description),
+                  textAlign: TextAlign.left,
+                ),
               ],
             ),
           ),
@@ -663,6 +730,8 @@ class _StepTitle extends StatelessWidget {
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.bold,
             ),
+            textDirection: textDirectionOf(title),
+            textAlign: TextAlign.left,
           ),
         ),
         ?trailing,
@@ -692,12 +761,14 @@ class _ChooseCountHint extends StatelessWidget {
             'اختار عدد اللاعبين أولاً',
             textAlign: TextAlign.center,
             style: TextStyle(fontWeight: FontWeight.bold),
+            textDirection: TextDirection.rtl,
           ),
           const SizedBox(height: 4),
           Text(
             'بعدها هتختار مين هيلعب من لاعبين البطولة.',
             textAlign: TextAlign.center,
             style: theme.textTheme.bodySmall,
+            textDirection: TextDirection.rtl,
           ),
         ],
       ),
@@ -739,9 +810,30 @@ class MatchLimitPicker extends StatelessWidget {
         SegmentedButton<_LimitKind>(
           key: const ValueKey('match-limit-kind'),
           segments: const [
-            ButtonSegment(value: _LimitKind.none, label: Text('بدون حد')),
-            ButtonSegment(value: _LimitKind.rounds, label: Text('دورات')),
-            ButtonSegment(value: _LimitKind.minutes, label: Text('وقت')),
+            ButtonSegment(
+              value: _LimitKind.none,
+              label: Text(
+                'بدون حد',
+                textDirection: TextDirection.rtl,
+                textAlign: TextAlign.left,
+              ),
+            ),
+            ButtonSegment(
+              value: _LimitKind.rounds,
+              label: Text(
+                'دورات',
+                textDirection: TextDirection.rtl,
+                textAlign: TextAlign.left,
+              ),
+            ),
+            ButtonSegment(
+              value: _LimitKind.minutes,
+              label: Text(
+                'وقت',
+                textDirection: TextDirection.rtl,
+                textAlign: TextAlign.left,
+              ),
+            ),
           ],
           selected: {kind},
           onSelectionChanged: (selection) {
@@ -768,6 +860,12 @@ class MatchLimitPicker extends StatelessWidget {
                     kind == _LimitKind.rounds
                         ? '$choice دورة'
                         : '$choice دقيقة',
+                    textDirection: textDirectionOf(
+                      kind == _LimitKind.rounds
+                          ? '$choice دورة'
+                          : '$choice دقيقة',
+                    ),
+                    textAlign: TextAlign.left,
                   ),
                   selected: current == choice,
                   onSelected: (_) => onChanged(
@@ -780,16 +878,30 @@ class MatchLimitPicker extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 8),
-        Text(switch (kind) {
-          _LimitKind.none => 'المباراة بتكمل لحد ما الترتيب يكمل، زي العادي.',
-          _LimitKind.rounds =>
-            'لما الدورات تخلص، المباراة بتقفل في آخر الدور، '
-                'واللي ما خلّصوش بيترتبوا حسب تقدّم عساكرهم.',
-          _LimitKind.minutes =>
-            'الوقت بيتحسب وشاشة المباراة مفتوحة بس. لما يخلص، '
-                'المباراة بتقفل في آخر الدور، واللي ما خلّصوش بيترتبوا '
-                'حسب تقدّم عساكرهم.',
-        }, style: Theme.of(context).textTheme.bodySmall),
+        Text(
+          switch (kind) {
+            _LimitKind.none => 'المباراة بتكمل لحد ما الترتيب يكمل، زي العادي.',
+            _LimitKind.rounds =>
+              'لما الدورات تخلص، المباراة بتقفل في آخر الدور، '
+                  'واللي ما خلّصوش بيترتبوا حسب تقدّم قطعهم.',
+            _LimitKind.minutes =>
+              'الوقت بيتحسب وشاشة المباراة مفتوحة بس. لما يخلص، '
+                  'المباراة بتقفل في آخر الدور، واللي ما خلّصوش بيترتبوا '
+                  'حسب تقدّم قطعهم.',
+          },
+          style: Theme.of(context).textTheme.bodySmall,
+          textDirection: textDirectionOf(switch (kind) {
+            _LimitKind.none => 'المباراة بتكمل لحد ما الترتيب يكمل، زي العادي.',
+            _LimitKind.rounds =>
+              'لما الدورات تخلص، المباراة بتقفل في آخر الدور، '
+                  'واللي ما خلّصوش بيترتبوا حسب تقدّم قطعهم.',
+            _LimitKind.minutes =>
+              'الوقت بيتحسب وشاشة المباراة مفتوحة بس. لما يخلص، '
+                  'المباراة بتقفل في آخر الدور، واللي ما خلّصوش بيترتبوا '
+                  'حسب تقدّم قطعهم.',
+          }),
+          textAlign: TextAlign.left,
+        ),
       ],
     );
   }

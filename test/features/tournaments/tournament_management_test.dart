@@ -188,10 +188,11 @@ void main() {
       final ali = await app.addPlayer('علي');
       final mona = await app.addPlayer('منى');
       final sara = await app.addPlayer('سارة');
+      final hadi = await app.addPlayer('هادي');
       final id = await app.addTournament(
         'كأس',
         createdAt: DateTime(2026),
-        playerIds: [ali, mona, sara],
+        playerIds: [ali, mona, sara, hadi],
       );
       await app.addMatch(
         id,
@@ -204,9 +205,51 @@ void main() {
       final left = await sl<TournamentPlayerRepository>().getTournamentPlayers(
         id,
       );
-      expect(left.map((p) => p.playerId).toSet(), {ali, mona});
+      expect(left.map((p) => p.playerId).toSet(), {ali, mona, hadi});
 
-      await expectLater(service().deletePlayer(ali), refused('مباريات'));
+      // Ali only has a cancelled match: it goes with him.
+      await service().deletePlayer(ali);
+      expect(await sl<PlayerRepository>().getPlayerById(ali), isNull);
+      expect(await sl<MatchRepository>().getTournamentMatches(id), isEmpty);
+      final players = await app.database
+          .customSelect('SELECT COUNT(*) AS n FROM match_players')
+          .getSingle();
+      expect(players.data['n'], 0);
+
+      // A match that was not cancelled still protects the player.
+      await app.addMatch(id, playerIds: [mona, hadi]);
+      await expectLater(service().deletePlayer(hadi), refused('مباريات'));
+    });
+
+    test('cancelled matches never lock a tournament', () async {
+      final ali = await app.addPlayer('علي');
+      final mona = await app.addPlayer('منى');
+      final id = await app.addTournament(
+        'غلطة',
+        status: TournamentStatus.running,
+        createdAt: DateTime(2026),
+        playerIds: [ali, mona],
+      );
+      await app.addMatch(
+        id,
+        playerIds: [ali, mona],
+        status: MatchStatus.cancelled,
+      );
+
+      final allowed = await service().permissions(id);
+      expect([allowed.canEditModes, allowed.canDelete], [true, true]);
+      await service().updateGameModes(id, {GameMode.classic});
+      expect((await load(id)).gameModes, {GameMode.classic});
+
+      final counts = await sl<TournamentRepository>().getTournamentCounts();
+      expect(counts[id]!.matches, 0);
+
+      await service().delete(id);
+      expect(await sl<TournamentRepository>().getTournamentById(id), isNull);
+      final left = await app.database
+          .customSelect('SELECT COUNT(*) AS n FROM matches')
+          .getSingle();
+      expect(left.data['n'], 0);
     });
   });
 
@@ -263,7 +306,7 @@ void main() {
       await app.pumpPage(tester, TournamentDetailsPage(tournamentId: id));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('المشاركون (2)'));
+      await tester.tap(find.text('اللاعبين (2)'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(ValueKey('remove-$ali')));
       await tester.pumpAndSettle();
@@ -271,7 +314,7 @@ void main() {
         find.byKey(const ValueKey('confirm-remove-participant')),
       );
       await tester.pumpAndSettle();
-      expect(find.text('المشاركون (1)'), findsOneWidget);
+      expect(find.text('اللاعبين (1)'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('tournament-menu')));
       await tester.pumpAndSettle();

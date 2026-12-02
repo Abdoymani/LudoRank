@@ -45,9 +45,9 @@ void main() {
 
     expect(find.text('كأس الشتاء'), findsOneWidget);
     expect(find.text('شغالة'), findsOneWidget);
-    expect(statValue('المشاركون', '3'), findsOneWidget);
-    expect(statValue('إجمالي المباريات', '2'), findsOneWidget);
-    expect(statValue('مباريات مكتملة', '1'), findsOneWidget);
+    expect(statValue('اللاعبين', '3'), findsOneWidget);
+    expect(statValue('كل المباريات', '2'), findsOneWidget);
+    expect(statValue('خلصت', '1'), findsOneWidget);
 
     // The winner of the finished match leads the standings.
     final first = tester.getTopLeft(find.text('منى')).dy;

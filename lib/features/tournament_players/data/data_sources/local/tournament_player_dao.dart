@@ -67,8 +67,8 @@ class TournamentPlayerDao extends DatabaseAccessor<AppDatabase>
     if (!openStatuses.contains(status)) {
       throw UserFacingError(
         status == 'finished'
-            ? 'البطولة منتهية، لا يمكن إضافة لاعبين جدد.'
-            : 'البطولة مغلقة، لا يمكن إضافة لاعبين جدد.',
+            ? 'البطولة خلصت، مينفعش تزوّد لاعبين.'
+            : 'البطولة مقفولة، مينفعش تزوّد لاعبين.',
       );
     }
   }

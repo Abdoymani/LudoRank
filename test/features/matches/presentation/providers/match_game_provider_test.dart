@@ -153,7 +153,7 @@ void main() {
       expect(provider.isFinished, isFalse);
 
       // الخطأ محفوظ، والتحميل انتهى.
-      expect(provider.error, contains('تعذر بدء المباراة'));
+      expect(provider.error, contains('مشكلة في بدء المباراة'));
       expect(provider.isLoading, isFalse);
 
       // الواجهة تلقت إشعارات بتغيّر الحالة.
@@ -279,7 +279,7 @@ void main() {
         expect(provider.isPlaying, isFalse);
 
         // الخطأ محفوظ والتحميل انتهى.
-        expect(provider.error, contains('تعذر استكمال المباراة'));
+        expect(provider.error, contains('المباراة مش راضية تكمل'));
 
         expect(provider.isLoading, isFalse);
 
@@ -307,7 +307,7 @@ void main() {
 
         await provider.resumeMatch(matchId: match.id);
 
-        expect(provider.error, contains('لا توجد نسخة محفوظة من حالة اللعب'));
+        expect(provider.error, contains('مفيش نسخة محفوظة من اللعب'));
 
         expect(provider.session, isNull);
         expect(provider.matchStatus, isNull);
@@ -433,7 +433,7 @@ void main() {
 
       expect(provider.hasSnapshotSaveError, isTrue);
       expect(provider.canRollDice, isFalse);
-      expect(provider.error, contains('تعذر حفظ الرمية'));
+      expect(provider.error, contains('مشكلة في حفظ الرمية'));
 
       await provider.rollDice();
 
@@ -823,7 +823,7 @@ void main() {
         expect(provider.isFinished, isFalse);
 
         // الخطأ ظاهر، والتحميل انتهى، ولا توجد نتيجة محفوظة في المزود.
-        expect(provider.error, contains('تعذر حفظ نتيجة المباراة'));
+        expect(provider.error, contains('مشكلة في حفظ نتيجة المباراة'));
         expect(provider.isLoading, isFalse);
         expect(provider.completedPlayers, isEmpty);
 
@@ -918,7 +918,7 @@ void main() {
 
       await provider.retryFinishPersistence();
 
-      expect(provider.error, contains('لا يمكن إعادة حفظ النتيجة'));
+      expect(provider.error, contains('النتيجة بتتحفظ بعد ما اللعبة تخلص'));
 
       expect(service.completeMatchCallCount, 0);
 

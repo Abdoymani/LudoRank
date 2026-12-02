@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 
 import 'package:ludo_rank/features/ludo_game/presentation/widgets/game_mode_widgets.dart';
+import 'package:ludo_rank/shared/widgets/app_ui.dart';
 import 'package:ludo_rank/features/players/domain/entities/player.dart';
 import 'package:ludo_rank/features/players/domain/services/player_insights_service.dart';
 
@@ -51,7 +53,13 @@ class _PlayerStatsSheetState extends State<PlayerStatsSheet> {
         future: _insights,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return const Center(child: Text('تعذر تحميل الإحصائيات.'));
+            return const Center(
+              child: Text(
+                'حصلت مشكلة في تحميل الإحصائيات.',
+                textDirection: TextDirection.rtl,
+                textAlign: TextAlign.left,
+              ),
+            );
           }
           final insights = snapshot.data;
           if (insights == null) {
@@ -77,9 +85,18 @@ class _PlayerStatsSheetState extends State<PlayerStatsSheet> {
 
     if (s.matches == 0) {
       return [
-        Text(widget.player.name, style: theme.textTheme.titleLarge),
+        Text(
+          widget.player.name,
+          style: theme.textTheme.titleLarge,
+          textDirection: textDirectionOf(widget.player.name),
+          textAlign: TextAlign.left,
+        ),
         const SizedBox(height: 12),
-        const Text('لسه ملعبش مباريات خلصانة.'),
+        const Text(
+          'لسه ملعبش مباريات خلصانة.',
+          textDirection: TextDirection.rtl,
+          textAlign: TextAlign.left,
+        ),
       ];
     }
 
@@ -89,19 +106,30 @@ class _PlayerStatsSheetState extends State<PlayerStatsSheet> {
         style: theme.textTheme.titleLarge?.copyWith(
           fontWeight: FontWeight.w800,
         ),
+        textDirection: textDirectionOf(widget.player.name),
+        textAlign: TextAlign.left,
       ),
       const SizedBox(height: 4),
       Text(
-        '${s.matches} مباراة · ${s.wins} فوز · نسبة الفوز ${s.winRate}%',
+        '${matchesLabel(s.matches)} · ${s.wins} فوز · نسبة الفوز ${s.winRate}%',
         style: small,
+        textDirection: TextDirection.rtl,
+        textAlign: TextAlign.left,
       ),
       const SizedBox(height: 16),
-      Text('في الماتشات', style: heading),
+      Text(
+        'في الماتشات',
+        style: heading,
+        textDirection: TextDirection.rtl,
+        textAlign: TextAlign.left,
+      ),
       const SizedBox(height: 8),
       if (s.matchesWithCounts == 0)
         Text(
           'العدّ ده بيبدأ من الماتشات اللي اتلعبت بعد التحديث ده.',
           style: small,
+          textDirection: TextDirection.rtl,
+          textAlign: TextAlign.left,
         )
       else ...[
         Wrap(
@@ -117,14 +145,24 @@ class _PlayerStatsSheetState extends State<PlayerStatsSheet> {
         if (s.matchesWithCounts < s.matches) ...[
           const SizedBox(height: 6),
           Text(
-            'محسوبة من آخر ${s.matchesWithCounts} مباراة (الأقدم ما '
+            'محسوبة من آخر ${matchesLabel(s.matchesWithCounts)} (الأقدم ما '
             'كانش بيتعدّ فيها).',
             style: small,
+            textDirection: textDirectionOf(
+              'محسوبة من آخر ${matchesLabel(s.matchesWithCounts)} (الأقدم ما '
+              'كانش بيتعدّ فيها).',
+            ),
+            textAlign: TextAlign.left,
           ),
         ],
       ],
       const SizedBox(height: 16),
-      Text('نسبة الفوز حسب النمط', style: heading),
+      Text(
+        'نسبة الفوز حسب النمط',
+        style: heading,
+        textDirection: TextDirection.rtl,
+        textAlign: TextAlign.left,
+      ),
       const SizedBox(height: 8),
       for (final mode in s.modes)
         Padding(
@@ -141,23 +179,47 @@ class _PlayerStatsSheetState extends State<PlayerStatsSheet> {
                 ),
               ),
               const SizedBox(width: 10),
-              Text('${mode.winRate}% (${mode.wins}/${mode.matches})'),
+              Text(
+                '${mode.winRate}% (${mode.wins}/${mode.matches})',
+                textDirection: textDirectionOf(
+                  '${mode.winRate}% (${mode.wins}/${mode.matches})',
+                ),
+                textAlign: TextAlign.left,
+              ),
             ],
           ),
         ),
       if (s.opponents.isNotEmpty) ...[
         const SizedBox(height: 8),
-        Text('وجهًا لوجه', style: heading),
+        Text(
+          'وجهًا لوجه',
+          style: heading,
+          textDirection: TextDirection.rtl,
+          textAlign: TextAlign.left,
+        ),
         const SizedBox(height: 4),
-        Text('مين خلّص أعلى في الماتشات اللي لعبوها سوا.', style: small),
+        Text(
+          'مين خلّص أعلى في الماتشات اللي لعبوها سوا.',
+          style: small,
+          textDirection: TextDirection.rtl,
+          textAlign: TextAlign.left,
+        ),
         const SizedBox(height: 8),
         for (final rival in s.opponents)
           ListTile(
             key: ValueKey('h2h-${rival.opponentId}'),
             dense: true,
             contentPadding: EdgeInsets.zero,
-            title: Text(widget.nameOf(rival.opponentId)),
-            subtitle: Text('${rival.matches} مباراة سوا'),
+            title: Text(
+              widget.nameOf(rival.opponentId),
+              textDirection: textDirectionOf(widget.nameOf(rival.opponentId)),
+              textAlign: TextAlign.left,
+            ),
+            subtitle: Text(
+              '${matchesLabel(rival.matches)} سوا',
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
+            ),
             trailing: Text(
               '${rival.ahead} - ${rival.behind}',
               style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
@@ -192,7 +254,12 @@ class _Number extends StatelessWidget {
               fontWeight: FontWeight.w800,
             ),
           ),
-          Text(label, style: theme.textTheme.bodySmall),
+          Text(
+            label,
+            style: theme.textTheme.bodySmall,
+            textDirection: textDirectionOf(label),
+            textAlign: TextAlign.left,
+          ),
         ],
       ),
     );

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
@@ -83,7 +84,11 @@ class _TournamentsPageState extends State<TournamentsPage> {
           floatingActionButton: FloatingActionButton.extended(
             onPressed: _create,
             icon: const Icon(Icons.add),
-            label: const Text('بطولة جديدة'),
+            label: const Text(
+              'بطولة جديدة',
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
+            ),
           ),
           body: _buildBody(provider),
         );
@@ -108,7 +113,11 @@ class _TournamentsPageState extends State<TournamentsPage> {
         action: FilledButton.icon(
           onPressed: _create,
           icon: const Icon(Icons.add),
-          label: const Text('إنشاء بطولة'),
+          label: const Text(
+            'إنشاء بطولة',
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.left,
+          ),
         ),
       );
     }
@@ -120,6 +129,8 @@ class _TournamentsPageState extends State<TournamentsPage> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: TextField(
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.left,
             controller: _searchController,
             maxLength: Tournament.maxNameLength,
             textInputAction: TextInputAction.search,
@@ -150,7 +161,13 @@ class _TournamentsPageState extends State<TournamentsPage> {
             children: [
               for (final filter in TournamentFilter.values)
                 ChoiceChip(
-                  label: Text(TournamentsPage.filterLabels[filter]!),
+                  label: Text(
+                    TournamentsPage.filterLabels[filter]!,
+                    textDirection: textDirectionOf(
+                      TournamentsPage.filterLabels[filter]!,
+                    ),
+                    textAlign: TextAlign.left,
+                  ),
                   showCheckmark: false,
                   selected: _filter == filter,
                   onSelected: (_) => setState(() => _filter = filter),
@@ -165,7 +182,11 @@ class _TournamentsPageState extends State<TournamentsPage> {
                   title: 'مفيش بطولات مطابقة',
                   action: TextButton(
                     onPressed: _clearFilters,
-                    child: const Text('عرض كل البطولات'),
+                    child: const Text(
+                      'عرض كل البطولات',
+                      textDirection: TextDirection.rtl,
+                      textAlign: TextAlign.left,
+                    ),
                   ),
                 )
               : RefreshIndicator(

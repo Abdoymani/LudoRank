@@ -155,7 +155,11 @@ class _HomePageState extends State<HomePage> {
           ElevatedButton.icon(
             onPressed: _createTournament,
             icon: const Icon(Icons.emoji_events),
-            label: const Text('إنشاء بطولة جديدة'),
+            label: const Text(
+              'إنشاء بطولة جديدة',
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
+            ),
             style: ElevatedButton.styleFrom(
               minimumSize: const Size.fromHeight(54),
             ),
@@ -269,6 +273,8 @@ class _HomeHero extends StatelessWidget {
                 Text(
                   'نظّم بطولات لودو، سجّل النتائج وتابع الترتيب',
                   style: theme.textTheme.bodyMedium,
+                  textDirection: TextDirection.rtl,
+                  textAlign: TextAlign.left,
                 ),
               ],
             ),
@@ -314,6 +320,8 @@ class _ModesGuideCard extends StatelessWidget {
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
+                      textDirection: TextDirection.rtl,
+                      textAlign: TextAlign.left,
                     ),
                     const SizedBox(height: 2),
                     Row(
@@ -327,6 +335,8 @@ class _ModesGuideCard extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.bodySmall,
+                              textDirection: textDirectionOf(mode.name),
+                              textAlign: TextAlign.left,
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -381,6 +391,8 @@ class _ResumeMatchCard extends StatelessWidget {
                       fontWeight: FontWeight.bold,
                       color: colors.onPrimaryContainer,
                     ),
+                    textDirection: TextDirection.rtl,
+                    textAlign: TextAlign.left,
                   ),
                   const SizedBox(height: 4),
                   ArabicText(
@@ -393,7 +405,14 @@ class _ResumeMatchCard extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            FilledButton(onPressed: onResume, child: const Text('كمّل')),
+            FilledButton(
+              onPressed: onResume,
+              child: const Text(
+                'كمّل',
+                textDirection: TextDirection.rtl,
+                textAlign: TextAlign.left,
+              ),
+            ),
           ],
         ),
       ),
@@ -432,17 +451,31 @@ class _LastTournamentCard extends StatelessWidget {
                 color: accentInk(context),
                 fontWeight: FontWeight.bold,
               ),
+              textDirection: textDirectionOf(
+                summary?.tournament.status == TournamentStatus.running
+                    ? 'البطولة الحالية'
+                    : 'آخر بطولة',
+              ),
+              textAlign: TextAlign.left,
             ),
             const SizedBox(height: 8),
             if (summary == null) ...[
-              const Text('لسه مفيش بطولات.'),
+              const Text(
+                'لسه مفيش بطولات.',
+                textDirection: TextDirection.rtl,
+                textAlign: TextAlign.left,
+              ),
               const SizedBox(height: 8),
               Align(
                 alignment: AlignmentDirectional.centerEnd,
                 child: TextButton.icon(
                   onPressed: onCreate,
                   icon: const Icon(Icons.add),
-                  label: const Text('إنشاء بطولة'),
+                  label: const Text(
+                    'إنشاء بطولة',
+                    textDirection: TextDirection.rtl,
+                    textAlign: TextAlign.left,
+                  ),
                 ),
               ),
             ] else ...[
@@ -456,6 +489,8 @@ class _LastTournamentCard extends StatelessWidget {
                       style: theme.textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
+                      textDirection: textDirectionOf(summary.tournament.name),
+                      textAlign: TextAlign.left,
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -476,7 +511,11 @@ class _LastTournamentCard extends StatelessWidget {
                 child: FilledButton.icon(
                   onPressed: () => onOpen(summary.tournament.id),
                   icon: const Icon(Icons.arrow_forward_rounded),
-                  label: const Text('فتح البطولة'),
+                  label: const Text(
+                    'فتح البطولة',
+                    textDirection: TextDirection.rtl,
+                    textAlign: TextAlign.left,
+                  ),
                 ),
               ),
             ],

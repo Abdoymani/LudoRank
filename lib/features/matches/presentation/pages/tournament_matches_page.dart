@@ -1,4 +1,5 @@
 import 'package:ludo_rank/core/errors/user_message.dart';
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 import 'package:flutter/material.dart';
 import 'package:ludo_rank/core/audio/game_sound.dart';
 import 'package:ludo_rank/core/audio/ui_sounds.dart';
@@ -10,6 +11,7 @@ import 'package:ludo_rank/features/matches/domain/Use-cases/cancel_match.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match_summary.dart';
 import 'package:ludo_rank/features/matches/domain/repositories/match_record_repository.dart';
+import 'package:ludo_rank/features/matches/presentation/widgets/by_progress_badge.dart';
 import 'package:ludo_rank/features/matches/presentation/widgets/match_summary_view.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
 import 'package:ludo_rank/features/matches/presentation/providers/match_provider.dart';
@@ -131,22 +133,36 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text('إلغاء ${_matchTitle(match)}؟'),
+        title: Text(
+          'إلغاء ${_matchTitle(match)}؟',
+          textDirection: TextDirection.rtl,
+          textAlign: TextAlign.left,
+        ),
         content: const Text(
-          'لن تُحسب هذه المباراة في ترتيب البطولة، '
-          'ولن يمكن استكمالها بعد الإلغاء.',
+          'المباراة دي مش هتتحسب في ترتيب البطولة، '
+          'ومش هتقدر تكمّلها بعد ما تتلغي.',
+          textDirection: TextDirection.rtl,
+          textAlign: TextAlign.left,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('رجوع'),
+            child: const Text(
+              'رجوع',
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
+            ),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: Theme.of(dialogContext).colorScheme.error,
             ),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('إلغاء المباراة'),
+            child: const Text(
+              'إلغاء المباراة',
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
+            ),
           ),
         ],
       ),
@@ -163,7 +179,13 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          SnackBar(content: Text('تم إلغاء ${_matchTitle(match)}.')),
+          SnackBar(
+            content: Text(
+              '${_matchTitle(match)} اتلغت.',
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
+            ),
+          ),
         );
     } catch (e) {
       if (!mounted) return;
@@ -172,7 +194,11 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
         ..showSnackBar(
           SnackBar(
             content: Text(
-              userMessage(e, 'تعذر إلغاء المباراة، حاول مرة تانية.'),
+              userMessage(e, 'حصلت مشكلة في إلغاء المباراة، جرّب تاني.'),
+              textDirection: textDirectionOf(
+                userMessage(e, 'حصلت مشكلة في إلغاء المباراة، جرّب تاني.'),
+              ),
+              textAlign: TextAlign.left,
             ),
           ),
         );
@@ -247,7 +273,15 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          SnackBar(content: Text(userMessage(e, 'تعذر تحميل نتيجة المباراة.'))),
+          SnackBar(
+            content: Text(
+              userMessage(e, 'حصلت مشكلة في تحميل نتيجة المباراة.'),
+              textDirection: textDirectionOf(
+                userMessage(e, 'حصلت مشكلة في تحميل نتيجة المباراة.'),
+              ),
+              textAlign: TextAlign.left,
+            ),
+          ),
         );
     }
   }
@@ -272,17 +306,25 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
       if (!mounted) return;
 
       final message = switch (match.status) {
-        MatchStatus.playing => 'المباراة بدأت بالفعل. استخدم زر كمّل.',
-        MatchStatus.finished => 'هذه المباراة منتهية بالفعل.',
-        MatchStatus.cancelled => 'هذه المباراة ملغاة.',
-        MatchStatus.pending => 'المباراة لم تبدأ بعد.',
+        MatchStatus.playing => 'المباراة بدأت خلاص. دوس «كمّل».',
+        MatchStatus.finished => 'المباراة دي خلصت خلاص.',
+        MatchStatus.cancelled => 'المباراة دي اتلغت.',
+        MatchStatus.pending => 'المباراة لسه ما بدأتش.',
         MatchStatus.unknown =>
-          'حالة هذه المباراة غير معروفة، لا يمكن فتحها من هذا الإصدار.',
+          'حالة المباراة دي مش معروفة، والنسخة دي من التطبيق مش هتعرف تفتحها.',
       };
 
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(message)));
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              message,
+              textDirection: textDirectionOf(message),
+              textAlign: TextAlign.left,
+            ),
+          ),
+        );
 
       return;
     }
@@ -343,7 +385,13 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: Text(userMessage(e, 'تعذر فتح المباراة، حاول مرة تانية.')),
+            content: Text(
+              userMessage(e, 'حصلت مشكلة في فتح المباراة، جرّب تاني.'),
+              textDirection: textDirectionOf(
+                userMessage(e, 'حصلت مشكلة في فتح المباراة، جرّب تاني.'),
+              ),
+              textAlign: TextAlign.left,
+            ),
           ),
         );
     }
@@ -357,7 +405,11 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
           ? FloatingActionButton.extended(
               onPressed: _createNewMatch,
               icon: const Icon(Icons.add),
-              label: const Text('مباراة جديدة'),
+              label: const Text(
+                'مباراة جديدة',
+                textDirection: TextDirection.rtl,
+                textAlign: TextAlign.left,
+              ),
             )
           : null,
       body: ListenableBuilder(
@@ -393,9 +445,10 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
                   const SizedBox(height: 24),
 
                   const Text(
-                    'لا توجد مباريات حتى الآن',
+                    'لسه مفيش مباريات',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                    textDirection: TextDirection.rtl,
                   ),
 
                   const SizedBox(height: 12),
@@ -405,6 +458,7 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
                         ? 'اعمل مباراة جديدة واختار اللاعبين المشاركين فيها.'
                         : 'البطولة دي مقفولة، مينفعش تتضاف لها مباريات.',
                     textAlign: TextAlign.center,
+                    textDirection: TextDirection.rtl,
                   ),
                 ],
               ),
@@ -424,7 +478,11 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 16),
                     child: _MatchesHeader(
-                      matchesCount: matches.length,
+                      matchesCount: matches
+                          .where(
+                            (match) => match.status != MatchStatus.cancelled,
+                          )
+                          .length,
                       openCount: matches
                           .where(
                             (match) =>
@@ -450,6 +508,7 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.error,
                       ),
+                      textDirection: textDirectionOf(matchProvider.error!),
                     ),
                   );
                 }
@@ -557,7 +616,7 @@ class _CountChip extends StatelessWidget {
           const SizedBox(width: 6),
           Text(
             text,
-            textDirection: TextDirection.rtl,
+            textDirection: textDirectionOf(text),
             style: TextStyle(fontWeight: FontWeight.w700, color: color),
           ),
         ],
@@ -593,6 +652,7 @@ class _MatchCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isFinished = match.status == MatchStatus.finished;
+    final isCancelled = match.status == MatchStatus.cancelled;
     final scheme = Theme.of(context).colorScheme;
 
     return Card(
@@ -643,6 +703,10 @@ class _MatchCard extends StatelessWidget {
                                 fontSize: 17,
                                 fontWeight: FontWeight.bold,
                               ),
+                              textDirection: textDirectionOf(
+                                _matchTitle(match),
+                              ),
+                              textAlign: TextAlign.left,
                             ),
                             const SizedBox(height: 4),
                             Wrap(
@@ -671,6 +735,8 @@ class _MatchCard extends StatelessWidget {
                       Icon(
                         isFinished
                             ? Icons.emoji_events_outlined
+                            : isCancelled
+                            ? Icons.block_rounded
                             : Icons.play_circle_outline_rounded,
                         size: 20,
                       ),
@@ -681,19 +747,34 @@ class _MatchCard extends StatelessWidget {
                               ? (expanded
                                     ? 'إخفاء نتيجة المباراة'
                                     : 'عرض نتيجة المباراة')
-                              : (match.status == MatchStatus.playing
+                              : (isCancelled
+                                    ? 'اتلغت، مش هتتحسب'
+                                    : match.status == MatchStatus.playing
                                     ? 'متوقفة، تكمل من مكانها'
                                     : 'جاهزة تبدأ'),
+                          textDirection: textDirectionOf(
+                            isFinished
+                                ? (expanded
+                                      ? 'إخفاء نتيجة المباراة'
+                                      : 'عرض نتيجة المباراة')
+                                : (isCancelled
+                                      ? 'اتلغت، مش هتتحسب'
+                                      : match.status == MatchStatus.playing
+                                      ? 'متوقفة، تكمل من مكانها'
+                                      : 'جاهزة تبدأ'),
+                          ),
+                          textAlign: TextAlign.left,
                         ),
                       ),
-                      Icon(
-                        isFinished
-                            ? (expanded
-                                  ? Icons.keyboard_arrow_up
-                                  : Icons.keyboard_arrow_down)
-                            : Icons.arrow_forward_ios,
-                        size: 18,
-                      ),
+                      if (!isCancelled)
+                        Icon(
+                          isFinished
+                              ? (expanded
+                                    ? Icons.keyboard_arrow_up
+                                    : Icons.keyboard_arrow_down)
+                              : Icons.arrow_forward_ios,
+                          size: 18,
+                        ),
                     ],
                   ),
                 ],
@@ -715,19 +796,31 @@ class _MatchCard extends StatelessWidget {
                         foregroundColor: Theme.of(context).colorScheme.error,
                       ),
                       icon: const Icon(Icons.cancel_outlined),
-                      label: const Text('إلغاء'),
+                      label: const Text(
+                        'إلغاء',
+                        textDirection: TextDirection.rtl,
+                        textAlign: TextAlign.left,
+                      ),
                     ),
                   if (onStart != null)
                     FilledButton.icon(
                       onPressed: onStart,
                       icon: const Icon(Icons.play_arrow_rounded),
-                      label: const Text('ابدأ'),
+                      label: const Text(
+                        'ابدأ',
+                        textDirection: TextDirection.rtl,
+                        textAlign: TextAlign.left,
+                      ),
                     ),
                   if (onResume != null)
                     FilledButton.icon(
                       onPressed: onResume,
                       icon: const Icon(Icons.play_arrow_rounded),
-                      label: const Text('كمّل'),
+                      label: const Text(
+                        'كمّل',
+                        textDirection: TextDirection.rtl,
+                        textAlign: TextAlign.left,
+                      ),
                     ),
                 ],
               ),
@@ -759,8 +852,9 @@ class _MatchCard extends StatelessWidget {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 12),
         child: Text(
-          'لا توجد تفاصيل نتيجة مسجلة لهذه المباراة.',
+          'مفيش تفاصيل نتيجة متسجلة للمباراة دي.',
           textAlign: TextAlign.center,
+          textDirection: TextDirection.rtl,
         ),
       );
     }
@@ -773,6 +867,8 @@ class _MatchCard extends StatelessWidget {
           style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.bold,
           ),
+          textDirection: TextDirection.rtl,
+          textAlign: TextAlign.left,
         ),
         const SizedBox(height: 12),
 
@@ -807,11 +903,15 @@ class _MatchCard extends StatelessWidget {
                       Text(
                         result.name,
                         style: const TextStyle(fontWeight: FontWeight.bold),
+                        textDirection: textDirectionOf(result.name),
+                        textAlign: TextAlign.left,
                       ),
                       const SizedBox(height: 4),
                       Text(
                         'اللون: ${result.colorName}',
                         style: theme.textTheme.bodySmall,
+                        textDirection: TextDirection.rtl,
+                        textAlign: TextAlign.left,
                       ),
                     ],
                   ),
@@ -825,9 +925,26 @@ class _MatchCard extends StatelessWidget {
                           ? 'بدون ترتيب'
                           : 'المركز ${result.rank}',
                       style: const TextStyle(fontWeight: FontWeight.bold),
+                      textDirection: textDirectionOf(
+                        result.rank == null
+                            ? 'بدون ترتيب'
+                            : 'المركز ${result.rank}',
+                      ),
+                      textAlign: TextAlign.left,
                     ),
+                    if (summary?.rankedByProgress(result.playerId) ??
+                        false) ...[
+                      const SizedBox(height: 3),
+                      const ByProgressBadge(),
+                    ],
                     const SizedBox(height: 4),
-                    Text(pointsLabel(result.points)),
+                    Text(
+                      pointsLabel(result.points),
+                      textDirection: textDirectionOf(
+                        pointsLabel(result.points),
+                      ),
+                      textAlign: TextAlign.left,
+                    ),
                   ],
                 ),
               ],
@@ -874,21 +991,30 @@ class _ErrorView extends StatelessWidget {
             const SizedBox(height: 16),
 
             const Text(
-              'حدث خطأ أثناء تحميل المباريات',
+              'حصلت مشكلة في تحميل المباريات',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              textDirection: TextDirection.rtl,
             ),
 
             const SizedBox(height: 8),
 
-            Text(message, textAlign: TextAlign.center),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              textDirection: textDirectionOf(message),
+            ),
 
             const SizedBox(height: 20),
 
             ElevatedButton.icon(
               onPressed: onRetry,
               icon: const Icon(Icons.refresh),
-              label: const Text('إعادة المحاولة'),
+              label: const Text(
+                'إعادة المحاولة',
+                textDirection: TextDirection.rtl,
+                textAlign: TextAlign.left,
+              ),
             ),
           ],
         ),

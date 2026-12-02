@@ -201,7 +201,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('backup-export')));
     await tester.pumpAndSettle();
 
-    expect(find.text('تعذر عمل النسخة، حاول مرة تانية.'), findsOneWidget);
+    expect(find.text('حصلت مشكلة في عمل النسخة، جرّب تاني.'), findsOneWidget);
     expect(settings.lastBackupAt, isNull);
   });
 
@@ -224,7 +224,7 @@ void main() {
 
     expect(restorer.applied, 1);
     expect(changes, 1);
-    expect(find.textContaining('تم استرجاع النسخة'), findsOneWidget);
+    expect(find.textContaining('النسخة رجعت'), findsOneWidget);
   });
 
   testWidgets('going back from the summary changes nothing', (tester) async {
