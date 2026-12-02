@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 
 import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
 
@@ -58,7 +59,11 @@ class GameModesPicker extends StatelessWidget {
                     ? 'كل مباريات البطولة هتبقى ${selected.first.name}.'
                     : 'هتختار نمط كل مباراة وانت بتعملها.',
                 style: theme.textTheme.bodySmall,
-                textDirection: TextDirection.rtl,
+                textDirection: textDirectionOf(
+                  selected.length == 1
+                      ? 'كل مباريات البطولة هتبقى ${selected.first.name}.'
+                      : 'هتختار نمط كل مباراة وانت بتعملها.',
+                ),
                 textAlign: TextAlign.left,
               ),
             ),
@@ -137,7 +142,7 @@ class _ModeCheckCard extends StatelessWidget {
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
-                      textDirection: TextDirection.rtl,
+                      textDirection: textDirectionOf(mode.name),
                       textAlign: TextAlign.left,
                     ),
                     Text(
@@ -145,7 +150,7 @@ class _ModeCheckCard extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall,
-                      textDirection: TextDirection.rtl,
+                      textDirection: textDirectionOf(mode.description),
                       textAlign: TextAlign.left,
                     ),
                   ],
@@ -269,14 +274,14 @@ class _ModeOptionCard extends StatelessWidget {
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
-                      textDirection: TextDirection.rtl,
+                      textDirection: textDirectionOf(mode.name),
                       textAlign: TextAlign.left,
                     ),
                     const SizedBox(height: 2),
                     Text(
                       mode.description,
                       style: theme.textTheme.bodySmall,
-                      textDirection: TextDirection.rtl,
+                      textDirection: textDirectionOf(mode.description),
                       textAlign: TextAlign.left,
                     ),
                   ],
@@ -418,7 +423,7 @@ class GameModeLabel extends StatelessWidget {
               color: textColor,
               fontWeight: FontWeight.w700,
             ),
-            textDirection: TextDirection.rtl,
+            textDirection: textDirectionOf(mode.name),
             textAlign: TextAlign.left,
           ),
         ],
@@ -570,7 +575,7 @@ class _GuideCard extends StatelessWidget {
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
-                  textDirection: TextDirection.rtl,
+                  textDirection: textDirectionOf(mode.name),
                   textAlign: TextAlign.left,
                 ),
               ),
@@ -590,7 +595,7 @@ class _GuideCard extends StatelessWidget {
           Text(
             mode.description,
             style: theme.textTheme.bodyMedium,
-            textDirection: TextDirection.rtl,
+            textDirection: textDirectionOf(mode.description),
             textAlign: TextAlign.left,
           ),
           const SizedBox(height: 10),
@@ -612,7 +617,7 @@ class _GuideCard extends StatelessWidget {
                   child: Text(
                     fact,
                     style: theme.textTheme.labelSmall,
-                    textDirection: TextDirection.rtl,
+                    textDirection: textDirectionOf(fact),
                     textAlign: TextAlign.left,
                   ),
                 ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 
 class AppLoading extends StatelessWidget {
   final String? message;
@@ -16,7 +17,7 @@ class AppLoading extends StatelessWidget {
             const SizedBox(height: 16),
             Text(
               message!,
-              textDirection: TextDirection.rtl,
+              textDirection: textDirectionOf(message!),
               textAlign: TextAlign.left,
             ),
           ],

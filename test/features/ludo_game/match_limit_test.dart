@@ -173,7 +173,10 @@ void main() {
         final after = game.engine.progressOf(unfinished[i]);
         expect(
           before.$1 > after.$1 ||
-              (before.$1 == after.$1 && before.$2 >= after.$2),
+              (before.$1 == after.$1 && before.$2 > after.$2) ||
+              (before.$1 == after.$1 &&
+                  before.$2 == after.$2 &&
+                  before.$3 >= after.$3),
           isTrue,
           reason: 'seed $seed: ranked by progress',
         );
@@ -265,5 +268,55 @@ void main() {
     expect(loaded.limit, MatchLimit.none);
     expect(loaded.record, MatchRecord.empty);
     expect(loaded.endedByLimit, isFalse);
+  });
+
+  test('Hunter by progress: open locks rank before distance', () {
+    LudoPlayer at(String id, int seat, int captures, int step) {
+      final p = _player(id, seat, _colors[seat - 1]);
+      return p.copyWith(
+        captureCount: captures,
+        tokens: [
+          p.tokens.first.copyWith(
+            positionInPath: step,
+            state: LudoTokenState.normal,
+          ),
+          ...p.tokens.skip(1),
+        ],
+      );
+    }
+
+    final players = [
+      at('far', 1, 0, 40), // furthest, no lock open
+      at('two', 2, 2, 5), // both locks open
+      at('one', 3, 1, 20), // lower lock open
+    ];
+    final state = LudoGameState.initial(
+      players: players,
+      rules: GameMode.hunter.rules,
+    ).copyWith(isFinished: true, endedByLimit: true);
+    final engine = LudoGameEngine(initialState: state);
+    expect(engine.openLocksOf(players[0]), 0);
+    expect(engine.openLocksOf(players[1]), 2);
+    expect(engine.openLocksOf(players[2]), 1);
+    final order = [
+      for (final r
+          in engine.getResult().players
+            ..sort((a, b) => a.rank.compareTo(b.rank)))
+        r.playerId,
+    ];
+    expect(order, ['two', 'one', 'far']);
+  });
+
+  test('other modes still rank by distance only', () {
+    final engine = LudoGameEngine(
+      initialState: LudoGameState.initial(
+        players: [_player('a', 1, _colors[0])],
+        rules: GameMode.fast.rules,
+      ),
+    );
+    expect(
+      engine.openLocksOf(_player('a', 1, _colors[0]).copyWith(captureCount: 2)),
+      0,
+    );
   });
 }

@@ -1,4 +1,5 @@
 import 'package:ludo_rank/core/errors/user_message.dart';
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -344,7 +345,9 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
         SnackBar(
           content: Text(
             userMessage(e, 'حصلت مشكلة في إنشاء المباراة، جرّب تاني.'),
-            textDirection: TextDirection.rtl,
+            textDirection: textDirectionOf(
+              userMessage(e, 'حصلت مشكلة في إنشاء المباراة، جرّب تاني.'),
+            ),
             textAlign: TextAlign.left,
           ),
         ),
@@ -373,7 +376,7 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
             return Center(
               child: Text(
                 tournamentPlayerProvider.error!,
-                textDirection: TextDirection.rtl,
+                textDirection: textDirectionOf(tournamentPlayerProvider.error!),
                 textAlign: TextAlign.left,
               ),
             );
@@ -633,7 +636,9 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
                                 ? FontWeight.bold
                                 : FontWeight.normal,
                           ),
-                          textDirection: TextDirection.rtl,
+                          textDirection: textDirectionOf(
+                            playerProvider.getPlayerName(playerId),
+                          ),
                           textAlign: TextAlign.left,
                         ),
                         subtitle: Text(
@@ -648,7 +653,13 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
                                 ? FontWeight.w600
                                 : FontWeight.normal,
                           ),
-                          textDirection: TextDirection.rtl,
+                          textDirection: textDirectionOf(
+                            !selected
+                                ? 'مش مختار'
+                                : showSeat
+                                ? 'المقعد: $seat'
+                                : 'المقعد بالقرعة',
+                          ),
                           textAlign: TextAlign.left,
                         ),
                       ),
@@ -672,7 +683,10 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
                     'اخترت ${_selectedPlayerIds.length} '
                     'من $_playersCount',
                     textAlign: TextAlign.center,
-                    textDirection: TextDirection.rtl,
+                    textDirection: textDirectionOf(
+                      'اخترت ${_selectedPlayerIds.length} '
+                      'من $_playersCount',
+                    ),
                   ),
 
                   const SizedBox(height: 16),
@@ -829,7 +843,7 @@ class _GameModeSection extends StatelessWidget {
                 Text(
                   mode.description,
                   style: theme.textTheme.bodySmall,
-                  textDirection: TextDirection.rtl,
+                  textDirection: textDirectionOf(mode.description),
                   textAlign: TextAlign.left,
                 ),
               ],
@@ -879,7 +893,7 @@ class _StepTitle extends StatelessWidget {
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.bold,
             ),
-            textDirection: TextDirection.rtl,
+            textDirection: textDirectionOf(title),
             textAlign: TextAlign.left,
           ),
         ),
@@ -1009,7 +1023,11 @@ class MatchLimitPicker extends StatelessWidget {
                     kind == _LimitKind.rounds
                         ? '$choice دورة'
                         : '$choice دقيقة',
-                    textDirection: TextDirection.rtl,
+                    textDirection: textDirectionOf(
+                      kind == _LimitKind.rounds
+                          ? '$choice دورة'
+                          : '$choice دقيقة',
+                    ),
                     textAlign: TextAlign.left,
                   ),
                   selected: current == choice,
@@ -1035,7 +1053,16 @@ class MatchLimitPicker extends StatelessWidget {
                   'حسب تقدّم قطعهم.',
           },
           style: Theme.of(context).textTheme.bodySmall,
-          textDirection: TextDirection.rtl,
+          textDirection: textDirectionOf(switch (kind) {
+            _LimitKind.none => 'المباراة بتكمل لحد ما الترتيب يكمل، زي العادي.',
+            _LimitKind.rounds =>
+              'لما الدورات تخلص، المباراة بتقفل في آخر الدور، '
+                  'واللي ما خلّصوش بيترتبوا حسب تقدّم قطعهم.',
+            _LimitKind.minutes =>
+              'الوقت بيتحسب وشاشة المباراة مفتوحة بس. لما يخلص، '
+                  'المباراة بتقفل في آخر الدور، واللي ما خلّصوش بيترتبوا '
+                  'حسب تقدّم قطعهم.',
+          }),
           textAlign: TextAlign.left,
         ),
       ],

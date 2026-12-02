@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 
 import 'package:ludo_rank/features/ludo_game/domain/models/match_record.dart';
 import 'package:ludo_rank/shared/widgets/app_ui.dart';
@@ -32,7 +33,7 @@ class ByProgressBadge extends StatelessWidget {
             const SizedBox(width: 3),
             Text(
               label,
-              textDirection: TextDirection.rtl,
+              textDirection: textDirectionOf(label),
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,

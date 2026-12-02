@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 
 class AppEmptyState extends StatelessWidget {
   final IconData icon;
@@ -28,7 +29,7 @@ class AppEmptyState extends StatelessWidget {
               title,
               style: Theme.of(context).textTheme.titleLarge,
               textAlign: TextAlign.center,
-              textDirection: TextDirection.rtl,
+              textDirection: textDirectionOf(title),
             ),
             if (subtitle != null) ...[
               const SizedBox(height: 10),
@@ -36,7 +37,7 @@ class AppEmptyState extends StatelessWidget {
                 subtitle!,
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodyMedium,
-                textDirection: TextDirection.rtl,
+                textDirection: textDirectionOf(subtitle!),
               ),
             ],
             if (action != null) ...[const SizedBox(height: 20), action!],

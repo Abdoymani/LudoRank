@@ -1,4 +1,5 @@
 import 'package:ludo_rank/core/ui/keep_screen_on.dart';
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 import 'package:ludo_rank/core/errors/user_message.dart';
 import 'package:flutter/material.dart';
 import 'package:ludo_rank/features/matches/presentation/widgets/by_progress_badge.dart';
@@ -218,7 +219,14 @@ class _MatchGamePageState extends State<MatchGamePage> {
               cancel
                   ? userMessage(e, 'حصلت مشكلة في إلغاء المباراة، جرّب تاني.')
                   : userMessage(e, 'حصلت مشكلة في إيقاف المباراة، جرّب تاني.'),
-              textDirection: TextDirection.rtl,
+              textDirection: textDirectionOf(
+                cancel
+                    ? userMessage(e, 'حصلت مشكلة في إلغاء المباراة، جرّب تاني.')
+                    : userMessage(
+                        e,
+                        'حصلت مشكلة في إيقاف المباراة، جرّب تاني.',
+                      ),
+              ),
               textAlign: TextAlign.left,
             ),
           ),
@@ -454,7 +462,14 @@ class MatchLimitChip extends StatelessWidget {
           fontWeight: FontWeight.w700,
           color: Colors.white,
         ),
-        textDirection: TextDirection.rtl,
+        textDirection: textDirectionOf(
+          text(
+            limit: limit,
+            roundsPlayed: roundsPlayed,
+            playSeconds: playSeconds,
+            lastTurn: lastTurn,
+          ),
+        ),
         textAlign: TextAlign.left,
       ),
     );
@@ -620,7 +635,7 @@ class _LiveMatchLayout extends StatelessWidget {
             error ?? 'جارٍ تحميل المباراة...',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.titleMedium,
-            textDirection: TextDirection.rtl,
+            textDirection: textDirectionOf(error ?? 'جارٍ تحميل المباراة...'),
           ),
         ),
       );
@@ -974,7 +989,7 @@ class _ErrorBanner extends StatelessWidget {
                 style: TextStyle(
                   color: Theme.of(context).colorScheme.onErrorContainer,
                 ),
-                textDirection: TextDirection.rtl,
+                textDirection: textDirectionOf(message),
                 textAlign: TextAlign.left,
               ),
             ),
@@ -1098,14 +1113,14 @@ class _RollNoticeBanner extends StatelessWidget {
                     fontWeight: FontWeight.w800,
                     fontSize: 15,
                   ),
-                  textDirection: TextDirection.rtl,
+                  textDirection: textDirectionOf(notice.playerName),
                   textAlign: TextAlign.left,
                 ),
                 const SizedBox(height: 2),
                 Text(
                   message,
                   style: const TextStyle(color: Colors.white70, fontSize: 13),
-                  textDirection: TextDirection.rtl,
+                  textDirection: textDirectionOf(message),
                   textAlign: TextAlign.left,
                 ),
               ],

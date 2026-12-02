@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
@@ -162,7 +163,9 @@ class _TournamentsPageState extends State<TournamentsPage> {
                 ChoiceChip(
                   label: Text(
                     TournamentsPage.filterLabels[filter]!,
-                    textDirection: TextDirection.rtl,
+                    textDirection: textDirectionOf(
+                      TournamentsPage.filterLabels[filter]!,
+                    ),
                     textAlign: TextAlign.left,
                   ),
                   showCheckmark: false,
