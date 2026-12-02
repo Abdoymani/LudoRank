@@ -381,6 +381,9 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('bot-count-plus')));
     await tester.pumpAndSettle();
     expect(find.text('اختار 2 لاعبين'), findsOneWidget);
+    // Adding the computer left the two least-played players picked.
+    expect(find.text('2/2'), findsOneWidget);
+    await clearPicks(tester);
 
     final ids = names.keys.take(2).toList();
     for (final id in ids) {
