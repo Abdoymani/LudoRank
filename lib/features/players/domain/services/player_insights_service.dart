@@ -138,8 +138,7 @@ class PlayerInsightsService {
           'SELECT m.game_mode AS mode, COUNT(*) AS matches, '
           'SUM(CASE WHEN mp.rank = 1 THEN 1 ELSE 0 END) AS wins '
           'FROM match_players mp JOIN matches m ON m.id = mp.match_id '
-          "WHERE mp.player_id = ? AND m.status = 'finished' "
-          'AND ${BotPlayers.noBotInMatchSql} '
+          'WHERE mp.player_id = ? AND ${BotPlayers.recordMatchSql} '
           '$inTournament'
           'GROUP BY m.game_mode',
           variables: vars(),
@@ -169,8 +168,7 @@ class PlayerInsightsService {
           'COALESCE(SUM(s.sixes), 0) AS sixes, '
           'COALESCE(SUM(s.rolls), 0) AS rolls '
           'FROM match_player_stats s JOIN matches m ON m.id = s.match_id '
-          "WHERE s.player_id = ? AND m.status = 'finished' "
-          'AND ${BotPlayers.noBotInMatchSql} '
+          'WHERE s.player_id = ? AND ${BotPlayers.recordMatchSql} '
           '$inTournament',
           variables: vars(),
           readsFrom: {_db.matchPlayerStats, _db.matches, _db.matchPlayers},
@@ -186,8 +184,7 @@ class PlayerInsightsService {
           'JOIN match_players op ON op.match_id = mp.match_id '
           'AND op.player_id != mp.player_id '
           'JOIN matches m ON m.id = mp.match_id '
-          "WHERE mp.player_id = ? AND m.status = 'finished' "
-          'AND ${BotPlayers.noBotInMatchSql} '
+          'WHERE mp.player_id = ? AND ${BotPlayers.recordMatchSql} '
           '$inTournament'
           'GROUP BY op.player_id ORDER BY matches DESC',
           variables: vars(),
@@ -200,8 +197,7 @@ class PlayerInsightsService {
           'SELECT t.id AS id, t.name AS name, MAX(m.updated_at) AS last '
           'FROM match_players mp JOIN matches m ON m.id = mp.match_id '
           'JOIN tournaments t ON t.id = m.tournament_id '
-          "WHERE mp.player_id = ? AND m.status = 'finished' "
-          'AND ${BotPlayers.noBotInMatchSql} '
+          'WHERE mp.player_id = ? AND ${BotPlayers.recordMatchSql} '
           'GROUP BY t.id ORDER BY last DESC',
           variables: [id],
           readsFrom: {_db.matchPlayers, _db.matches, _db.tournaments},

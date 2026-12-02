@@ -84,10 +84,58 @@ void main() {
           games: 60,
           seed: 700,
         );
-        expect(vsGreedy, greaterThan(0.55), reason: 'heads-up vs greedy');
+        expect(vsGreedy, greaterThan(0.62), reason: 'heads-up vs greedy');
         expect(vsRandom, greaterThan(0.85), reason: 'heads-up vs random');
       });
     }
+  });
+
+  test('one bot against three simple players wins more than its share', () {
+    // Four players: an equal player wins 25% of the time.
+    var total = 0.0;
+    for (final mode in GameMode.values) {
+      final rate = winRate(
+        hero: botPolicy(),
+        villain: greedyPolicy,
+        mode: mode,
+        games: 200,
+        seed: 5000,
+        players: 4,
+      );
+      expect(rate, greaterThan(0.25), reason: '${mode.id}, 1 of 4');
+      total += rate;
+    }
+    expect(total / GameMode.values.length, greaterThan(0.29));
+  });
+
+  test('plays better than its earlier version', () {
+    // The weights before the 2026-12-02 tuning.
+    const before = BotWeights(wall: 4);
+    final earlier = botPolicy(
+      const LudoBot(weights: before, headsUpWeights: before),
+    );
+    var total = 0.0;
+    for (final mode in GameMode.values) {
+      total += winRate(
+        hero: botPolicy(),
+        villain: earlier,
+        mode: mode,
+        games: 150,
+        seed: 800,
+      );
+    }
+    expect(total / GameMode.values.length, greaterThan(0.52));
+  });
+
+  test('two players left: it switches to its heads-up weights', () {
+    const bot = LudoBot();
+    final two = LudoGameState.initial(
+      players: [
+        ludoPlayer('me', 1, LudoPlayerColor.green, onLoop: {0: 5}),
+        ludoPlayer('them', 2, LudoPlayerColor.red, onLoop: {0: 5}),
+      ],
+    );
+    expect(identical(bot.weightsFor(two), bot.headsUpWeights), isTrue);
   });
 
   test('the evaluation prefers being ahead', () {

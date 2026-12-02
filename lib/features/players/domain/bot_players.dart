@@ -20,7 +20,10 @@ class BotPlayers {
   /// The name shown on the board and in results.
   static String nameOf(int number) => 'الكمبيوتر $number';
 
-  static const List<int> numbers = [1, 2, 3];
+  /// 1..[maxPerMatch], the computer players a match can have.
+  static final List<int> numbers = List.unmodifiable([
+    for (var n = 1; n <= maxPerMatch; n++) n,
+  ]);
 
   /// SQL condition, for a query where `m` is the matches table: the match
   /// has no computer player. Matches against the computer count only for
@@ -29,4 +32,9 @@ class BotPlayers {
   static const String noBotInMatchSql =
       'NOT EXISTS (SELECT 1 FROM match_players bp '
       "WHERE bp.match_id = m.id AND bp.player_id LIKE '$idPrefix%')";
+
+  /// SQL condition, for a query where `m` is the matches table: a match
+  /// that counts for a player's own record (finished, no computer player).
+  static const String recordMatchSql =
+      "m.status = 'finished' AND $noBotInMatchSql";
 }

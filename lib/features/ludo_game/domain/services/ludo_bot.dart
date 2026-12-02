@@ -36,16 +36,18 @@ class LudoBot {
   /// Positions tried before it stops searching and plays the best so far.
   final int searchBudget;
 
+  /// How it weighs a position while three or four players are still
+  /// playing.
   final BotWeights weights;
 
-  /// Also plays out the next player's reply to each of its choices, for
-  /// every face of their die, and scores the average.
-  final bool lookAhead;
+  /// How it weighs a position once only two are left (a two-player match,
+  /// or the end of a bigger one).
+  final BotWeights headsUpWeights;
 
   const LudoBot({
     this.searchBudget = 600,
     this.weights = const BotWeights(),
-    this.lookAhead = false,
+    this.headsUpWeights = const BotWeights.headsUp(),
   });
 
   /// The move to play now. [state] must be the bot's turn, in the playing
@@ -97,54 +99,11 @@ class LudoBot {
   }
 
   /// The score of a position where the bot's choices this turn are over.
-  double _leafScore(LudoGameState state, String me) {
-    if (!lookAhead ||
-        state.isFinished ||
-        state.currentPlayer.playerId == me ||
-        state.turnState.phase != TurnPhase.rolling) {
-      return evaluate(state, me);
-    }
-    // The next player rolls each face once (a 6 is followed by a 3, a
-    // middle roll), then plays what is best for them.
-    var total = 0.0;
-    for (var face = 1; face <= 6; face++) {
-      final roller = LudoGameEngine(
-        initialState: state,
-        random: _Faces(face == 6 ? const [5, 2] : [face - 1]),
-      )..rollDice();
-      if (roller.state.turnState.phase == TurnPhase.rolling &&
-          !roller.isFinished) {
-        roller.rollDice();
-      }
-      var current = roller.state;
-      final mover = state.currentPlayer.playerId;
-      for (var step = 0; step < 3; step++) {
-        if (current.isFinished ||
-            current.currentPlayer.playerId != mover ||
-            current.turnState.phase != TurnPhase.playing) {
-          break;
-        }
-        final engine = LudoGameEngine(initialState: current);
-        final moves = _distinct(current, engine.getValidMoves());
-        if (moves.isEmpty) break;
-        LudoGameState? best;
-        var bestScore = double.negativeInfinity;
-        for (final move in moves) {
-          final after = (LudoGameEngine(
-            initialState: current,
-          )..executeMove(move)).state;
-          final score = evaluate(after, mover);
-          if (score > bestScore) {
-            bestScore = score;
-            best = after;
-          }
-        }
-        current = best!;
-      }
-      total += evaluate(current, me);
-    }
-    return total / 6;
-  }
+  ///
+  /// (Playing out the next player's reply to each choice was tried and
+  /// made it no stronger: the danger and attack terms of [evaluate]
+  /// already cover the next turns.)
+  double _leafScore(LudoGameState state, String me) => evaluate(state, me);
 
   /// Still the bot's choice in the same turn (more rolls to spend).
   static bool _continues(LudoGameState state, String me) {
@@ -199,11 +158,12 @@ class LudoBot {
     }
 
     final threats = _Threats(state);
+    final w = weightsFor(state);
 
     double valueOf(LudoPlayer player) {
       final finished = rankValue(player.playerId);
       if (finished > 0) return finished;
-      return _playerValue(state, rules, player, threats);
+      return _playerValue(state, rules, player, threats, w);
     }
 
     final myValue = valueOf(mine);
@@ -221,7 +181,6 @@ class LudoBot {
     if (count == 0) return myValue;
 
     // Mostly the average rival, plus the leader (the one to beat).
-    final w = weights;
     final rivals = others / count * w.rivalAverage + strongest * w.rivalLeader;
 
     // Bonus roll still to come this turn (eat or reach the goal).
@@ -235,13 +194,20 @@ class LudoBot {
     return myValue + rankValue(me) - rivals + bonus;
   }
 
+  /// [headsUpWeights] when only two players are still playing, else
+  /// [weights].
+  BotWeights weightsFor(LudoGameState state) {
+    final playing = state.players.length - state.finishedPlayerIds.length;
+    return playing <= 2 ? headsUpWeights : weights;
+  }
+
   double _playerValue(
     LudoGameState state,
     GameRules rules,
     LudoPlayer player,
     _Threats threats,
+    BotWeights w,
   ) {
-    final w = weights;
     final path = LudoPaths.forColor(player.color);
     final laneOpen = state.homeLaneOpenFor(player);
     final finishOpen = state.finishOpenFor(player);
@@ -348,10 +314,15 @@ class BotWeights {
     this.spare = 0.4,
     this.lockClosed = 30,
     this.eat = 12,
-    this.wall = 4,
+    this.wall = 0,
     this.risk = 1,
     this.attack = 6,
   });
+
+  /// Two players left: a piece circling before its lane opens counts only
+  /// for being out (going round again is no real progress), and pairs
+  /// count for nothing extra.
+  const BotWeights.headsUp() : this(circling: 0, wall: 0);
 
   BotWeights copyWith(Map<String, double> c) => BotWeights(
     rivalAverage: c['rivalAverage'] ?? rivalAverage,
@@ -481,22 +452,4 @@ class _Threats {
     }
     return chances;
   }
-}
-
-/// Dice that roll the given faces (0-based), then repeat the last one.
-class _Faces implements math.Random {
-  final List<int> faces;
-  var _next = 0;
-
-  _Faces(this.faces);
-
-  @override
-  int nextInt(int max) =>
-      faces[_next < faces.length ? _next++ : faces.length - 1] % max;
-
-  @override
-  bool nextBool() => false;
-
-  @override
-  double nextDouble() => 0;
 }
