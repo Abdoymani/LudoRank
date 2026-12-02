@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'package:ludo_rank/features/players/domain/bot_players.dart';
 
 import 'package:ludo_rank/core/database/database.dart';
 import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
@@ -82,6 +83,7 @@ class PlayerInsightsService {
           'SUM(CASE WHEN mp.rank = 1 THEN 1 ELSE 0 END) AS wins '
           'FROM match_players mp JOIN matches m ON m.id = mp.match_id '
           "WHERE mp.player_id = ? AND m.status = 'finished' "
+          'AND ${BotPlayers.noBotInMatchSql} '
           'GROUP BY m.game_mode',
           variables: [id],
           readsFrom: {_db.matchPlayers, _db.matches},
@@ -110,9 +112,10 @@ class PlayerInsightsService {
           'COALESCE(SUM(s.sixes), 0) AS sixes, '
           'COALESCE(SUM(s.rolls), 0) AS rolls '
           'FROM match_player_stats s JOIN matches m ON m.id = s.match_id '
-          "WHERE s.player_id = ? AND m.status = 'finished'",
+          "WHERE s.player_id = ? AND m.status = 'finished' "
+          'AND ${BotPlayers.noBotInMatchSql}',
           variables: [id],
-          readsFrom: {_db.matchPlayerStats, _db.matches},
+          readsFrom: {_db.matchPlayerStats, _db.matches, _db.matchPlayers},
         )
         .getSingle();
 
@@ -126,6 +129,7 @@ class PlayerInsightsService {
           'AND op.player_id != mp.player_id '
           'JOIN matches m ON m.id = mp.match_id '
           "WHERE mp.player_id = ? AND m.status = 'finished' "
+          'AND ${BotPlayers.noBotInMatchSql} '
           'GROUP BY op.player_id ORDER BY matches DESC',
           variables: [id],
           readsFrom: {_db.matchPlayers, _db.matches},

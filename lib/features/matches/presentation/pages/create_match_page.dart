@@ -24,6 +24,8 @@ import 'package:ludo_rank/features/matches/presentation/widgets/seat_order_dialo
 import 'package:ludo_rank/features/ludo_game/presentation/pages/match_game_page.dart';
 import 'package:ludo_rank/features/tournament_players/presentation/providers/tournament_player_provider.dart';
 import 'package:ludo_rank/features/tournaments/domain/repositories/tournament_repository.dart';
+import 'package:ludo_rank/features/players/data/bot_player_store.dart';
+import 'package:ludo_rank/features/players/domain/bot_players.dart';
 import 'package:ludo_rank/features/players/presentation/providers/player_provider.dart';
 import 'package:ludo_rank/shared/widgets/app_scaffold.dart';
 
@@ -99,6 +101,23 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
 
   int? _playersCount;
 
+  /// Seats filled by computer players (the rest are people).
+  int _botCount = 0;
+
+  /// People to pick: the match's players minus the computer ones.
+  int get _humans => (_playersCount ?? 0) - _botCount;
+
+  void _setBotCount(int count) {
+    final players = _playersCount;
+    if (players == null) return;
+    setState(() {
+      _botCount = count.clamp(0, players - 1);
+      while (_selectedPlayerIds.length > _humans) {
+        _selectedPlayerIds.remove(_selectedPlayerIds.last);
+      }
+    });
+  }
+
   final Set<String> _selectedPlayerIds = {};
 
   bool _isCreating = false;
@@ -131,7 +150,10 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
     final initial = widget.initial;
     if (initial != null) {
       _playersCount = initial.playerIds.length;
-      _selectedPlayerIds.addAll(initial.playerIds);
+      _botCount = initial.playerIds.where(BotPlayers.isBot).length;
+      _selectedPlayerIds.addAll(
+        initial.playerIds.where((id) => !BotPlayers.isBot(id)),
+      );
       _limit = initial.limit;
     }
 
@@ -175,8 +197,8 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
   /// Picks every player when the tournament has exactly as many as the
   /// match needs, otherwise the ones who played the fewest matches.
   void _quickPick(List<String> orderedIds) {
-    final count = _playersCount;
-    if (count == null) return;
+    if (_playersCount == null) return;
+    final count = _humans;
     setState(() {
       _selectedPlayerIds
         ..clear()
@@ -216,9 +238,10 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
   void _selectPlayersCount(int count, List<String> orderedIds) {
     setState(() {
       _playersCount = count;
+      _botCount = _botCount.clamp(0, count - 1);
       _selectedPlayerIds
         ..clear()
-        ..addAll(orderedIds.take(count));
+        ..addAll(orderedIds.take(_humans));
     });
   }
 
@@ -233,7 +256,7 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
         return;
       }
 
-      if (_selectedPlayerIds.length >= _playersCount!) {
+      if (_selectedPlayerIds.length >= _humans) {
         return;
       }
 
@@ -243,7 +266,7 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
 
   bool get _canCreateMatch {
     return _playersCount != null &&
-        _selectedPlayerIds.length == _playersCount &&
+        _selectedPlayerIds.length == _humans &&
         _gameMode != null &&
         !_isCreating;
   }
@@ -253,7 +276,11 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
       return;
     }
 
-    final picked = _selectedPlayerIds.toList();
+    final picked = [
+      ..._selectedPlayerIds,
+      for (final number in BotPlayers.numbers.take(_botCount))
+        BotPlayers.idOf(number),
+    ];
     final seating = await showDialog<SeatOrderResult>(
       context: context,
       builder: (_) => SeatOrderDialog(
@@ -289,6 +316,7 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
         startingSeat: seating.startingSeat,
       );
 
+      await sl<BotPlayerStore>().ensure(_botCount);
       await playerProvider.loadPlayers();
 
       final playerNames = <String, String>{
@@ -524,36 +552,47 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
 
                 const SizedBox(height: 24),
 
+                if (_playersCount != null) ...[
+                  _BotCountRow(
+                    count: _botCount,
+                    max: _playersCount! - 1,
+                    onChanged: _setBotCount,
+                  ),
+                  const SizedBox(height: 16),
+                ],
+
                 if (_playersCount == null) const _ChooseCountHint(),
 
                 if (_playersCount != null) ...[
                   _StepTitle(
                     number: 4,
-                    title: 'اختار $_playersCount لاعبين',
+                    title: _humans == 1
+                        ? 'اختار لاعب'
+                        : 'اختار $_humans لاعبين',
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (players.length >= _playersCount!)
+                        if (players.length >= _humans && _humans > 0)
                           TextButton.icon(
                             key: const ValueKey('quick-pick-players'),
                             onPressed: () => _quickPick([
                               for (final p in players) p.playerId,
                             ]),
                             icon: Icon(
-                              players.length == _playersCount
+                              players.length == _humans
                                   ? Icons.select_all_rounded
                                   : Icons.hourglass_bottom_rounded,
                               size: 18,
                             ),
                             label: Text(
-                              players.length == _playersCount
+                              players.length == _humans
                                   ? 'اختار الكل'
                                   : 'الأقل لعبًا',
                               textDirection: TextDirection.rtl,
                             ),
                           ),
                         Text(
-                          '${_selectedPlayerIds.length}/$_playersCount',
+                          '${_selectedPlayerIds.length}/$_humans',
                           style: Theme.of(context).textTheme.titleSmall
                               ?.copyWith(
                                 color: accentInk(context),
@@ -582,8 +621,7 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
                     final selected = _selectedPlayerIds.contains(playerId);
 
                     final disabled =
-                        !selected &&
-                        _selectedPlayerIds.length >= _playersCount!;
+                        !selected && _selectedPlayerIds.length >= _humans;
 
                     final seat = selected ? _getSeat(playerId) : 0;
 
@@ -693,7 +731,8 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
 
                   Text(
                     'اخترت ${_selectedPlayerIds.length} '
-                    'من $_playersCount',
+                    'من $_humans'
+                    '${_botCount > 0 ? ' + ${_botCount == 1 ? 'الكمبيوتر' : '$_botCount كمبيوتر'}' : ''}',
                     textAlign: TextAlign.center,
                     textDirection: textDirectionOf(
                       'اخترت ${_selectedPlayerIds.length} '
@@ -1078,6 +1117,75 @@ class MatchLimitPicker extends StatelessWidget {
           textAlign: TextAlign.left,
         ),
       ],
+    );
+  }
+}
+
+/// How many seats the computer plays (0 to all but one).
+class _BotCountRow extends StatelessWidget {
+  final int count;
+  final int max;
+  final ValueChanged<int> onChanged;
+
+  const _BotCountRow({
+    required this.count,
+    required this.max,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      key: const ValueKey('bot-count'),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.smart_toy_outlined, color: accentInk(context)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'لاعبين كمبيوتر',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                  textDirection: TextDirection.rtl,
+                  textAlign: TextAlign.left,
+                ),
+                Text(
+                  count == 0
+                      ? 'لو ناقصكم لاعب أو عايز تتدرّب'
+                      : 'الكمبيوتر بيلعب لوحده، وبيلعب بذكاء',
+                  style: theme.textTheme.bodySmall,
+                  textDirection: TextDirection.rtl,
+                  textAlign: TextAlign.left,
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            key: const ValueKey('bot-count-minus'),
+            onPressed: count > 0 ? () => onChanged(count - 1) : null,
+            icon: const Icon(Icons.remove_circle_outline),
+          ),
+          Text(
+            '$count',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          IconButton(
+            key: const ValueKey('bot-count-plus'),
+            onPressed: count < max ? () => onChanged(count + 1) : null,
+            icon: const Icon(Icons.add_circle_outline),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -11,6 +11,8 @@ import 'package:ludo_rank/features/matches/domain/repositories/match_repository.
 import 'package:ludo_rank/features/matches/domain/services/seat_draw.dart';
 import 'package:ludo_rank/features/matches/presentation/pages/create_match_page.dart';
 import 'package:ludo_rank/features/matches/presentation/widgets/seat_order_dialog.dart';
+import 'package:ludo_rank/features/players/domain/bot_players.dart';
+import 'package:ludo_rank/features/players/domain/repositories/player_repository.dart';
 import 'package:ludo_rank/features/tournaments/domain/entities/tournament.dart';
 
 import '../../../../helpers/test_app.dart';
@@ -365,5 +367,46 @@ void main() {
     await tester.tap(find.text('إنشاء المباراة'));
     await tester.pumpAndSettle();
     expect(find.byType(SeatOrderDialog), findsOneWidget);
+  });
+
+  testWidgets('a computer player fills a seat and stays out of the lists', (
+    tester,
+  ) async {
+    await seed();
+    await app.pumpPage(tester, CreateMatchPage(tournamentId: tournamentId));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('3 لاعبين'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('bot-count-plus')));
+    await tester.tap(find.byKey(const ValueKey('bot-count-plus')));
+    await tester.pumpAndSettle();
+    expect(find.text('اختار 2 لاعبين'), findsOneWidget);
+    // Adding the computer left the two least-played players picked.
+    expect(find.text('2/2'), findsOneWidget);
+    await clearPicks(tester);
+
+    final ids = names.keys.take(2).toList();
+    for (final id in ids) {
+      await tester.ensureVisible(find.text(names[id]!));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(names[id]!));
+      await tester.pump();
+    }
+    await tester.ensureVisible(find.text('إنشاء المباراة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('إنشاء المباراة'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SeatOrderDialog), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(SeatOrderDialog),
+        matching: find.text(BotPlayers.nameOf(1)),
+      ),
+      findsOneWidget,
+    );
+    await tester.runAsync(() async {
+      final players = await sl<PlayerRepository>().getAllPlayers();
+      expect(players.map((p) => p.id), isNot(contains('bot-1')));
+    });
   });
 }
