@@ -10,7 +10,7 @@ import 'package:ludo_rank/features/players/domain/services/player_insights_servi
 Future<void> showPlayerStatsSheet(
   BuildContext context, {
   required Player player,
-  required Future<PlayerInsights> Function() load,
+  required Future<PlayerInsights> Function(String? tournamentId) load,
   required String Function(String playerId) nameOf,
 }) {
   return showModalBottomSheet<void>(
@@ -22,11 +22,14 @@ Future<void> showPlayerStatsSheet(
   );
 }
 
-/// A player's deeper numbers: captures, sixes, win rate per mode and
-/// head-to-head against each opponent.
+/// A player's profile: trophies, win streak, nemesis, captures, sixes,
+/// win rate per mode and head-to-head against each opponent. Everything
+/// can be narrowed to one tournament.
 class PlayerStatsSheet extends StatefulWidget {
   final Player player;
-  final Future<PlayerInsights> Function() load;
+
+  /// All tournaments when the id is null.
+  final Future<PlayerInsights> Function(String? tournamentId) load;
   final String Function(String playerId) nameOf;
 
   const PlayerStatsSheet({
@@ -41,7 +44,18 @@ class PlayerStatsSheet extends StatefulWidget {
 }
 
 class _PlayerStatsSheetState extends State<PlayerStatsSheet> {
-  late final Future<PlayerInsights> _insights = widget.load();
+  String? _tournamentId;
+  late Future<PlayerInsights> _insights = widget.load(null);
+
+  /// The tournaments to filter by (from the first, unfiltered load).
+  List<PlayedTournament> _tournaments = const [];
+
+  void _filter(String? tournamentId) {
+    setState(() {
+      _tournamentId = tournamentId;
+      _insights = widget.load(tournamentId);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -62,6 +76,9 @@ class _PlayerStatsSheetState extends State<PlayerStatsSheet> {
             );
           }
           final insights = snapshot.data;
+          if (insights != null && _tournamentId == null) {
+            _tournaments = insights.tournaments;
+          }
           if (insights == null) {
             return const Center(child: CircularProgressIndicator());
           }
@@ -91,6 +108,14 @@ class _PlayerStatsSheetState extends State<PlayerStatsSheet> {
           textDirection: textDirectionOf(widget.player.name),
           textAlign: TextAlign.left,
         ),
+        if (_tournaments.length > 1) ...[
+          const SizedBox(height: 10),
+          _TournamentFilter(
+            tournaments: _tournaments,
+            selected: _tournamentId,
+            onChanged: _filter,
+          ),
+        ],
         const SizedBox(height: 12),
         const Text(
           'لسه ملعبش مباريات خلصانة.',
@@ -116,6 +141,16 @@ class _PlayerStatsSheetState extends State<PlayerStatsSheet> {
         textDirection: TextDirection.rtl,
         textAlign: TextAlign.left,
       ),
+      if (_tournaments.length > 1) ...[
+        const SizedBox(height: 10),
+        _TournamentFilter(
+          tournaments: _tournaments,
+          selected: _tournamentId,
+          onChanged: _filter,
+        ),
+      ],
+      const SizedBox(height: 12),
+      _Highlights(insights: s, nameOf: widget.nameOf),
       const SizedBox(height: 16),
       Text(
         'في الماتشات',
@@ -259,6 +294,165 @@ class _Number extends StatelessWidget {
             style: theme.textTheme.bodySmall,
             textDirection: textDirectionOf(label),
             textAlign: TextAlign.left,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "كل البطولات" or one tournament.
+class _TournamentFilter extends StatelessWidget {
+  final List<PlayedTournament> tournaments;
+  final String? selected;
+  final ValueChanged<String?> onChanged;
+
+  const _TournamentFilter({
+    required this.tournaments,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return DropdownButtonFormField<String?>(
+      key: const ValueKey('player-stats-tournament'),
+      initialValue: selected,
+      isExpanded: true,
+      decoration: const InputDecoration(
+        prefixIcon: Icon(Icons.filter_list_rounded),
+        isDense: true,
+        border: OutlineInputBorder(),
+      ),
+      items: [
+        const DropdownMenuItem<String?>(
+          value: null,
+          child: Text(
+            'كل البطولات',
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.left,
+          ),
+        ),
+        for (final tournament in tournaments)
+          DropdownMenuItem<String?>(
+            value: tournament.id,
+            child: Text(
+              tournament.name,
+              overflow: TextOverflow.ellipsis,
+              textDirection: textDirectionOf(tournament.name),
+              textAlign: TextAlign.left,
+            ),
+          ),
+      ],
+      onChanged: onChanged,
+    );
+  }
+}
+
+/// Trophies, win streak and nemesis, as three small cards.
+class _Highlights extends StatelessWidget {
+  final PlayerInsights insights;
+  final String Function(String playerId) nameOf;
+
+  const _Highlights({required this.insights, required this.nameOf});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = insights;
+    final nemesis = s.nemesis;
+    final streak = s.streak;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Highlight(
+          key: const ValueKey('player-titles'),
+          icon: Icons.emoji_events_rounded,
+          color: const Color(0xFFE0A526),
+          title: s.titles.isEmpty
+              ? 'لسه ماكسبش بطولة'
+              : s.titles.length == 1
+              ? 'بطل بطولة واحدة'
+              : 'بطل ${s.titles.length} بطولات',
+          detail: s.titles.isEmpty ? null : s.titles.join('، '),
+        ),
+        const SizedBox(height: 8),
+        _Highlight(
+          key: const ValueKey('player-streak'),
+          icon: Icons.local_fire_department_rounded,
+          color: const Color(0xFFE5533D),
+          title: streak.current >= 2
+              ? 'كسبان ${matchesLabel(streak.current)} ورا بعض دلوقتي'
+              : streak.current == 1
+              ? 'كسب آخر مباراة'
+              : 'مكسبش آخر مباراة',
+          detail: streak.best >= 2
+              ? 'أطول سلسلة مكسب: ${matchesLabel(streak.best)} ورا بعض'
+              : null,
+        ),
+        if (nemesis != null) ...[
+          const SizedBox(height: 8),
+          _Highlight(
+            key: const ValueKey('player-nemesis'),
+            icon: Icons.whatshot_rounded,
+            color: const Color(0xFF8E5BD6),
+            title: 'خصمه اللدود: ${nameOf(nemesis.opponentId)}',
+            detail:
+                'بينهم ${nemesis.ahead} - ${nemesis.behind} '
+                'في ${matchesLabel(nemesis.matches)} سوا',
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _Highlight extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String? detail;
+
+  const _Highlight({
+    super.key,
+    required this.icon,
+    required this.color,
+    required this.title,
+    this.detail,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: color),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                  textDirection: textDirectionOf(title),
+                  textAlign: TextAlign.left,
+                ),
+                if (detail != null)
+                  Text(
+                    detail!,
+                    style: theme.textTheme.bodySmall,
+                    textDirection: textDirectionOf(detail!),
+                    textAlign: TextAlign.left,
+                  ),
+              ],
+            ),
           ),
         ],
       ),
