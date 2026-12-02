@@ -35,7 +35,7 @@ class TournamentStandingsProvider extends ChangeNotifier {
         playerNames: playerNames,
       );
     } catch (e) {
-      _error = userMessage(e, 'تعذر تحميل ترتيب البطولة.');
+      _error = userMessage(e, 'حصلت مشكلة في تحميل ترتيب البطولة.');
     } finally {
       _isLoading = false;
       notifyListeners();

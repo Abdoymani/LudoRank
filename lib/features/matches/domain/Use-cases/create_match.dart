@@ -1,9 +1,13 @@
+import 'package:ludo_rank/core/errors/user_message.dart';
 import 'package:ludo_rank/core/transactions/transaction_runner.dart';
+import 'package:ludo_rank/features/players/domain/bot_players.dart';
 import 'package:ludo_rank/features/match_players/domain/repositories/match_player_repository.dart';
 import 'package:ludo_rank/features/match_players/domain/entities/match_player.dart';
 import 'package:ludo_rank/features/tournament_players/domain/repositories/tournament_player_repository.dart';
+import 'package:ludo_rank/features/tournaments/domain/entities/tournament.dart';
 import 'package:ludo_rank/features/tournaments/domain/services/tournament_lifecycle_service.dart';
 import '../entities/match.dart';
+import '../entities/match_status.dart';
 
 import '../repositories/match_repository.dart';
 
@@ -46,12 +50,58 @@ class CreateMatch {
         gameMode: match.gameMode,
       );
       await _ensurePlayersAreMembers(match, players);
+      await _ensureFinalRules(match);
 
       await matchRepository.create(match);
       await matchPlayerRepository.addPlayers(players);
 
       await tournamentLifecycle?.markRunning(match.tournamentId);
     });
+  }
+
+  /// The final closes the tournament's regular play:
+  /// - one final per tournament (a cancelled one can be made again);
+  /// - it needs a running tournament with at least one finished regular
+  ///   match and no regular match still open, so the standings that chose
+  ///   the finalists cannot change any more;
+  /// - once a final exists (not cancelled), no more regular matches.
+  Future<void> _ensureFinalRules(Match match) async {
+    final matches = await matchRepository.getTournamentMatches(
+      match.tournamentId,
+    );
+    final hasFinal = matches.any(
+      (other) => other.isFinal && other.status != MatchStatus.cancelled,
+    );
+    if (!match.isFinal) {
+      if (hasFinal) {
+        throw UserFacingError(
+          'البطولة دي ليها نهائي، مينفعش تزوّد مباريات عادية بعده.',
+        );
+      }
+      return;
+    }
+    if (hasFinal) {
+      throw UserFacingError('البطولة دي ليها نهائي خلاص.');
+    }
+    final status = await tournamentLifecycle?.statusOf(match.tournamentId);
+    if (status != null && status != TournamentStatus.running) {
+      throw UserFacingError('النهائي بيتعمل والبطولة شغالة بس.');
+    }
+    final regular = matches.where((other) => !other.isFinal);
+    if (regular.any(
+      (other) =>
+          other.status == MatchStatus.pending ||
+          other.status == MatchStatus.playing,
+    )) {
+      throw UserFacingError(
+        'فيه مباريات لسه ما خلصتش. خلّصها أو الغيها قبل النهائي.',
+      );
+    }
+    if (!regular.any((other) => other.status == MatchStatus.finished)) {
+      throw UserFacingError(
+        'النهائي بيتعمل بعد ما مباراة واحدة على الأقل تخلص.',
+      );
+    }
   }
 
   Future<void> _ensurePlayersAreMembers(
@@ -66,6 +116,8 @@ class CreateMatch {
     )).map((member) => member.playerId).toSet();
 
     for (final player in players) {
+      // Computer players fill seats without joining the tournament.
+      if (BotPlayers.isBot(player.playerId)) continue;
       if (!members.contains(player.playerId)) {
         throw ArgumentError(
           'اللاعب ${player.playerId} ليس مشتركًا في هذه البطولة.',
@@ -101,6 +153,15 @@ class CreateMatch {
         'عدد اللاعبين المختارين (${players.length}) '
         'لا يطابق عدد لاعبي المباراة (${match.playersCount}).',
       );
+    }
+
+    if (match.isFinal &&
+        players.any((player) => BotPlayers.isBot(player.playerId))) {
+      throw UserFacingError('النهائي للاعبين البطولة بس، من غير كمبيوتر.');
+    }
+
+    if (players.every((player) => BotPlayers.isBot(player.playerId))) {
+      throw UserFacingError('لازم لاعب واحد على الأقل يبقى مش الكمبيوتر.');
     }
 
     final playerIds = players.map((player) => player.playerId).toSet();

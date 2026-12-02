@@ -153,7 +153,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('player-stats-sheet')), findsOneWidget);
-      expect(find.text('3 مباراة · 2 فوز · نسبة الفوز 67%'), findsOneWidget);
+      expect(find.text('3 مباريات · 2 فوز · نسبة الفوز 67%'), findsOneWidget);
       expect(find.byKey(ValueKey('h2h-$mona')), findsOneWidget);
       expect(find.text('1 - 1'), findsOneWidget);
     });
@@ -212,8 +212,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('إحصائيات المباراة'), findsOneWidget);
+    expect(find.text('بدأ $starterName'), findsOneWidget);
     expect(
-      find.text('بدأ $starterName · 12 دورة · 37 دور · وقت اللعب 12:34'),
+      find.text('المدة: 12 دورة · 37 دور · وقت اللعب 12:34'),
       findsOneWidget,
     );
     // Out from under the "new match" button.
@@ -234,7 +235,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('سجل المباراة (2)'));
     await tester.pumpAndSettle();
-    expect(find.text('علي أكل عسكري لـمنى'), findsOneWidget);
+    expect(find.text('علي أكل قطعة لـمنى'), findsOneWidget);
     expect(find.text('علي خلّص'), findsOneWidget);
   });
 
@@ -272,6 +273,7 @@ void main() {
       );
       expect(finished, startsWith('🏆 كأس الشتاء\nالبطل: علي'));
       expect(finished, contains('🥇 علي'));
+      expect(finished, contains('مباريات'));
       expect(finished, contains('4. عمر'));
       expect(finished, contains('الترتيب النهائي'));
 

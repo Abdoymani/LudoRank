@@ -1,4 +1,5 @@
 import 'package:ludo_rank/core/errors/user_message.dart';
+import 'package:ludo_rank/features/players/domain/bot_players.dart';
 import 'package:flutter/material.dart';
 import 'package:ludo_rank/features/players/domain/exceptions/duplicate_player_name_exception.dart';
 
@@ -46,7 +47,15 @@ class PlayerProvider extends ChangeNotifier {
   }
 
   String getPlayerName(String playerId) {
-    return getPlayerById(playerId)?.name ?? 'لاعب غير معروف';
+    final name = getPlayerById(playerId)?.name;
+    if (name != null) return name;
+    if (BotPlayers.isBot(playerId)) {
+      final number = int.tryParse(
+        playerId.substring(BotPlayers.idPrefix.length),
+      );
+      if (number != null) return BotPlayers.nameOf(number);
+    }
+    return 'لاعب غير معروف';
   }
 
   // ============================================================
@@ -74,7 +83,7 @@ class PlayerProvider extends ChangeNotifier {
         _stats = const {};
       }
     } catch (e) {
-      _error = userMessage(e, 'تعذر تحميل اللاعبين، حاول مرة تانية.');
+      _error = userMessage(e, 'حصلت مشكلة في تحميل اللاعبين، جرّب تاني.');
     } finally {
       _isLoading = false;
 
@@ -100,7 +109,7 @@ class PlayerProvider extends ChangeNotifier {
       _isLoading = false;
 
       if (e is! DuplicatePlayerNameException) {
-        _error = 'تعذر إضافة اللاعب، حاول مرة أخرى';
+        _error = 'حصلت مشكلة في إضافة اللاعب، جرّب تاني';
       }
 
       notifyListeners();
@@ -127,7 +136,7 @@ class PlayerProvider extends ChangeNotifier {
       _isLoading = false;
 
       if (e is! DuplicatePlayerNameException) {
-        _error = 'تعذر حفظ اللاعب، حاول مرة أخرى';
+        _error = 'حصلت مشكلة في حفظ اللاعب، جرّب تاني';
       }
 
       notifyListeners();
@@ -151,7 +160,7 @@ class PlayerProvider extends ChangeNotifier {
 
       await loadPlayers();
     } catch (e) {
-      _error = userMessage(e, 'تعذر مسح اللاعب، حاول مرة تانية.');
+      _error = userMessage(e, 'حصلت مشكلة في مسح اللاعب، جرّب تاني.');
 
       _isLoading = false;
 

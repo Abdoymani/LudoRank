@@ -38,8 +38,8 @@ class CancelMatch {
     if (!canCancel(match.status)) {
       throw UserFacingError(
         match.status == MatchStatus.finished
-            ? 'لا يمكن إلغاء مباراة منتهية.'
-            : 'المباراة ملغاة بالفعل.',
+            ? 'المباراة دي خلصت، مينفعش تتلغي.'
+            : 'المباراة دي اتلغت خلاص.',
       );
     }
 

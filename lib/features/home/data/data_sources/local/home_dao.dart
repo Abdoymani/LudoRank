@@ -4,6 +4,7 @@ import 'package:ludo_rank/core/database/database.dart';
 import 'package:ludo_rank/core/database/tables/matches_table.dart';
 import 'package:ludo_rank/core/database/tables/players_table.dart';
 import 'package:ludo_rank/core/database/tables/tournaments_table.dart';
+import 'package:ludo_rank/features/players/domain/bot_players.dart';
 
 part 'home_dao.g.dart';
 
@@ -12,7 +13,9 @@ class HomeDao extends DatabaseAccessor<AppDatabase> with _$HomeDaoMixin {
   HomeDao(super.db);
 
   Future<int> getPlayersCount() async {
-    final query = selectOnly(players)..addColumns([players.id.count()]);
+    final query = selectOnly(players)
+      ..addColumns([players.id.count()])
+      ..where(players.id.like('${BotPlayers.idPrefix}%').not());
 
     final row = await query.getSingle();
 
@@ -28,7 +31,9 @@ class HomeDao extends DatabaseAccessor<AppDatabase> with _$HomeDaoMixin {
   }
 
   Future<int> getMatchesCount() async {
-    final query = selectOnly(matches)..addColumns([matches.id.count()]);
+    final query = selectOnly(matches)
+      ..addColumns([matches.id.count()])
+      ..where(matches.status.equals('cancelled').not());
 
     final row = await query.getSingle();
 
@@ -63,7 +68,8 @@ class HomeDao extends DatabaseAccessor<AppDatabase> with _$HomeDaoMixin {
       'SELECT '
       '(SELECT COUNT(*) FROM tournament_players WHERE tournament_id = ?1) '
       'AS players, '
-      '(SELECT COUNT(*) FROM matches WHERE tournament_id = ?1) AS matches',
+      '(SELECT COUNT(*) FROM matches WHERE tournament_id = ?1 '
+      "AND status != 'cancelled') AS matches",
       variables: [Variable.withString(id)],
     ).getSingle();
 

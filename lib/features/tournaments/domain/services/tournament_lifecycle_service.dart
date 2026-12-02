@@ -91,13 +91,23 @@ class TournamentLifecycleService {
 
     if (!TournamentStatusTransitions.isOpen(tournament.status)) {
       throw UserFacingError(switch (tournament.status) {
-        TournamentStatus.finished =>
-          'البطولة منتهية، لا يمكن إضافة مباريات جديدة.',
-        TournamentStatus.cancelled =>
-          'البطولة ملغاة، لا يمكن إضافة مباريات جديدة.',
-        _ => 'حالة البطولة غير معروفة، لا يمكن إضافة مباريات جديدة.',
+        TournamentStatus.finished => 'البطولة خلصت، مينفعش تزوّد مباريات.',
+        TournamentStatus.cancelled => 'البطولة اتلغت، مينفعش تزوّد مباريات.',
+        _ => 'حالة البطولة مش معروفة، مينفعش تزوّد مباريات.',
       });
     }
+  }
+
+  /// The tournament's status now.
+  Future<TournamentStatus> statusOf(String tournamentId) async =>
+      (await _load(tournamentId)).status;
+
+  /// Called when the final is finished: the tournament ends with it.
+  /// Does nothing if it cannot end now (not running, or another match is
+  /// still open), so saving the final's result never fails because of it.
+  Future<void> finishAfterFinal(String tournamentId) async {
+    if (await finishBlocker(tournamentId) != null) return;
+    await _transition(await _load(tournamentId), TournamentStatus.finished);
   }
 
   /// Called after a match is created: draft/ready -> running.
@@ -148,14 +158,14 @@ class TournamentLifecycleService {
       case null:
         break;
       case TournamentFinishBlocker.notRunning:
-        throw UserFacingError('لا يمكن إنهاء بطولة غير جارية.');
+        throw UserFacingError('البطولة مش شغالة، فمينفعش تخلّصها.');
       case TournamentFinishBlocker.noFinishedMatches:
         throw UserFacingError(
-          'لا يمكن إنهاء البطولة قبل انتهاء مباراة واحدة على الأقل.',
+          'البطولة بتخلص بعد ما مباراة واحدة على الأقل تخلص.',
         );
       case TournamentFinishBlocker.unfinishedMatches:
         throw UserFacingError(
-          'توجد مباريات لم تنته بعد. أنهِها أو ألغِها أولاً.',
+          'فيه مباريات لسه ما خلصتش. خلّصها أو الغيها الأول.',
         );
     }
 

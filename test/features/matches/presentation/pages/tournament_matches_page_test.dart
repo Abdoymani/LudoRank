@@ -70,7 +70,8 @@ void main() {
       'مباراة رقم 3',
       'مباراة رقم 5',
     ]);
-    expect(find.text('5 مباريات'), findsOneWidget);
+    // The cancelled match is listed but not counted.
+    expect(find.text('4 مباريات'), findsOneWidget);
     expect(find.text('2 مفتوحة'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'كمّل'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'ابدأ'), findsOneWidget);
@@ -78,6 +79,19 @@ void main() {
       find.widgetWithText(FloatingActionButton, 'مباراة جديدة'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('a cancelled match says so and offers no play arrow', (
+    tester,
+  ) async {
+    final id = await seed();
+    await openMatches(tester, id);
+    await tester.scrollUntilVisible(find.text('مباراة رقم 4'), 200);
+    await tester.pumpAndSettle();
+
+    expect(find.text('اتلغت، مش هتتحسب'), findsOneWidget);
+    // Only the pending match says it is ready to start.
+    expect(find.text('جاهزة تبدأ'), findsOneWidget);
   });
 
   testWidgets('"كمّل" resumes the paused match', (tester) async {

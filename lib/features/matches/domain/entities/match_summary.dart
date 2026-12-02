@@ -24,6 +24,18 @@ class MatchSummary {
     required this.tallies,
   });
 
+  /// Players who really finished (reached the goal), in order.
+  List<String> get finishedPlayerIds => [
+    for (final event in events)
+      if (event.type == MatchEventType.playerFinished && event.playerId != null)
+        event.playerId!,
+  ];
+
+  /// True when [playerId]'s rank came from how far their pieces got: the
+  /// match ended at its limit before they finished.
+  bool rankedByProgress(String playerId) =>
+      endedByLimit && !finishedPlayerIds.contains(playerId);
+
   /// The JSON stored in matches.summary_json (no tallies: those have
   /// their own table).
   static String encode({

@@ -29,7 +29,7 @@ class TournamentPermissions {
   );
 
   /// The rules, from the tournament's status and how many matches it has
-  /// (cancelled ones included).
+  /// that were not cancelled (a cancelled match never counts).
   factory TournamentPermissions.of(TournamentStatus status, int matches) {
     if (status == TournamentStatus.unknown) return none;
     final open = TournamentStatusTransitions.isOpen(status);
@@ -66,9 +66,24 @@ class TournamentManagementService {
     final row =
         await (_db.selectOnly(_db.matches)
               ..addColumns([count])
-              ..where(_db.matches.tournamentId.equals(tournamentId)))
+              ..where(
+                _db.matches.tournamentId.equals(tournamentId) &
+                    _db.matches.status.equals('cancelled').not(),
+              ))
             .getSingle();
     return row.read(count) ?? 0;
+  }
+
+  /// Deletes the given matches with their players and stats.
+  Future<void> _deleteMatches(List<String> matchIds) async {
+    if (matchIds.isEmpty) return;
+    await (_db.delete(
+      _db.matchPlayerStats,
+    )..where((t) => t.matchId.isIn(matchIds))).go();
+    await (_db.delete(
+      _db.matchPlayers,
+    )..where((t) => t.matchId.isIn(matchIds))).go();
+    await (_db.delete(_db.matches)..where((t) => t.id.isIn(matchIds))).go();
   }
 
   Future<TournamentPermissions> permissions(String tournamentId) async {
@@ -165,8 +180,8 @@ class TournamentManagementService {
     });
   }
 
-  /// Deletes a tournament that never had a match (its player list goes
-  /// with it).
+  /// Deletes a tournament that never had a match that counts (its player
+  /// list and its cancelled matches go with it).
   Future<void> delete(String tournamentId) {
     return _db.transaction(() async {
       final tournament = await _load(tournamentId);
@@ -179,6 +194,13 @@ class TournamentManagementService {
           'البطولة دي فيها مباريات، فمينفعش تتمسح. تقدر تلغيها بدل كده.',
         );
       }
+      final cancelled =
+          await (_db.selectOnly(_db.matches)
+                ..addColumns([_db.matches.id])
+                ..where(_db.matches.tournamentId.equals(tournamentId)))
+              .map((row) => row.read(_db.matches.id)!)
+              .get();
+      await _deleteMatches(cancelled);
       await (_db.delete(
         _db.tournamentPlayers,
       )..where((t) => t.tournamentId.equals(tournamentId))).go();
@@ -225,20 +247,23 @@ class TournamentManagementService {
     });
   }
 
-  /// Players who appear in at least one match (any status): they cannot
-  /// be deleted.
+  /// Players who appear in at least one match that was not cancelled:
+  /// they cannot be deleted.
   Future<Set<String>> playersInAnyMatch() async {
     final rows = await _db
         .customSelect(
-          'SELECT DISTINCT player_id AS id FROM match_players',
-          readsFrom: {_db.matchPlayers},
+          'SELECT DISTINCT mp.player_id AS id FROM match_players mp '
+          'JOIN matches m ON m.id = mp.match_id '
+          "WHERE m.status != 'cancelled'",
+          readsFrom: {_db.matchPlayers, _db.matches},
         )
         .get();
     return {for (final row in rows) row.read<String>('id')};
   }
 
-  /// Deletes a player who never played a match, and takes them out of
-  /// every tournament they joined.
+  /// Deletes a player who never played a match that counts, takes them
+  /// out of every tournament they joined, and deletes their cancelled
+  /// matches.
   Future<void> deletePlayer(String playerId) {
     return _db.transaction(() async {
       if ((await playersInAnyMatch()).contains(playerId)) {
@@ -247,6 +272,16 @@ class TournamentManagementService {
           'ما تبوظش.',
         );
       }
+      final cancelled = await _db
+          .customSelect(
+            'SELECT DISTINCT match_id AS id FROM match_players '
+            'WHERE player_id = ?',
+            variables: [Variable<String>(playerId)],
+            readsFrom: {_db.matchPlayers},
+          )
+          .map((row) => row.read<String>('id'))
+          .get();
+      await _deleteMatches(cancelled);
       await (_db.delete(
         _db.tournamentPlayers,
       )..where((t) => t.playerId.equals(playerId))).go();

@@ -15,7 +15,9 @@ import 'package:ludo_rank/features/home/presentation/providers/home_provider.dar
 import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
 import 'package:ludo_rank/features/ludo_game/presentation/widgets/game_mode_widgets.dart';
 import 'package:ludo_rank/shared/widgets/app_ui.dart';
+import 'package:ludo_rank/features/home/presentation/widgets/honours_board_card.dart';
 import 'package:ludo_rank/features/tournaments/domain/entities/tournament.dart';
+import 'package:ludo_rank/features/tournaments/domain/services/honours_service.dart';
 import 'package:ludo_rank/features/tournaments/presentation/widgets/create_tournament_dialog.dart';
 import 'package:ludo_rank/features/tournaments/presentation/widgets/tournament_card.dart';
 import 'package:ludo_rank/shared/widgets/app_error_widget.dart';
@@ -34,12 +36,40 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _reload();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      await _reload();
+      await _weeklyBackup();
     });
   }
 
-  Future<void> _reload() => context.read<HomeProvider>().loadDashboard();
+  /// Saves the weekly copy on the device when one is due.
+  Future<void> _weeklyBackup() async {
+    if (!sl.isRegistered<BackupRestoreService>()) return;
+    try {
+      final file = await sl<BackupRestoreService>().weeklyBackupIfDue();
+      if (file != null) debugPrint('Weekly backup saved: ${file.path}');
+    } catch (e) {
+      debugPrint('Weekly backup failed: $e');
+    }
+  }
+
+  HonoursBoard? _honours;
+
+  Future<void> _reload() async {
+    final dashboard = context.read<HomeProvider>().loadDashboard();
+    await Future.wait([dashboard, _loadHonours()]);
+  }
+
+  Future<void> _loadHonours() async {
+    if (!sl.isRegistered<HonoursService>()) return;
+    try {
+      final board = await sl<HonoursService>().board();
+      if (mounted) setState(() => _honours = board);
+    } catch (e) {
+      debugPrint('Honours board failed: $e');
+    }
+  }
 
   BackupDependencies _backupDependencies() => BackupDependencies(
     exportService: () => sl<DataExportService>(),
@@ -155,7 +185,11 @@ class _HomePageState extends State<HomePage> {
           ElevatedButton.icon(
             onPressed: _createTournament,
             icon: const Icon(Icons.emoji_events),
-            label: const Text('إنشاء بطولة جديدة'),
+            label: const Text(
+              'إنشاء بطولة جديدة',
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
+            ),
             style: ElevatedButton.styleFrom(
               minimumSize: const Size.fromHeight(54),
             ),
@@ -202,6 +236,11 @@ class _HomePageState extends State<HomePage> {
             onOpen: (id) => _open('${AppRoutes.tournaments}/$id'),
             onCreate: _createTournament,
           ),
+
+          if (_honours != null && !_honours!.isEmpty) ...[
+            const SizedBox(height: 12),
+            HonoursBoardCard(board: _honours!),
+          ],
 
           const SizedBox(height: 12),
 
@@ -269,6 +308,8 @@ class _HomeHero extends StatelessWidget {
                 Text(
                   'نظّم بطولات لودو، سجّل النتائج وتابع الترتيب',
                   style: theme.textTheme.bodyMedium,
+                  textDirection: TextDirection.rtl,
+                  textAlign: TextAlign.left,
                 ),
               ],
             ),
@@ -314,6 +355,8 @@ class _ModesGuideCard extends StatelessWidget {
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
+                      textDirection: TextDirection.rtl,
+                      textAlign: TextAlign.left,
                     ),
                     const SizedBox(height: 2),
                     Row(
@@ -327,6 +370,8 @@ class _ModesGuideCard extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.bodySmall,
+                              textDirection: textDirectionOf(mode.name),
+                              textAlign: TextAlign.left,
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -381,6 +426,8 @@ class _ResumeMatchCard extends StatelessWidget {
                       fontWeight: FontWeight.bold,
                       color: colors.onPrimaryContainer,
                     ),
+                    textDirection: TextDirection.rtl,
+                    textAlign: TextAlign.left,
                   ),
                   const SizedBox(height: 4),
                   ArabicText(
@@ -393,7 +440,14 @@ class _ResumeMatchCard extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            FilledButton(onPressed: onResume, child: const Text('كمّل')),
+            FilledButton(
+              onPressed: onResume,
+              child: const Text(
+                'كمّل',
+                textDirection: TextDirection.rtl,
+                textAlign: TextAlign.left,
+              ),
+            ),
           ],
         ),
       ),
@@ -432,17 +486,31 @@ class _LastTournamentCard extends StatelessWidget {
                 color: accentInk(context),
                 fontWeight: FontWeight.bold,
               ),
+              textDirection: textDirectionOf(
+                summary?.tournament.status == TournamentStatus.running
+                    ? 'البطولة الحالية'
+                    : 'آخر بطولة',
+              ),
+              textAlign: TextAlign.left,
             ),
             const SizedBox(height: 8),
             if (summary == null) ...[
-              const Text('لسه مفيش بطولات.'),
+              const Text(
+                'لسه مفيش بطولات.',
+                textDirection: TextDirection.rtl,
+                textAlign: TextAlign.left,
+              ),
               const SizedBox(height: 8),
               Align(
                 alignment: AlignmentDirectional.centerEnd,
                 child: TextButton.icon(
                   onPressed: onCreate,
                   icon: const Icon(Icons.add),
-                  label: const Text('إنشاء بطولة'),
+                  label: const Text(
+                    'إنشاء بطولة',
+                    textDirection: TextDirection.rtl,
+                    textAlign: TextAlign.left,
+                  ),
                 ),
               ),
             ] else ...[
@@ -456,6 +524,8 @@ class _LastTournamentCard extends StatelessWidget {
                       style: theme.textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
+                      textDirection: textDirectionOf(summary.tournament.name),
+                      textAlign: TextAlign.left,
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -476,7 +546,11 @@ class _LastTournamentCard extends StatelessWidget {
                 child: FilledButton.icon(
                   onPressed: () => onOpen(summary.tournament.id),
                   icon: const Icon(Icons.arrow_forward_rounded),
-                  label: const Text('فتح البطولة'),
+                  label: const Text(
+                    'فتح البطولة',
+                    textDirection: TextDirection.rtl,
+                    textAlign: TextAlign.left,
+                  ),
                 ),
               ),
             ],

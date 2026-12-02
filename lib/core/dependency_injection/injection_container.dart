@@ -1,3 +1,4 @@
+import 'package:ludo_rank/features/players/data/bot_player_store.dart';
 import 'package:ludo_rank/features/players/domain/services/player_insights_service.dart';
 import 'dart:async';
 import 'dart:io';
@@ -13,6 +14,7 @@ import 'package:ludo_rank/features/tournaments/domain/services/tournament_manage
 import 'package:ludo_rank/core/database/database.dart';
 import 'package:ludo_rank/core/database/database_checkpointer.dart';
 import 'package:ludo_rank/features/backup/data/backup_restore_service.dart';
+import 'package:ludo_rank/features/tournaments/domain/services/honours_service.dart';
 import 'package:ludo_rank/features/backup/data/data_export_service.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -105,8 +107,15 @@ Future<void> initDependencies({
     ),
   );
 
+  sl.registerLazySingleton<HonoursService>(
+    () => HonoursService(sl<AppDatabase>()),
+  );
   sl.registerLazySingleton<PlayerInsightsService>(
-    () => PlayerInsightsService(sl<AppDatabase>()),
+    () =>
+        PlayerInsightsService(sl<AppDatabase>(), honours: sl<HonoursService>()),
+  );
+  sl.registerLazySingleton<BotPlayerStore>(
+    () => BotPlayerStore(sl<AppDatabase>()),
   );
   sl.registerLazySingleton<TournamentManagementService>(
     () => TournamentManagementService(sl<AppDatabase>()),
@@ -181,6 +190,7 @@ Future<void> initDependencies({
   sl.registerLazySingleton<MatchGameService>(
     () => MatchGameService(
       recordRepository: sl<MatchRecordRepository>(),
+      tournamentLifecycle: sl<TournamentLifecycleService>(),
       matchRepository: sl<MatchRepository>(),
       matchPlayerRepository: sl<MatchPlayerRepository>(),
       gameStateRepository: sl<MatchGameStateRepository>(),

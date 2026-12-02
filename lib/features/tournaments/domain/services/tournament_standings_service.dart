@@ -9,10 +9,23 @@ class TournamentStandingsSnapshot {
   final List<Match> matches;
   final List<TournamentStanding> standings;
 
+  /// Who won the tournament's final, once it is finished.
+  final String? finalWinnerId;
+
   const TournamentStandingsSnapshot({
     required this.matches,
     required this.standings,
+    this.finalWinnerId,
   });
+
+  /// The tournament's final, unless there is none or it was cancelled.
+  Match? get finalMatch => matches
+      .where((match) => match.isFinal && match.status != MatchStatus.cancelled)
+      .firstOrNull;
+
+  /// Matches that were not cancelled (a cancelled match never counts).
+  int get countedMatches =>
+      matches.where((match) => match.status != MatchStatus.cancelled).length;
 
   int get completedMatches =>
       matches.where((match) => match.status == MatchStatus.finished).length;
@@ -47,9 +60,20 @@ class TournamentStandingsService {
       playerNames: playerNames,
     );
 
+    final finalMatch = matches
+        .where((m) => m.isFinal && m.status == MatchStatus.finished)
+        .firstOrNull;
+    final winner = finalMatch == null
+        ? null
+        : results
+              .where((r) => r.matchId == finalMatch.id && r.rank == 1)
+              .firstOrNull
+              ?.playerId;
+
     return TournamentStandingsSnapshot(
       matches: List.unmodifiable(matches),
       standings: standings,
+      finalWinnerId: winner,
     );
   }
 }

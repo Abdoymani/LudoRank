@@ -59,6 +59,10 @@ class Matches extends Table {
   /// with seat 1 (green), which is the default.
   IntColumn get startingSeat => integer().withDefault(const Constant(1))();
 
+  /// The tournament's final, played by its top players at the end. Its
+  /// points do not count in the standings; its winner is the champion.
+  BoolColumn get isFinal => boolean().withDefault(const Constant(false))();
+
   @override
   Set<Column> get primaryKey => {id};
 }

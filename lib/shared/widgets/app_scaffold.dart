@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 
 import 'package:ludo_rank/shared/widgets/app_backdrop.dart';
 import 'package:ludo_rank/shared/widgets/sound_toggle_button.dart';
@@ -26,7 +27,11 @@ class AppScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(title),
+        title: Text(
+          title,
+          textDirection: textDirectionOf(title),
+          textAlign: TextAlign.left,
+        ),
         centerTitle: true,
         actions: [
           ...?actions,

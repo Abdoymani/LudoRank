@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 
 import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
 import 'package:ludo_rank/features/home/domain/entities/dashboard_summary.dart';
@@ -6,6 +7,7 @@ import 'package:ludo_rank/features/home/domain/repositories/home_repository.dart
 import 'package:ludo_rank/features/ludo_game/presentation/pages/match_game_page.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
 import 'package:ludo_rank/features/matches/domain/repositories/match_repository.dart';
+import 'package:ludo_rank/features/matches/presentation/pages/create_match_page.dart';
 
 /// Opens the game page of a started match from outside its tournament
 /// (the home shortcut). Returns when the game page closes.
@@ -15,7 +17,15 @@ Future<void> resumeMatch(BuildContext context, MatchOverview match) async {
   void tell(String message) {
     messenger
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            message,
+            textDirection: textDirectionOf(message),
+            textAlign: TextAlign.left,
+          ),
+        ),
+      );
   }
 
   final Map<String, String> playerNames;
@@ -33,14 +43,14 @@ Future<void> resumeMatch(BuildContext context, MatchOverview match) async {
     }
   } catch (error) {
     debugPrint('Resume match ${match.matchId} failed: $error');
-    tell('تعذر فتح المباراة، حاول مرة أخرى.');
+    tell('حصلت مشكلة في فتح المباراة، جرّب تاني.');
     return;
   }
 
   if (!context.mounted) return;
 
-  await Navigator.of(context).push<bool>(
-    MaterialPageRoute<bool>(
+  final closed = await Navigator.of(context).push<Object?>(
+    MaterialPageRoute<Object?>(
       builder: (_) => MatchGamePage(
         matchId: match.matchId,
         playerNames: playerNames,
@@ -48,4 +58,8 @@ Future<void> resumeMatch(BuildContext context, MatchOverview match) async {
       ),
     ),
   );
+
+  if (closed == MatchGamePage.rematch && context.mounted) {
+    await openRematch(context, match.matchId);
+  }
 }

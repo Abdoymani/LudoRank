@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 import 'package:provider/provider.dart';
 
 import 'package:ludo_rank/shared/widgets/app_scaffold.dart';
@@ -61,7 +62,7 @@ class _SelectPlayersPageState extends State<SelectPlayersPage> {
     if (provider.players.isNotEmpty && availablePlayers.isEmpty) {
       return const AppEmptyState(
         icon: Icons.how_to_reg_outlined,
-        title: "كل اللاعبين مشتركون بالفعل",
+        title: "كل اللاعبين في البطولة خلاص",
         subtitle: "أضف لاعبين جددًا أولاً",
       );
     }
@@ -69,7 +70,7 @@ class _SelectPlayersPageState extends State<SelectPlayersPage> {
     if (provider.players.isEmpty) {
       return const AppEmptyState(
         icon: Icons.people_outline,
-        title: "لا يوجد لاعبون",
+        title: "لسه مفيش لاعبين",
         subtitle: "قم بإضافة لاعبين أولاً",
       );
     }
@@ -88,9 +89,17 @@ class _SelectPlayersPageState extends State<SelectPlayersPage> {
               return CheckboxListTile(
                 value: selected,
 
-                title: Text(player.name),
+                title: Text(
+                  player.name,
+                  textDirection: textDirectionOf(player.name),
+                  textAlign: TextAlign.left,
+                ),
 
-                subtitle: Text(player.nickname ?? ""),
+                subtitle: Text(
+                  player.nickname ?? "",
+                  textDirection: textDirectionOf(player.nickname ?? ""),
+                  textAlign: TextAlign.left,
+                ),
 
                 onChanged: (_) {
                   setState(() {
@@ -117,7 +126,11 @@ class _SelectPlayersPageState extends State<SelectPlayersPage> {
 
               icon: const Icon(Icons.check),
 
-              label: Text("حفظ (${selectedPlayers.length})"),
+              label: Text(
+                "حفظ (${selectedPlayers.length})",
+                textDirection: TextDirection.rtl,
+                textAlign: TextAlign.left,
+              ),
             ),
           ),
         ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 
 /// Small building blocks shared by the pages, so every screen uses the same
 /// spacing, tiles and badges, and follows the chosen colour preset.
@@ -78,6 +79,8 @@ class StatTile extends StatelessWidget {
                   fontWeight: FontWeight.w800,
                   height: 1.1,
                 ),
+                textDirection: textDirectionOf(value),
+                textAlign: TextAlign.left,
               ),
               const SizedBox(height: 2),
               Text(
@@ -86,6 +89,7 @@ class StatTile extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall,
+                textDirection: textDirectionOf(label),
               ),
             ],
           ),
@@ -123,6 +127,8 @@ class SectionTitle extends StatelessWidget {
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.bold,
             ),
+            textDirection: textDirectionOf(title),
+            textAlign: TextAlign.left,
           ),
         ),
         ?trailing,
@@ -163,7 +169,7 @@ class StatPill extends StatelessWidget {
           const SizedBox(width: 4),
           Text(
             text,
-            textDirection: TextDirection.rtl,
+            textDirection: textDirectionOf(text),
             style: theme.textTheme.labelSmall?.copyWith(
               color: fg,
               fontWeight: FontWeight.w600,
@@ -287,7 +293,7 @@ class ProgressLine extends StatelessWidget {
         const SizedBox(height: 6),
         Text(
           caption,
-          textDirection: TextDirection.rtl,
+          textDirection: textDirectionOf(caption),
           textAlign: TextAlign.left,
           style: theme.textTheme.bodySmall,
         ),

@@ -5,9 +5,9 @@ class DuplicatePlayerNameException implements Exception {
 
   /// Shown to the user.
   String get message =>
-      'يوجد لاعب بنفس الاسم بالفعل. '
+      'فيه لاعب بنفس الاسم خلاص. '
       'الأسماء اللي بتختلف في الهمزة أو التشكيل أو المسافات أو حالة الحروف '
-      'بتتحسب نفس الاسم، اختر اسمًا مختلفًا.';
+      'بتتحسب نفس الاسم، اختار اسم تاني.';
 
   @override
   String toString() => 'DuplicatePlayerNameException: $message';

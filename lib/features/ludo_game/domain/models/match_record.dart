@@ -141,6 +141,15 @@ enum MatchEventType {
 
   /// The match length limit was reached.
   limitReached,
+
+  /// Hunter: [MatchEvent.playerId] opened home lock [MatchEvent.lock]
+  /// (1 = the lower lock at the home-lane entry, 2 = the upper lock at
+  /// the finish).
+  lockOpened,
+
+  /// Hunter: [MatchEvent.playerId] was captured and home lock
+  /// [MatchEvent.lock] closed again.
+  lockClosed,
 }
 
 /// One notable moment of a match (the match log keeps only these).
@@ -153,11 +162,15 @@ class MatchEvent extends Equatable {
   final String? playerId;
   final String? otherPlayerId;
 
+  /// Which home lock (1 lower, 2 upper) for lock events.
+  final int? lock;
+
   const MatchEvent({
     required this.type,
     required this.turn,
     this.playerId,
     this.otherPlayerId,
+    this.lock,
   });
 
   Map<String, dynamic> toJson() => {
@@ -165,6 +178,7 @@ class MatchEvent extends Equatable {
     'turn': turn,
     if (playerId != null) 'playerId': playerId,
     if (otherPlayerId != null) 'otherPlayerId': otherPlayerId,
+    if (lock != null) 'lock': lock,
   };
 
   /// Null for an event type this app version does not know.
@@ -179,16 +193,18 @@ class MatchEvent extends Equatable {
     if (turn is! int) throw const FormatException('event.turn غير صالح');
     final player = json['playerId'];
     final other = json['otherPlayerId'];
+    final lock = json['lock'];
     return MatchEvent(
       type: type,
       turn: turn,
       playerId: player is String ? player : null,
       otherPlayerId: other is String ? other : null,
+      lock: lock is int ? lock : null,
     );
   }
 
   @override
-  List<Object?> get props => [type, turn, playerId, otherPlayerId];
+  List<Object?> get props => [type, turn, playerId, otherPlayerId, lock];
 }
 
 /// The running record of a match: counts per player, how long it has

@@ -6,10 +6,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
 import 'package:ludo_rank/features/ludo_game/presentation/pages/match_game_page.dart';
 import 'package:ludo_rank/features/match_players/domain/repositories/match_player_repository.dart';
+import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
 import 'package:ludo_rank/features/matches/domain/repositories/match_repository.dart';
 import 'package:ludo_rank/features/matches/domain/services/seat_draw.dart';
 import 'package:ludo_rank/features/matches/presentation/pages/create_match_page.dart';
 import 'package:ludo_rank/features/matches/presentation/widgets/seat_order_dialog.dart';
+import 'package:ludo_rank/features/players/domain/bot_players.dart';
+import 'package:ludo_rank/features/players/domain/repositories/player_repository.dart';
 import 'package:ludo_rank/features/tournaments/domain/entities/tournament.dart';
 
 import '../../../../helpers/test_app.dart';
@@ -36,12 +39,29 @@ void main() {
     );
   }
 
+  /// Unticks the players filled in when the count was chosen.
+  Future<void> clearPicks(WidgetTester tester) async {
+    while (true) {
+      final ticked = find.byWidgetPredicate(
+        (w) => w is CheckboxListTile && w.value == true,
+      );
+      if (ticked.evaluate().isEmpty) return;
+      await tester.ensureVisible(ticked.first);
+      await tester.pumpAndSettle();
+      await tester.tap(ticked.first);
+      await tester.pump();
+    }
+  }
+
   /// Picks 3 players (علي, منى, سارة in that order).
   Future<List<String>> pickThree(WidgetTester tester) async {
     await tester.tap(find.text('3 لاعبين'));
     await tester.pumpAndSettle();
+    await clearPicks(tester);
     final picked = names.keys.take(3).toList();
     for (final id in picked) {
+      await tester.ensureVisible(find.text(names[id]!));
+      await tester.pumpAndSettle();
       await tester.tap(find.text(names[id]!));
       await tester.pump();
     }
@@ -94,7 +114,7 @@ void main() {
 
     final picked = await pickThree(tester);
     // While drawing, the list does not promise seats.
-    expect(find.text('المقعد بالقرعة'), findsNWidgets(3));
+    expect(find.textContaining('المقعد بالقرعة'), findsNWidgets(3));
 
     final expected = Random(5);
     final firstDraw = drawSeats(picked, expected);
@@ -218,7 +238,7 @@ void main() {
     await tester.tap(find.text('ترتيب يدوي'));
     await tester.pumpAndSettle();
     await pickThree(tester);
-    expect(find.text('المقعد: 1'), findsOneWidget);
+    expect(find.textContaining('المقعد: 1'), findsOneWidget);
 
     await tester.ensureVisible(find.text('إنشاء المباراة'));
     await tester.pumpAndSettle();
@@ -254,5 +274,139 @@ void main() {
       await sl<MatchRepository>().getTournamentMatches(tournamentId),
       isEmpty,
     );
+  });
+
+  testWidgets('the players who played least come first and are marked', (
+    tester,
+  ) async {
+    await seed();
+    final ids = names.keys.toList(); // علي منى سارة كريم
+    await app.addMatch(
+      tournamentId,
+      playerIds: [ids[0], ids[1]],
+      status: MatchStatus.finished,
+    );
+    await app.addMatch(
+      tournamentId,
+      playerIds: [ids[0], ids[2]],
+      status: MatchStatus.finished,
+    );
+    await app.pumpPage(tester, CreateMatchPage(tournamentId: tournamentId));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('2 لاعبين'));
+    await tester.pumpAndSettle();
+    // Choosing the count fills the seats with the least-played players.
+    expect(find.text('2/2'), findsOneWidget);
+    expect(
+      [
+        for (final t in tester.widgetList<CheckboxListTile>(
+          find.byType(CheckboxListTile),
+        ))
+          t.value,
+      ],
+      [true, true, false, false],
+    );
+    await clearPicks(tester);
+
+    double y(String name) => tester.getTopLeft(find.text(name)).dy;
+    // كريم (0) above منى and سارة (1) above علي (2).
+    expect(y('كريم'), lessThan(y('منى')));
+    expect(y('منى'), lessThan(y('سارة')));
+    expect(y('سارة'), lessThan(y('علي')));
+    expect(find.text('⏳ لعب 0 مباراة'), findsOneWidget);
+    expect(find.text('لعب 2 مباراة'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('quick-pick-players')));
+    await tester.pumpAndSettle();
+    expect(find.text('2/2'), findsOneWidget);
+    final tiles = tester
+        .widgetList<CheckboxListTile>(find.byType(CheckboxListTile))
+        .toList();
+    expect([for (final t in tiles) t.value], [true, true, false, false]);
+  });
+
+  testWidgets('"select all" when the tournament has exactly enough', (
+    tester,
+  ) async {
+    await seed();
+    await app.pumpPage(tester, CreateMatchPage(tournamentId: tournamentId));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('4 لاعبين'));
+    await tester.pumpAndSettle();
+    // Everyone is picked as soon as the count is chosen.
+    expect(find.text('4/4'), findsOneWidget);
+    await clearPicks(tester);
+    expect(find.text('0/4'), findsOneWidget);
+    expect(find.text('اختار الكل'), findsOneWidget);
+    await tester.tap(find.text('اختار الكل'));
+    await tester.pumpAndSettle();
+    expect(find.text('4/4'), findsOneWidget);
+  });
+
+  testWidgets('a rematch starts with the same players, mode and limit', (
+    tester,
+  ) async {
+    await seed();
+    final ids = names.keys.toList();
+    final old = await app.addMatch(
+      tournamentId,
+      playerIds: [ids[2], ids[0], ids[3]],
+      status: MatchStatus.finished,
+    );
+    final setup = (await MatchSetup.ofMatch(old))!;
+    expect(setup.playerIds, [ids[2], ids[0], ids[3]]);
+
+    await app.pumpPage(
+      tester,
+      CreateMatchPage(tournamentId: tournamentId, initial: setup),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('3/3'), findsOneWidget);
+    await tester.ensureVisible(find.text('إنشاء المباراة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('إنشاء المباراة'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SeatOrderDialog), findsOneWidget);
+  });
+
+  testWidgets('a computer player fills a seat and stays out of the lists', (
+    tester,
+  ) async {
+    await seed();
+    await app.pumpPage(tester, CreateMatchPage(tournamentId: tournamentId));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('3 لاعبين'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('bot-count-plus')));
+    await tester.tap(find.byKey(const ValueKey('bot-count-plus')));
+    await tester.pumpAndSettle();
+    expect(find.text('اختار 2 لاعبين'), findsOneWidget);
+    // Adding the computer left the two least-played players picked.
+    expect(find.text('2/2'), findsOneWidget);
+    await clearPicks(tester);
+
+    final ids = names.keys.take(2).toList();
+    for (final id in ids) {
+      await tester.ensureVisible(find.text(names[id]!));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(names[id]!));
+      await tester.pump();
+    }
+    await tester.ensureVisible(find.text('إنشاء المباراة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('إنشاء المباراة'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SeatOrderDialog), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(SeatOrderDialog),
+        matching: find.text(BotPlayers.nameOf(1)),
+      ),
+      findsOneWidget,
+    );
+    await tester.runAsync(() async {
+      final players = await sl<PlayerRepository>().getAllPlayers();
+      expect(players.map((p) => p.id), isNot(contains('bot-1')));
+    });
   });
 }

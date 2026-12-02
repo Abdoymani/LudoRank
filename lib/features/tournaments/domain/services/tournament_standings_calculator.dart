@@ -74,8 +74,11 @@ class TournamentStandingsCalculator {
       bestRanks[playerId] = null;
     }
 
+    // The final's points are not added (its winner is the champion).
     final completedMatchIds = matches
-        .where((match) => match.status == MatchStatus.finished)
+        .where(
+          (match) => match.status == MatchStatus.finished && !match.isFinal,
+        )
         .map((match) => match.id)
         .toSet();
 

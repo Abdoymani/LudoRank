@@ -24,6 +24,8 @@ import '../../domain/entities/match.dart';
 import '../../domain/entities/match_status.dart';
 import '../../domain/services/match_game_service.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/match_record.dart';
+import 'package:ludo_rank/features/ludo_game/domain/services/ludo_bot.dart';
+import 'package:ludo_rank/features/players/domain/bot_players.dart';
 import '../../domain/services/match_game_session.dart';
 import 'package:ludo_rank/features/ludo_game/domain/entities/ludo_token.dart';
 import 'package:ludo_rank/features/ludo_game/domain/entities/position.dart';
@@ -150,7 +152,70 @@ class MatchGameProvider extends ChangeNotifier {
     // notifier.
     if (_disposed) return;
     super.notifyListeners();
+    _scheduleBot();
   }
+
+  // ============================================================
+  // COMPUTER PLAYERS
+  // ============================================================
+
+  /// The computer player's brain (tests can pass a weaker or faster one).
+  LudoBot bot = const LudoBot();
+
+  /// How long the computer "thinks" before each roll and each move, so
+  /// people can follow it.
+  Duration botDelay = const Duration(milliseconds: 750);
+
+  Timer? _botTimer;
+
+  bool isBotPlayer(String playerId) => BotPlayers.isBot(playerId);
+
+  /// It is a computer player's turn (it rolls and moves on its own).
+  bool get isBotTurn {
+    final player = currentPlayer;
+    return player != null &&
+        BotPlayers.isBot(player.playerId) &&
+        !isGameFinished;
+  }
+
+  void _scheduleBot() {
+    if (_botTimer != null || !_botMayAct) return;
+    final session = _session;
+    final expected = session?.state;
+    _botTimer = Timer(botDelay, () {
+      _botTimer = null;
+      if (!_botMayAct ||
+          !identical(_session, session) ||
+          !_samePosition(session!.state, expected!)) {
+        _scheduleBot();
+        return;
+      }
+      if (turnState?.isRolling == true) {
+        unawaited(rollDice(byBot: true));
+      } else if (turnState?.isPlaying == true && availableMoves.isNotEmpty) {
+        final MoveOption move;
+        try {
+          move = bot.chooseMove(session.state);
+        } catch (e) {
+          debugPrint('Bot move failed: $e');
+          return;
+        }
+        _pendingAutoMove = move;
+        notifyListeners();
+      }
+    });
+  }
+
+  bool get _botMayAct =>
+      !_disposed &&
+      _clockWanted &&
+      isBotTurn &&
+      _session != null &&
+      !isLoading &&
+      !isInputLocked &&
+      !isSnapshotSaveBlocked &&
+      _pendingAutoMove == null &&
+      !_isAutoMoveExecuting;
 
   // ============================================================
   // LENGTH LIMIT CLOCK
@@ -183,6 +248,14 @@ class MatchGameProvider extends ChangeNotifier {
   void setClockRunning(bool running) {
     _clockWanted = running;
     _syncClock();
+    // The computer waits while the match is hidden (leave sheet, app in
+    // the background) and goes on when it is back.
+    if (!running) {
+      _botTimer?.cancel();
+      _botTimer = null;
+    } else {
+      _scheduleBot();
+    }
   }
 
   void _syncClock() {
@@ -216,6 +289,8 @@ class MatchGameProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    _botTimer?.cancel();
+    _botTimer = null;
     _clock?.cancel();
     _clock = null;
     playSeconds.dispose();
@@ -371,6 +446,7 @@ class MatchGameProvider extends ChangeNotifier {
 
   /// Executes the exact legal option selected on the board.
   Future<void> handleBoardMoveTap(MoveOption move) async {
+    if (isBotTurn) return;
     if (!availableMoves.any((candidate) {
       if (candidate is MoveToken && move is MoveToken) {
         return candidate.tokenId == move.tokenId &&
@@ -464,6 +540,7 @@ class MatchGameProvider extends ChangeNotifier {
 
   bool get canRollDice {
     return isStarted &&
+        !isBotTurn &&
         !isInputLocked &&
         !isLoading &&
         !isSnapshotSaveBlocked &&
@@ -575,7 +652,7 @@ class MatchGameProvider extends ChangeNotifier {
       playSeconds.value = createdSession.state.record.playSeconds;
       _syncClock();
     } catch (e) {
-      _error = userMessage(e, 'تعذر بدء المباراة، حاول مرة تانية.');
+      _error = userMessage(e, 'حصلت مشكلة في بدء المباراة، جرّب تاني.');
     } finally {
       _setLoading(false);
     }
@@ -632,13 +709,13 @@ class MatchGameProvider extends ChangeNotifier {
       if (e is StateError &&
           e.toString().contains('لا توجد Snapshot محفوظة للمباراة')) {
         _error =
-            'لا يمكن استكمال هذه المباراة. لا توجد نسخة محفوظة من حالة اللعب، '
-            'لأن المباراة بدأت قبل تفعيل نظام الحفظ والاستعادة. '
-            'يمكنك بدء مباراة جديدة.';
+            'المباراة دي مينفعش تكمل: مفيش نسخة محفوظة من اللعب، '
+            'لأنها بدأت قبل ما الحفظ يتضاف للتطبيق. '
+            'تقدر تبدأ مباراة جديدة.';
       } else {
         _error =
-            'تعذر استكمال المباراة بسبب مشكلة في البيانات المحفوظة. '
-            'لم يتم حذف المباراة أو بيانات البطولة.';
+            'المباراة مش راضية تكمل بسبب مشكلة في البيانات المحفوظة. '
+            'المباراة وبيانات البطولة زي ما هي، ما اتمسحوش.';
       }
     } finally {
       _setLoading(false);
@@ -667,8 +744,10 @@ class MatchGameProvider extends ChangeNotifier {
   /// - multiple sixes
   /// - third-six cancellation
   /// - no-legal-move handling
-  Future<void> rollDice() async {
+  Future<void> rollDice({bool byBot = false}) async {
     final currentSession = _session;
+
+    if (isBotTurn != byBot) return;
 
     if (currentSession == null ||
         isLoading ||
@@ -746,7 +825,10 @@ class MatchGameProvider extends ChangeNotifier {
         _isSavingSnapshot = false;
         _snapshotSaveFailed = true;
 
-        _error = userMessage(e, 'تعذر حفظ الرمية. دوس "إعادة المحاولة".');
+        _error = userMessage(
+          e,
+          'حصلت مشكلة في حفظ الرمية. دوس "إعادة المحاولة".',
+        );
 
         notifyListeners();
       }
@@ -848,7 +930,7 @@ class MatchGameProvider extends ChangeNotifier {
   /// Multiple moves  -> select the token and show its move options.
   /// No legal moves  -> do not move the token.
   Future<void> handleTokenTap(LudoToken token) async {
-    if (isSnapshotSaveBlocked || isInputLocked) {
+    if (isSnapshotSaveBlocked || isInputLocked || isBotTurn) {
       return;
     }
     final currentSession = _session;
@@ -963,7 +1045,7 @@ class MatchGameProvider extends ChangeNotifier {
     }
 
     if (currentSession == null) {
-      _setError('لا توجد جلسة مباراة نشطة.');
+      _setError('مفيش مباراة شغالة دلوقتي.');
       return;
     }
 
@@ -1028,7 +1110,10 @@ class MatchGameProvider extends ChangeNotifier {
       } catch (e) {
         _isSavingSnapshot = false;
         _snapshotSaveFailed = true;
-        _error = userMessage(e, 'تعذر حفظ الحركة. دوس "إعادة المحاولة".');
+        _error = userMessage(
+          e,
+          'حصلت مشكلة في حفظ الحركة. دوس "إعادة المحاولة".',
+        );
       }
 
       notifyListeners();
@@ -1055,7 +1140,8 @@ class MatchGameProvider extends ChangeNotifier {
   // HANDLE ROLL TAP
   // ============================================================
   Future<void> handleAvailableRollTap(int sequence) async {
-    if (turnState?.isPlaying != true ||
+    if (isBotTurn ||
+        turnState?.isPlaying != true ||
         isInputLocked ||
         isLoading ||
         isSnapshotSaveBlocked ||
@@ -1107,7 +1193,7 @@ class MatchGameProvider extends ChangeNotifier {
     final currentSession = _session;
 
     if (currentSession == null) {
-      _setError('لا توجد جلسة مباراة نشطة.');
+      _setError('مفيش مباراة شغالة دلوقتي.');
       return;
     }
 
@@ -1135,7 +1221,7 @@ class MatchGameProvider extends ChangeNotifier {
     } catch (e) {
       _error = userMessage(
         e,
-        'تعذر حفظ نتيجة المباراة. اخرج وادخل تاني من «كمّل» '
+        'حصلت مشكلة في حفظ نتيجة المباراة. اخرج وادخل تاني من «كمّل» '
         'والنتيجة هتتحفظ.',
       );
     } finally {
@@ -1155,12 +1241,12 @@ class MatchGameProvider extends ChangeNotifier {
     final currentSession = _session;
 
     if (currentSession == null) {
-      _setError('لا توجد جلسة مباراة نشطة.');
+      _setError('مفيش مباراة شغالة دلوقتي.');
       return;
     }
 
     if (!currentSession.isFinished) {
-      _setError('لا يمكن إعادة حفظ النتيجة قبل انتهاء اللعبة.');
+      _setError('النتيجة بتتحفظ بعد ما اللعبة تخلص.');
       return;
     }
 

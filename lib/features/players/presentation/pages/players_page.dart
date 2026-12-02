@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 import 'package:provider/provider.dart';
 
 import 'package:ludo_rank/core/audio/game_sound.dart';
@@ -97,7 +98,7 @@ class _PlayersPageState extends State<PlayersPage> {
     if (provider.players.isEmpty) {
       return const AppEmptyState(
         icon: Icons.people_outline,
-        title: "لا يوجد لاعبون",
+        title: "لسه مفيش لاعبين",
         subtitle: "اضغط على زر + لإضافة أول لاعب",
       );
     }
@@ -147,11 +148,19 @@ class _PlayersPageState extends State<PlayersPage> {
             title: Text(
               hasNickname ? '${player.name} ($nickname)' : player.name,
               style: const TextStyle(fontWeight: FontWeight.bold),
+              textDirection: textDirectionOf(
+                hasNickname ? '${player.name} ($nickname)' : player.name,
+              ),
+              textAlign: TextAlign.left,
             ),
             subtitle: Padding(
               padding: const EdgeInsets.only(top: 6),
               child: stats.matches == 0
-                  ? const Text('لسه ملعبش مباريات')
+                  ? const Text(
+                      'لسه ملعبش مباريات',
+                      textDirection: TextDirection.rtl,
+                      textAlign: TextAlign.left,
+                    )
                   : Wrap(
                       spacing: 6,
                       runSpacing: 4,
@@ -184,8 +193,8 @@ class _PlayersPageState extends State<PlayersPage> {
                         onPressed: () => showPlayerStatsSheet(
                           context,
                           player: player,
-                          load: () =>
-                              sl<PlayerInsightsService>().load(player.id),
+                          load: (tournamentId) => sl<PlayerInsightsService>()
+                              .load(player.id, tournamentId: tournamentId),
                           nameOf: provider.getPlayerName,
                         ),
                       ),

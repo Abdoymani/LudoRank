@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 
 class AppLoading extends StatelessWidget {
   final String? message;
@@ -12,7 +13,14 @@ class AppLoading extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           const CircularProgressIndicator(),
-          if (message != null) ...[const SizedBox(height: 16), Text(message!)],
+          if (message != null) ...[
+            const SizedBox(height: 16),
+            Text(
+              message!,
+              textDirection: textDirectionOf(message!),
+              textAlign: TextAlign.left,
+            ),
+          ],
         ],
       ),
     );

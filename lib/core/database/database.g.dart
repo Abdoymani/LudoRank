@@ -1450,6 +1450,21 @@ class $MatchesTable extends Matches with TableInfo<$MatchesTable, MatchData> {
     requiredDuringInsert: false,
     defaultValue: const Constant(1),
   );
+  static const VerificationMeta _isFinalMeta = const VerificationMeta(
+    'isFinal',
+  );
+  @override
+  late final GeneratedColumn<bool> isFinal = GeneratedColumn<bool>(
+    'is_final',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_final" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1465,6 +1480,7 @@ class $MatchesTable extends Matches with TableInfo<$MatchesTable, MatchData> {
     limitMinutes,
     summaryJson,
     startingSeat,
+    isFinal,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1585,6 +1601,12 @@ class $MatchesTable extends Matches with TableInfo<$MatchesTable, MatchData> {
         ),
       );
     }
+    if (data.containsKey('is_final')) {
+      context.handle(
+        _isFinalMeta,
+        isFinal.isAcceptableOrUnknown(data['is_final']!, _isFinalMeta),
+      );
+    }
     return context;
   }
 
@@ -1646,6 +1668,10 @@ class $MatchesTable extends Matches with TableInfo<$MatchesTable, MatchData> {
         DriftSqlType.int,
         data['${effectivePrefix}starting_seat'],
       )!,
+      isFinal: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_final'],
+      )!,
     );
   }
 
@@ -1703,6 +1729,10 @@ class MatchData extends DataClass implements Insertable<MatchData> {
   /// The seat that plays first (schema 10). Older matches all started
   /// with seat 1 (green), which is the default.
   final int startingSeat;
+
+  /// The tournament's final, played by its top players at the end. Its
+  /// points do not count in the standings; its winner is the champion.
+  final bool isFinal;
   const MatchData({
     required this.id,
     required this.tournamentId,
@@ -1717,6 +1747,7 @@ class MatchData extends DataClass implements Insertable<MatchData> {
     this.limitMinutes,
     this.summaryJson,
     required this.startingSeat,
+    required this.isFinal,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1742,6 +1773,7 @@ class MatchData extends DataClass implements Insertable<MatchData> {
       map['summary_json'] = Variable<String>(summaryJson);
     }
     map['starting_seat'] = Variable<int>(startingSeat);
+    map['is_final'] = Variable<bool>(isFinal);
     return map;
   }
 
@@ -1768,6 +1800,7 @@ class MatchData extends DataClass implements Insertable<MatchData> {
           ? const Value.absent()
           : Value(summaryJson),
       startingSeat: Value(startingSeat),
+      isFinal: Value(isFinal),
     );
   }
 
@@ -1790,6 +1823,7 @@ class MatchData extends DataClass implements Insertable<MatchData> {
       limitMinutes: serializer.fromJson<int?>(json['limitMinutes']),
       summaryJson: serializer.fromJson<String?>(json['summaryJson']),
       startingSeat: serializer.fromJson<int>(json['startingSeat']),
+      isFinal: serializer.fromJson<bool>(json['isFinal']),
     );
   }
   @override
@@ -1809,6 +1843,7 @@ class MatchData extends DataClass implements Insertable<MatchData> {
       'limitMinutes': serializer.toJson<int?>(limitMinutes),
       'summaryJson': serializer.toJson<String?>(summaryJson),
       'startingSeat': serializer.toJson<int>(startingSeat),
+      'isFinal': serializer.toJson<bool>(isFinal),
     };
   }
 
@@ -1826,6 +1861,7 @@ class MatchData extends DataClass implements Insertable<MatchData> {
     Value<int?> limitMinutes = const Value.absent(),
     Value<String?> summaryJson = const Value.absent(),
     int? startingSeat,
+    bool? isFinal,
   }) => MatchData(
     id: id ?? this.id,
     tournamentId: tournamentId ?? this.tournamentId,
@@ -1842,6 +1878,7 @@ class MatchData extends DataClass implements Insertable<MatchData> {
     limitMinutes: limitMinutes.present ? limitMinutes.value : this.limitMinutes,
     summaryJson: summaryJson.present ? summaryJson.value : this.summaryJson,
     startingSeat: startingSeat ?? this.startingSeat,
+    isFinal: isFinal ?? this.isFinal,
   );
   MatchData copyWithCompanion(MatchesCompanion data) {
     return MatchData(
@@ -1874,6 +1911,7 @@ class MatchData extends DataClass implements Insertable<MatchData> {
       startingSeat: data.startingSeat.present
           ? data.startingSeat.value
           : this.startingSeat,
+      isFinal: data.isFinal.present ? data.isFinal.value : this.isFinal,
     );
   }
 
@@ -1892,7 +1930,8 @@ class MatchData extends DataClass implements Insertable<MatchData> {
           ..write('limitRounds: $limitRounds, ')
           ..write('limitMinutes: $limitMinutes, ')
           ..write('summaryJson: $summaryJson, ')
-          ..write('startingSeat: $startingSeat')
+          ..write('startingSeat: $startingSeat, ')
+          ..write('isFinal: $isFinal')
           ..write(')'))
         .toString();
   }
@@ -1912,6 +1951,7 @@ class MatchData extends DataClass implements Insertable<MatchData> {
     limitMinutes,
     summaryJson,
     startingSeat,
+    isFinal,
   );
   @override
   bool operator ==(Object other) =>
@@ -1929,7 +1969,8 @@ class MatchData extends DataClass implements Insertable<MatchData> {
           other.limitRounds == this.limitRounds &&
           other.limitMinutes == this.limitMinutes &&
           other.summaryJson == this.summaryJson &&
-          other.startingSeat == this.startingSeat);
+          other.startingSeat == this.startingSeat &&
+          other.isFinal == this.isFinal);
 }
 
 class MatchesCompanion extends UpdateCompanion<MatchData> {
@@ -1946,6 +1987,7 @@ class MatchesCompanion extends UpdateCompanion<MatchData> {
   final Value<int?> limitMinutes;
   final Value<String?> summaryJson;
   final Value<int> startingSeat;
+  final Value<bool> isFinal;
   final Value<int> rowid;
   const MatchesCompanion({
     this.id = const Value.absent(),
@@ -1961,6 +2003,7 @@ class MatchesCompanion extends UpdateCompanion<MatchData> {
     this.limitMinutes = const Value.absent(),
     this.summaryJson = const Value.absent(),
     this.startingSeat = const Value.absent(),
+    this.isFinal = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   MatchesCompanion.insert({
@@ -1977,6 +2020,7 @@ class MatchesCompanion extends UpdateCompanion<MatchData> {
     this.limitMinutes = const Value.absent(),
     this.summaryJson = const Value.absent(),
     this.startingSeat = const Value.absent(),
+    this.isFinal = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        tournamentId = Value(tournamentId),
@@ -1996,6 +2040,7 @@ class MatchesCompanion extends UpdateCompanion<MatchData> {
     Expression<int>? limitMinutes,
     Expression<String>? summaryJson,
     Expression<int>? startingSeat,
+    Expression<bool>? isFinal,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -2012,6 +2057,7 @@ class MatchesCompanion extends UpdateCompanion<MatchData> {
       if (limitMinutes != null) 'limit_minutes': limitMinutes,
       if (summaryJson != null) 'summary_json': summaryJson,
       if (startingSeat != null) 'starting_seat': startingSeat,
+      if (isFinal != null) 'is_final': isFinal,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2030,6 +2076,7 @@ class MatchesCompanion extends UpdateCompanion<MatchData> {
     Value<int?>? limitMinutes,
     Value<String?>? summaryJson,
     Value<int>? startingSeat,
+    Value<bool>? isFinal,
     Value<int>? rowid,
   }) {
     return MatchesCompanion(
@@ -2046,6 +2093,7 @@ class MatchesCompanion extends UpdateCompanion<MatchData> {
       limitMinutes: limitMinutes ?? this.limitMinutes,
       summaryJson: summaryJson ?? this.summaryJson,
       startingSeat: startingSeat ?? this.startingSeat,
+      isFinal: isFinal ?? this.isFinal,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2092,6 +2140,9 @@ class MatchesCompanion extends UpdateCompanion<MatchData> {
     if (startingSeat.present) {
       map['starting_seat'] = Variable<int>(startingSeat.value);
     }
+    if (isFinal.present) {
+      map['is_final'] = Variable<bool>(isFinal.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2114,6 +2165,7 @@ class MatchesCompanion extends UpdateCompanion<MatchData> {
           ..write('limitMinutes: $limitMinutes, ')
           ..write('summaryJson: $summaryJson, ')
           ..write('startingSeat: $startingSeat, ')
+          ..write('isFinal: $isFinal, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -4542,6 +4594,7 @@ typedef $$MatchesTableCreateCompanionBuilder =
       Value<int?> limitMinutes,
       Value<String?> summaryJson,
       Value<int> startingSeat,
+      Value<bool> isFinal,
       Value<int> rowid,
     });
 typedef $$MatchesTableUpdateCompanionBuilder =
@@ -4559,6 +4612,7 @@ typedef $$MatchesTableUpdateCompanionBuilder =
       Value<int?> limitMinutes,
       Value<String?> summaryJson,
       Value<int> startingSeat,
+      Value<bool> isFinal,
       Value<int> rowid,
     });
 
@@ -4688,6 +4742,11 @@ class $$MatchesTableFilterComposer
 
   ColumnFilters<int> get startingSeat => $composableBuilder(
     column: $table.startingSeat,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isFinal => $composableBuilder(
+    column: $table.isFinal,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4834,6 +4893,11 @@ class $$MatchesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get isFinal => $composableBuilder(
+    column: $table.isFinal,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$TournamentsTableOrderingComposer get tournamentId {
     final $$TournamentsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -4916,6 +4980,9 @@ class $$MatchesTableAnnotationComposer
     column: $table.startingSeat,
     builder: (column) => column,
   );
+
+  GeneratedColumn<bool> get isFinal =>
+      $composableBuilder(column: $table.isFinal, builder: (column) => column);
 
   $$TournamentsTableAnnotationComposer get tournamentId {
     final $$TournamentsTableAnnotationComposer composer = $composerBuilder(
@@ -5036,6 +5103,7 @@ class $$MatchesTableTableManager
                 Value<int?> limitMinutes = const Value.absent(),
                 Value<String?> summaryJson = const Value.absent(),
                 Value<int> startingSeat = const Value.absent(),
+                Value<bool> isFinal = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => MatchesCompanion(
                 id: id,
@@ -5051,6 +5119,7 @@ class $$MatchesTableTableManager
                 limitMinutes: limitMinutes,
                 summaryJson: summaryJson,
                 startingSeat: startingSeat,
+                isFinal: isFinal,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -5068,6 +5137,7 @@ class $$MatchesTableTableManager
                 Value<int?> limitMinutes = const Value.absent(),
                 Value<String?> summaryJson = const Value.absent(),
                 Value<int> startingSeat = const Value.absent(),
+                Value<bool> isFinal = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => MatchesCompanion.insert(
                 id: id,
@@ -5083,6 +5153,7 @@ class $$MatchesTableTableManager
                 limitMinutes: limitMinutes,
                 summaryJson: summaryJson,
                 startingSeat: startingSeat,
+                isFinal: isFinal,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

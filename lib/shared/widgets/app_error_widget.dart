@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 
 class AppErrorWidget extends StatelessWidget {
   final String message;
@@ -20,7 +21,12 @@ class AppErrorWidget extends StatelessWidget {
 
             const SizedBox(height: 16),
 
-            Text("حدث خطأ", style: Theme.of(context).textTheme.titleLarge),
+            Text(
+              "حصلت مشكلة",
+              style: Theme.of(context).textTheme.titleLarge,
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
+            ),
 
             const SizedBox(height: 8),
 
@@ -28,6 +34,7 @@ class AppErrorWidget extends StatelessWidget {
               message,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium,
+              textDirection: textDirectionOf(message),
             ),
 
             if (onRetry != null) ...[
@@ -36,7 +43,11 @@ class AppErrorWidget extends StatelessWidget {
               FilledButton.icon(
                 onPressed: onRetry,
                 icon: const Icon(Icons.refresh),
-                label: const Text("إعادة المحاولة"),
+                label: const Text(
+                  "إعادة المحاولة",
+                  textDirection: TextDirection.rtl,
+                  textAlign: TextAlign.left,
+                ),
               ),
             ],
           ],

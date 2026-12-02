@@ -121,11 +121,10 @@ void main() {
     await app.pumpPage(tester, CreateMatchPage(tournamentId: id));
     await tester.pumpAndSettle();
 
+    // Choosing the count already picks the two players.
     await tester.tap(find.text('2 لاعبين'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('علي'));
-    await tester.tap(find.text('منى'));
-    await tester.pump();
+    expect(find.text('2/2'), findsOneWidget);
 
     ElevatedButton button() => tester.widget<ElevatedButton>(
       find.ancestor(

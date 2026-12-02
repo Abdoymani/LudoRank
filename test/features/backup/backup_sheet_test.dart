@@ -83,6 +83,11 @@ class _FakeRestore extends BackupRestoreService {
 
   @override
   Future<List<File>> safetyBackups() async => safety;
+
+  List<File> weekly = const [];
+
+  @override
+  Future<List<File>> weeklyBackups() async => weekly;
 }
 
 void main() {
@@ -201,7 +206,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('backup-export')));
     await tester.pumpAndSettle();
 
-    expect(find.text('تعذر عمل النسخة، حاول مرة تانية.'), findsOneWidget);
+    expect(find.text('حصلت مشكلة في عمل النسخة، جرّب تاني.'), findsOneWidget);
     expect(settings.lastBackupAt, isNull);
   });
 
@@ -224,7 +229,7 @@ void main() {
 
     expect(restorer.applied, 1);
     expect(changes, 1);
-    expect(find.textContaining('تم استرجاع النسخة'), findsOneWidget);
+    expect(find.textContaining('النسخة رجعت'), findsOneWidget);
   });
 
   testWidgets('going back from the summary changes nothing', (tester) async {
@@ -280,6 +285,26 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(restorer.inspected, [restorer.safety.single.path]);
+    await tester.tap(find.byKey(const ValueKey('confirm-restore')));
+    await tester.pumpAndSettle();
+    expect(restorer.applied, 1);
+  });
+
+  testWidgets('a weekly copy on the device can be restored', (tester) async {
+    restorer.weekly = [
+      File('/data/backups/weekly-20261129190000.db'),
+      File('/data/backups/weekly-20261122190000.db'),
+    ];
+    await openSheet(tester);
+
+    expect(find.text('نسخ أسبوعية على الموبايل'), findsOneWidget);
+    final older = find.byKey(const ValueKey('backup-weekly-1'));
+    await tester.ensureVisible(older);
+    await tester.pumpAndSettle();
+    await tester.tap(older);
+    await tester.pumpAndSettle();
+
+    expect(restorer.inspected, [restorer.weekly.last.path]);
     await tester.tap(find.byKey(const ValueKey('confirm-restore')));
     await tester.pumpAndSettle();
     expect(restorer.applied, 1);

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -123,7 +124,13 @@ Future<bool> exportAndShare(
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        const SnackBar(content: Text('تعذر عمل النسخة، حاول مرة تانية.')),
+        const SnackBar(
+          content: Text(
+            'حصلت مشكلة في عمل النسخة، جرّب تاني.',
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.left,
+          ),
+        ),
       );
     return false;
   }
@@ -143,7 +150,15 @@ Future<bool> restoreFromFile(
   void showMessage(String text) {
     messenger
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            text,
+            textDirection: textDirectionOf(text),
+            textAlign: TextAlign.left,
+          ),
+        ),
+      );
   }
 
   // 1. Check the file (the live data is not touched).
@@ -194,7 +209,7 @@ Future<bool> restoreFromFile(
   navigator.pop();
 
   playUiSound(GameSound.uiSuccess);
-  showMessage('تم استرجاع النسخة. بياناتك القديمة اتحفظت لو احتجت ترجعها.');
+  showMessage('النسخة رجعت. بياناتك القديمة اتحفظت لو احتجت ترجعها.');
   return true;
 }
 
@@ -212,7 +227,13 @@ void _showBusy(BuildContext context, String text) {
               child: CircularProgressIndicator(strokeWidth: 2.5),
             ),
             const SizedBox(width: 16),
-            Expanded(child: Text(text)),
+            Expanded(
+              child: Text(
+                text,
+                textDirection: textDirectionOf(text),
+                textAlign: TextAlign.left,
+              ),
+            ),
           ],
         ),
       ),
@@ -249,24 +270,35 @@ class RestorePreviewDialog extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Text(label, style: style),
+            child: Text(
+              label,
+              style: style,
+              textDirection: textDirectionOf(label),
+              textAlign: TextAlign.left,
+            ),
           ),
           Text(
             header ? 'النسخة' : '$inBackup',
             textAlign: TextAlign.center,
             style: style?.copyWith(fontWeight: FontWeight.bold),
+            textDirection: textDirectionOf(header ? 'النسخة' : '$inBackup'),
           ),
           Text(
             header ? 'دلوقتي' : '$now',
             textAlign: TextAlign.center,
             style: style,
+            textDirection: textDirectionOf(header ? 'دلوقتي' : '$now'),
           ),
         ],
       );
     }
 
     return AlertDialog(
-      title: const Text('استرجاع النسخة؟'),
+      title: const Text(
+        'استرجاع النسخة؟',
+        textDirection: TextDirection.rtl,
+        textAlign: TextAlign.left,
+      ),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -284,6 +316,12 @@ class RestorePreviewDialog extends StatelessWidget {
                     style: theme.textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
+                    textDirection: textDirectionOf(
+                      date == null
+                          ? 'تاريخ النسخة مش معروف'
+                          : 'تاريخ النسخة: ${_formatDate(date)}',
+                    ),
+                    textAlign: TextAlign.left,
                   ),
                 ),
               ],
@@ -331,6 +369,8 @@ class RestorePreviewDialog extends StatelessWidget {
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: scheme.onErrorContainer,
                       ),
+                      textDirection: TextDirection.rtl,
+                      textAlign: TextAlign.left,
                     ),
                   ),
                 ],
@@ -342,7 +382,11 @@ class RestorePreviewDialog extends StatelessWidget {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, false),
-          child: const Text('رجوع'),
+          child: const Text(
+            'رجوع',
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.left,
+          ),
         ),
         FilledButton(
           key: const ValueKey('confirm-restore'),
@@ -351,7 +395,11 @@ class RestorePreviewDialog extends StatelessWidget {
             foregroundColor: scheme.onError,
           ),
           onPressed: () => Navigator.pop(context, true),
-          child: const Text('استبدل البيانات'),
+          child: const Text(
+            'استبدل البيانات',
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.left,
+          ),
         ),
       ],
     );
@@ -419,6 +467,8 @@ class _BackupSheetState extends State<BackupSheet> {
 
   File? _safety;
 
+  List<File> _weekly = const [];
+
   @override
   void initState() {
     super.initState();
@@ -426,11 +476,18 @@ class _BackupSheetState extends State<BackupSheet> {
   }
 
   Future<void> _loadSafety() async {
+    final service = widget.deps.restoreService();
     try {
-      final files = await widget.deps.restoreService().safetyBackups();
+      final files = await service.safetyBackups();
       if (mounted) setState(() => _safety = files.firstOrNull);
     } catch (e) {
       debugPrint('Could not list safety backups: $e');
+    }
+    try {
+      final weekly = await service.weeklyBackups();
+      if (mounted) setState(() => _weekly = weekly);
+    } catch (e) {
+      debugPrint('Could not list weekly backups: $e');
     }
   }
 
@@ -471,7 +528,7 @@ class _BackupSheetState extends State<BackupSheet> {
         : BackupRestoreService.safetyBackupDate(safety);
 
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -482,11 +539,17 @@ class _BackupSheetState extends State<BackupSheet> {
               style: theme.textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
             ),
             const SizedBox(height: 4),
             Text(
               lastBackupLabel(last, widget.deps.now()),
               style: theme.textTheme.bodyMedium,
+              textDirection: textDirectionOf(
+                lastBackupLabel(last, widget.deps.now()),
+              ),
+              textAlign: TextAlign.left,
             ),
             const SizedBox(height: 12),
             _SheetAction(
@@ -517,11 +580,47 @@ class _BackupSheetState extends State<BackupSheet> {
                 onTap: _busy ? null : () => _restore(file: safety),
               ),
             ],
+            const SizedBox(height: 14),
+            Text(
+              'نسخ أسبوعية على الموبايل',
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
+            ),
+            Text(
+              'التطبيق بيحفظ نسخة لوحده كل أسبوع وبيحتفظ بآخر '
+              '${BackupRestoreService.keepWeeklyBackups}. دي على الموبايل '
+              'نفسه، فلو التطبيق اتمسح بتتمسح معاه: اعمل نسخة برّه كمان.',
+              style: theme.textTheme.bodySmall,
+              textDirection: textDirectionOf(
+                'التطبيق بيحفظ نسخة لوحده كل أسبوع وبيحتفظ بآخر '
+                '${BackupRestoreService.keepWeeklyBackups}. دي على الموبايل '
+                'نفسه، فلو التطبيق اتمسح بتتمسح معاه: اعمل نسخة برّه كمان.',
+              ),
+              textAlign: TextAlign.left,
+            ),
+            for (final (index, file) in _weekly.indexed) ...[
+              const SizedBox(height: 8),
+              _SheetAction(
+                key: ValueKey('backup-weekly-$index'),
+                icon: Icons.event_repeat_rounded,
+                title: 'رجّع النسخة الأسبوعية',
+                subtitle: _weeklyLabel(file),
+                onTap: _busy ? null : () => _restore(file: file),
+              ),
+            ],
           ],
         ),
       ),
     );
   }
+}
+
+String _weeklyLabel(File file) {
+  final date = BackupRestoreService.safetyBackupDate(file);
+  return date == null ? 'نسخة تلقائية.' : 'اتحفظت ${_formatDate(date)}.';
 }
 
 class _SheetAction extends StatelessWidget {
@@ -562,8 +661,17 @@ class _SheetAction extends StatelessWidget {
                 )
               : Icon(icon, color: color),
         ),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-        subtitle: Text(subtitle),
+        title: Text(
+          title,
+          style: const TextStyle(fontWeight: FontWeight.bold),
+          textDirection: textDirectionOf(title),
+          textAlign: TextAlign.left,
+        ),
+        subtitle: Text(
+          subtitle,
+          textDirection: textDirectionOf(subtitle),
+          textAlign: TextAlign.left,
+        ),
       ),
     );
   }
@@ -613,12 +721,21 @@ class BackupReminderCard extends StatelessWidget {
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
+                        textDirection: textDirectionOf(
+                          last == null
+                              ? 'لسه ما عملتش نسخة احتياطية'
+                              : 'آخر نسخة احتياطية '
+                                    '${daysAgoLabel(_daysBetween(last, now))}',
+                        ),
+                        textAlign: TextAlign.left,
                       ),
                       const SizedBox(height: 2),
                       Text(
                         'احفظ نسخة برّه الموبايل عشان البطولات والنتايج '
                         'ما تضيعش.',
                         style: theme.textTheme.bodySmall,
+                        textDirection: TextDirection.rtl,
+                        textAlign: TextAlign.left,
                       ),
                     ],
                   ),
@@ -628,11 +745,22 @@ class BackupReminderCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                TextButton(onPressed: onLater, child: const Text('بعدين')),
+                TextButton(
+                  onPressed: onLater,
+                  child: const Text(
+                    'بعدين',
+                    textDirection: TextDirection.rtl,
+                    textAlign: TextAlign.left,
+                  ),
+                ),
                 FilledButton.tonal(
                   key: const ValueKey('reminder-backup'),
                   onPressed: onBackup,
-                  child: const Text('اعمل نسخة'),
+                  child: const Text(
+                    'اعمل نسخة',
+                    textDirection: TextDirection.rtl,
+                    textAlign: TextAlign.left,
+                  ),
                 ),
               ],
             ),

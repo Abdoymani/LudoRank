@@ -86,7 +86,7 @@ class TournamentProvider extends ChangeNotifier {
         ..addAll(result);
       _counts = counts;
     } catch (e) {
-      _error = userMessage(e, 'تعذر تحميل البطولات، حاول مرة تانية.');
+      _error = userMessage(e, 'حصلت مشكلة في تحميل البطولات، جرّب تاني.');
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -101,7 +101,7 @@ class TournamentProvider extends ChangeNotifier {
 
       _currentTournament = await repository.getTournamentById(id);
     } catch (e) {
-      _error = userMessage(e, 'تعذر تحميل البطولة، حاول مرة تانية.');
+      _error = userMessage(e, 'حصلت مشكلة في تحميل البطولة، جرّب تاني.');
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -118,7 +118,7 @@ class TournamentProvider extends ChangeNotifier {
 
       await repository.addTournament(tournament);
     } catch (e) {
-      _error = userMessage(e, 'تعذر إنشاء البطولة، حاول مرة تانية.');
+      _error = userMessage(e, 'حصلت مشكلة في إنشاء البطولة، جرّب تاني.');
 
       _isLoading = false;
       notifyListeners();

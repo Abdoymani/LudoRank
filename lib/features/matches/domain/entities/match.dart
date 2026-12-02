@@ -42,6 +42,10 @@ class Match extends Equatable {
   /// afterwards.
   final int startingSeat;
 
+  /// The tournament's final (see [Matches.isFinal]): its points are not
+  /// added to the standings and its winner is the champion.
+  final bool isFinal;
+
   const Match({
     required this.id,
     required this.tournamentId,
@@ -53,6 +57,7 @@ class Match extends Equatable {
     this.gameModeId = 'fast',
     this.limit = MatchLimit.none,
     this.startingSeat = 1,
+    this.isFinal = false,
   });
 
   Match copyWith({
@@ -66,6 +71,7 @@ class Match extends Equatable {
     String? gameModeId,
     MatchLimit? limit,
     int? startingSeat,
+    bool? isFinal,
   }) {
     return Match(
       id: id ?? this.id,
@@ -78,6 +84,7 @@ class Match extends Equatable {
       gameModeId: gameModeId ?? this.gameModeId,
       limit: limit ?? this.limit,
       startingSeat: startingSeat ?? this.startingSeat,
+      isFinal: isFinal ?? this.isFinal,
     );
   }
 
@@ -93,5 +100,6 @@ class Match extends Equatable {
     gameModeId,
     limit,
     startingSeat,
+    isFinal,
   ];
 }

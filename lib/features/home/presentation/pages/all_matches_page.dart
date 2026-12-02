@@ -44,7 +44,10 @@ class _AllMatchesPageState extends State<AllMatchesPage> {
     } catch (e) {
       if (!mounted) return;
       setState(
-        () => _error = userMessage(e, 'تعذر تحميل المباريات، حاول مرة تانية.'),
+        () => _error = userMessage(
+          e,
+          'حصلت مشكلة في تحميل المباريات، جرّب تاني.',
+        ),
       );
     }
   }
@@ -112,6 +115,8 @@ class _AllMatchesPageState extends State<AllMatchesPage> {
               title: Text(
                 match.title,
                 style: const TextStyle(fontWeight: FontWeight.bold),
+                textDirection: textDirectionOf(match.title),
+                textAlign: TextAlign.left,
               ),
               subtitle: ArabicText(
                 '${match.tournamentName} • ${match.playersCount} لاعبين',

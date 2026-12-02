@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'package:ludo_rank/features/tournaments/domain/services/tournament_lifecycle_service.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:ludo_rank/core/transactions/transaction_runner.dart';
@@ -57,10 +58,15 @@ class MatchGameService {
   /// (in the result transaction). Null in tests that do not need it.
   final MatchRecordRepository? recordRepository;
 
+  /// Optional (tests can leave it out): ends the tournament when its
+  /// final is finished.
+  final TournamentLifecycleService? tournamentLifecycle;
+
   const MatchGameService({
     this.recordRepository,
     required this.matchRepository,
     required this.matchPlayerRepository,
+    this.tournamentLifecycle,
     this.pointsCalculator = const MatchPointsCalculator(),
     required this.gameStateRepository,
     this.transactionRunner = const NoTransactionRunner(),
@@ -359,6 +365,10 @@ class MatchGameService {
     await transactionRunner.run(() async {
       await matchPlayerRepository.updateMatchPlayers(updatedPlayers);
       await matchRepository.update(finishedMatch);
+      // The final decides the champion: the tournament ends with it.
+      if (match.isFinal) {
+        await tournamentLifecycle?.finishAfterFinal(match.tournamentId);
+      }
       await recordRepository?.saveRecord(
         matchId: match.id,
         state: session.state,
