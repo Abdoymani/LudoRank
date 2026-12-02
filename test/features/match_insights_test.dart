@@ -273,6 +273,7 @@ void main() {
       );
       expect(finished, startsWith('🏆 كأس الشتاء\nالبطل: علي'));
       expect(finished, contains('🥇 علي'));
+      expect(finished, contains('مباريات'));
       expect(finished, contains('4. عمر'));
       expect(finished, contains('الترتيب النهائي'));
 

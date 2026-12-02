@@ -39,6 +39,10 @@ class MatchGamePage extends StatefulWidget {
   final Map<String, String> playerNames;
   final bool resumeExisting;
 
+  /// What the page returns when the players asked for "same players
+  /// again" on the result.
+  static const String rematch = 'rematch';
+
   const MatchGamePage({
     super.key,
     required this.matchId,
@@ -276,6 +280,8 @@ class _MatchGamePageState extends State<MatchGamePage> {
                     _ResultLayer(
                       playerNames: widget.playerNames,
                       onClose: () => Navigator.pop(context, true),
+                      onRematch: () =>
+                          Navigator.pop(context, MatchGamePage.rematch),
                     ),
                   ],
                 ),
@@ -556,8 +562,13 @@ class _ErrorLayer extends StatelessWidget {
 class _ResultLayer extends StatelessWidget {
   final Map<String, String> playerNames;
   final VoidCallback onClose;
+  final VoidCallback onRematch;
 
-  const _ResultLayer({required this.playerNames, required this.onClose});
+  const _ResultLayer({
+    required this.playerNames,
+    required this.onClose,
+    required this.onRematch,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -580,6 +591,7 @@ class _ResultLayer extends StatelessWidget {
           isLoading: loading,
           onRetry: provider.retryFinishPersistence,
           onClose: saved ? onClose : null,
+          onRematch: saved ? onRematch : null,
           gameResult: provider.result,
           matchPlayers: provider.session?.matchPlayers ?? const <MatchPlayer>[],
           gamePlayers: provider.players,

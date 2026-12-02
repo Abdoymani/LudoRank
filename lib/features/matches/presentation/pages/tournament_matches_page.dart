@@ -12,7 +12,9 @@ import 'package:ludo_rank/features/matches/domain/entities/match.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match_summary.dart';
 import 'package:ludo_rank/features/matches/domain/repositories/match_record_repository.dart';
 import 'package:ludo_rank/features/matches/presentation/widgets/by_progress_badge.dart';
+import 'package:ludo_rank/features/matches/presentation/widgets/match_share.dart';
 import 'package:ludo_rank/features/matches/presentation/widgets/match_summary_view.dart';
+import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
 import 'package:ludo_rank/features/matches/presentation/providers/match_provider.dart';
 import 'package:ludo_rank/features/matches/presentation/pages/create_match_page.dart';
@@ -55,6 +57,7 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
 
   /// Null until loaded. New matches are offered only while it is open.
   TournamentStatus? _tournamentStatus;
+  String _tournamentName = '';
 
   bool get _canCreateMatches {
     final status = _tournamentStatus;
@@ -101,7 +104,10 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
         widget.tournamentId,
       );
       if (!mounted || tournament == null) return;
-      setState(() => _tournamentStatus = tournament.status);
+      setState(() {
+        _tournamentStatus = tournament.status;
+        _tournamentName = tournament.name;
+      });
     } catch (e) {
       // Keep offering new matches; CreateMatch still refuses closed ones.
       debugPrint('Tournament status load failed: $e');
@@ -203,6 +209,42 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
           ),
         );
     }
+  }
+
+  Future<void> _rematch(Match match) async {
+    await openRematch(context, match.id);
+    if (mounted) await _loadMatches();
+  }
+
+  Future<void> _shareMatch(Match match) {
+    final results = _finishedResults[match.id] ?? const [];
+    final summary = _summaries[match.id];
+    return showMatchShareDialog(
+      context,
+      MatchShareData(
+        tournamentName: _tournamentName,
+        matchNumber: match.matchNumber,
+        modeName: GameMode.fromId(match.gameModeId)?.name ?? '',
+        rows: [
+          for (final r in results)
+            MatchShareRow(
+              name: r.name,
+              rank: r.rank,
+              points: r.points,
+              color: r.color,
+              byProgress: summary?.rankedByProgress(r.playerId) ?? false,
+            ),
+        ],
+        length: summary == null || summary.turns == 0
+            ? null
+            : matchLengthLabel(
+                rounds: summary.rounds,
+                turns: summary.turns,
+                playSeconds: summary.playSeconds,
+              ),
+        endedByLimit: summary?.endedByLimit ?? false,
+      ),
+    );
   }
 
   Future<void> _toggleFinishedMatch(Match match) async {
@@ -359,9 +401,9 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
         for (final entry in playerEntries) entry.key: entry.value,
       };
 
-      await Navigator.push<bool>(
+      final closed = await Navigator.push<Object?>(
         context,
-        MaterialPageRoute(
+        MaterialPageRoute<Object?>(
           builder: (_) => MatchGamePage(
             matchId: match.id,
             playerNames: playerNames,
@@ -371,6 +413,10 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
       );
       if (!mounted) {
         return;
+      }
+      if (closed == MatchGamePage.rematch) {
+        await openRematch(context, match.id);
+        if (!mounted) return;
       }
 
       // Always refresh: a match left with "pause" is now Playing (resumable)
@@ -538,6 +584,8 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
                   onCancel: CancelMatch.canCancel(match.status)
                       ? () => _cancelMatch(match)
                       : null,
+                  onShare: () => _shareMatch(match),
+                  onRematch: _canCreateMatches ? () => _rematch(match) : null,
                 );
               },
             ),
@@ -635,6 +683,8 @@ class _MatchCard extends StatelessWidget {
   final VoidCallback? onResume;
   final VoidCallback? onStart;
   final VoidCallback? onCancel;
+  final VoidCallback? onShare;
+  final VoidCallback? onRematch;
 
   const _MatchCard({
     super.key,
@@ -647,6 +697,8 @@ class _MatchCard extends StatelessWidget {
     required this.onResume,
     required this.onStart,
     required this.onCancel,
+    this.onShare,
+    this.onRematch,
   });
 
   @override
@@ -950,6 +1002,34 @@ class _MatchCard extends StatelessWidget {
               ],
             ),
           ),
+
+        Wrap(
+          alignment: WrapAlignment.end,
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            if (onRematch != null)
+              TextButton.icon(
+                key: const ValueKey('match-rematch'),
+                onPressed: onRematch,
+                icon: const Icon(Icons.replay_rounded),
+                label: const Text(
+                  'نفس اللاعبين تاني',
+                  textDirection: TextDirection.rtl,
+                ),
+              ),
+            if (onShare != null)
+              TextButton.icon(
+                key: const ValueKey('match-share'),
+                onPressed: onShare,
+                icon: const Icon(Icons.share_rounded),
+                label: const Text(
+                  'شارك النتيجة',
+                  textDirection: TextDirection.rtl,
+                ),
+              ),
+          ],
+        ),
 
         if (summary != null) ...[
           const SizedBox(height: 8),
