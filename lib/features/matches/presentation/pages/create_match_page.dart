@@ -1,4 +1,6 @@
 import 'package:ludo_rank/core/errors/user_message.dart';
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
+
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -234,14 +236,16 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
     });
   }
 
-  void _selectPlayersCount(int count) {
+  /// Sets how many play and fills the seats right away with the players
+  /// who played the fewest matches ([orderedIds] is least-played first;
+  /// ties keep the list order). The organiser can still swap anyone.
+  void _selectPlayersCount(int count, List<String> orderedIds) {
     setState(() {
       _playersCount = count;
       _botCount = _botCount.clamp(0, count - 1);
-
-      // لو غيرنا عدد اللاعبين،
-      // نمسح الاختيارات القديمة حتى لا تصبح غير صالحة.
-      _selectedPlayerIds.clear();
+      _selectedPlayerIds
+        ..clear()
+        ..addAll(orderedIds.take(_humans));
     });
   }
 
@@ -365,6 +369,9 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
       if (closed == MatchGamePage.rematch && !_isFinal) {
         // Same players again: they stay picked, only the seats are new.
         setState(() => _isCreating = false);
+        // The match just played counts now: refresh "who played least".
+        await _loadPlayedCounts();
+        if (!mounted) return;
         await _createNewMatch();
         return;
       }
@@ -377,7 +384,9 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
         SnackBar(
           content: Text(
             userMessage(e, 'حصلت مشكلة في إنشاء المباراة، جرّب تاني.'),
-            textDirection: TextDirection.rtl,
+            textDirection: textDirectionOf(
+              userMessage(e, 'حصلت مشكلة في إنشاء المباراة، جرّب تاني.'),
+            ),
             textAlign: TextAlign.left,
           ),
         ),
@@ -408,7 +417,7 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
             return Center(
               child: Text(
                 tournamentPlayerProvider.error!,
-                textDirection: TextDirection.rtl,
+                textDirection: textDirectionOf(tournamentPlayerProvider.error!),
                 textAlign: TextAlign.left,
               ),
             );
@@ -455,7 +464,9 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
                         count: 2,
                         selected: _playersCount == 2,
                         onTap: () {
-                          _selectPlayersCount(2);
+                          _selectPlayersCount(2, [
+                            for (final p in players) p.playerId,
+                          ]);
                         },
                       ),
                     ),
@@ -465,7 +476,9 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
                         count: 3,
                         selected: _playersCount == 3,
                         onTap: () {
-                          _selectPlayersCount(3);
+                          _selectPlayersCount(3, [
+                            for (final p in players) p.playerId,
+                          ]);
                         },
                       ),
                     ),
@@ -475,7 +488,9 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
                         count: 4,
                         selected: _playersCount == 4,
                         onTap: () {
-                          _selectPlayersCount(4);
+                          _selectPlayersCount(4, [
+                            for (final p in players) p.playerId,
+                          ]);
                         },
                       ),
                     ),
@@ -682,7 +697,9 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
                                 ? FontWeight.bold
                                 : FontWeight.normal,
                           ),
-                          textDirection: TextDirection.rtl,
+                          textDirection: textDirectionOf(
+                            playerProvider.getPlayerName(playerId),
+                          ),
                           textAlign: TextAlign.left,
                         ),
                         subtitle: Text(
@@ -697,7 +714,13 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
                                 ? FontWeight.w600
                                 : FontWeight.normal,
                           ),
-                          textDirection: TextDirection.rtl,
+                          textDirection: textDirectionOf(
+                            !selected
+                                ? 'مش مختار'
+                                : showSeat
+                                ? 'المقعد: $seat'
+                                : 'المقعد بالقرعة',
+                          ),
                           textAlign: TextAlign.left,
                         ),
                       ),
@@ -722,7 +745,10 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
                     'من $_humans'
                     '${_botCount > 0 ? ' + ${_botCount == 1 ? 'الكمبيوتر' : '$_botCount كمبيوتر'}' : ''}',
                     textAlign: TextAlign.center,
-                    textDirection: TextDirection.rtl,
+                    textDirection: textDirectionOf(
+                      'اخترت ${_selectedPlayerIds.length} '
+                      'من $_playersCount',
+                    ),
                   ),
 
                   const SizedBox(height: 16),
@@ -879,7 +905,7 @@ class _GameModeSection extends StatelessWidget {
                 Text(
                   mode.description,
                   style: theme.textTheme.bodySmall,
-                  textDirection: TextDirection.rtl,
+                  textDirection: textDirectionOf(mode.description),
                   textAlign: TextAlign.left,
                 ),
               ],
@@ -929,7 +955,7 @@ class _StepTitle extends StatelessWidget {
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.bold,
             ),
-            textDirection: TextDirection.rtl,
+            textDirection: textDirectionOf(title),
             textAlign: TextAlign.left,
           ),
         ),
@@ -1059,7 +1085,11 @@ class MatchLimitPicker extends StatelessWidget {
                     kind == _LimitKind.rounds
                         ? '$choice دورة'
                         : '$choice دقيقة',
-                    textDirection: TextDirection.rtl,
+                    textDirection: textDirectionOf(
+                      kind == _LimitKind.rounds
+                          ? '$choice دورة'
+                          : '$choice دقيقة',
+                    ),
                     textAlign: TextAlign.left,
                   ),
                   selected: current == choice,
@@ -1085,7 +1115,16 @@ class MatchLimitPicker extends StatelessWidget {
                   'حسب تقدّم قطعهم.',
           },
           style: Theme.of(context).textTheme.bodySmall,
-          textDirection: TextDirection.rtl,
+          textDirection: textDirectionOf(switch (kind) {
+            _LimitKind.none => 'المباراة بتكمل لحد ما الترتيب يكمل، زي العادي.',
+            _LimitKind.rounds =>
+              'لما الدورات تخلص، المباراة بتقفل في آخر الدور، '
+                  'واللي ما خلّصوش بيترتبوا حسب تقدّم قطعهم.',
+            _LimitKind.minutes =>
+              'الوقت بيتحسب وشاشة المباراة مفتوحة بس. لما يخلص، '
+                  'المباراة بتقفل في آخر الدور، واللي ما خلّصوش بيترتبوا '
+                  'حسب تقدّم قطعهم.',
+          }),
           textAlign: TextAlign.left,
         ),
       ],

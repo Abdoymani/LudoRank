@@ -18,7 +18,8 @@ class PlayerDao extends DatabaseAccessor<AppDatabase> with _$PlayerDaoMixin {
     )..where((p) => p.id.like('${BotPlayers.idPrefix}%').not())).get();
   }
 
-  /// (matches, wins, points) per player over finished matches.
+  /// (matches, wins, points) per player over finished matches, without
+  /// matches against the computer.
   Future<Map<String, ({int matches, int wins, int points})>>
   getPlayerStats() async {
     final rows = await customSelect(
@@ -26,7 +27,8 @@ class PlayerDao extends DatabaseAccessor<AppDatabase> with _$PlayerDaoMixin {
       'SUM(CASE WHEN mp.rank = 1 THEN 1 ELSE 0 END) AS wins, '
       'SUM(mp.points) AS points '
       'FROM match_players mp JOIN matches m ON m.id = mp.match_id '
-      "WHERE m.status = 'finished' GROUP BY mp.player_id",
+      "WHERE m.status = 'finished' AND ${BotPlayers.noBotInMatchSql} "
+      'GROUP BY mp.player_id',
     ).get();
     return {
       for (final row in rows)

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 import 'package:provider/provider.dart';
 
 import 'package:ludo_rank/app/theme_controller.dart';
@@ -110,7 +111,9 @@ class ThemeSheet extends StatelessWidget {
                     ThemeModeButton.labels[mode]!,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    textDirection: TextDirection.rtl,
+                    textDirection: textDirectionOf(
+                      ThemeModeButton.labels[mode]!,
+                    ),
                     textAlign: TextAlign.left,
                   ),
                 ),
@@ -295,7 +298,7 @@ class _Swatch extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.labelSmall,
-                textDirection: TextDirection.rtl,
+                textDirection: textDirectionOf(preset.name),
                 textAlign: TextAlign.left,
               ),
             ],
@@ -355,7 +358,7 @@ class _BackgroundTile extends StatelessWidget {
                 background.label,
                 maxLines: 1,
                 style: Theme.of(context).textTheme.labelSmall,
-                textDirection: TextDirection.rtl,
+                textDirection: textDirectionOf(background.label),
                 textAlign: TextAlign.left,
               ),
             ],

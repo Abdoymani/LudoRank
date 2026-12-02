@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 
 import 'package:flutter/material.dart';
 
@@ -302,13 +303,15 @@ class _SeatRow extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontWeight: FontWeight.bold),
-                          textDirection: TextDirection.rtl,
+                          textDirection: textDirectionOf(name),
                           textAlign: TextAlign.left,
                         ),
                         Text(
                           seatColorName(seat, playersCount),
                           style: theme.textTheme.bodySmall,
-                          textDirection: TextDirection.rtl,
+                          textDirection: textDirectionOf(
+                            seatColorName(seat, playersCount),
+                          ),
                           textAlign: TextAlign.left,
                         ),
                       ],

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 
 import 'package:ludo_rank/features/ludo_game/domain/models/match_record.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match_summary.dart';
@@ -112,7 +113,12 @@ class MatchSummaryView extends StatelessWidget {
                                   'اترتبوا بالتقدّم.'
                             : '$limit، والمباراة خلصت قبله.',
                         style: theme.textTheme.bodySmall,
-                        textDirection: TextDirection.rtl,
+                        textDirection: textDirectionOf(
+                          summary.endedByLimit
+                              ? '$limit، وخلصت بالحد: اللي ما وصلوش '
+                                    'اترتبوا بالتقدّم.'
+                              : '$limit، والمباراة خلصت قبله.',
+                        ),
                         textAlign: TextAlign.left,
                       ),
                   ],
@@ -180,7 +186,7 @@ class MatchSummaryView extends StatelessWidget {
                       DataCell(
                         Text(
                           entry.value,
-                          textDirection: TextDirection.rtl,
+                          textDirection: textDirectionOf(entry.value),
                           textAlign: TextAlign.left,
                         ),
                       ),
@@ -216,7 +222,9 @@ class MatchSummaryView extends StatelessWidget {
                   ),
                   title: Text(
                     matchEventLabel(event, _name),
-                    textDirection: TextDirection.rtl,
+                    textDirection: textDirectionOf(
+                      matchEventLabel(event, _name),
+                    ),
                     textAlign: TextAlign.left,
                   ),
                 ),

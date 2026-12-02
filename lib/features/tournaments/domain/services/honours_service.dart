@@ -224,7 +224,7 @@ class HonoursService {
         .customSelect(
           'SELECT mp.player_id AS p, mp.rank AS rank '
           'FROM match_players mp JOIN matches m ON m.id = mp.match_id '
-          "WHERE m.status = 'finished'"
+          "WHERE m.status = 'finished' AND ${BotPlayers.noBotInMatchSql}"
           '${tournamentId == null ? '' : ' AND m.tournament_id = ?'} '
           'ORDER BY m.updated_at, m.created_at, m.match_number',
           variables: [if (tournamentId != null) Variable(tournamentId)],
@@ -298,7 +298,8 @@ class HonoursService {
           'SELECT mp.player_id AS p, COUNT(*) AS n, '
           'SUM(CASE WHEN mp.rank = 1 THEN 1 ELSE 0 END) AS w '
           'FROM match_players mp JOIN matches m ON m.id = mp.match_id '
-          "WHERE m.status = 'finished' GROUP BY mp.player_id",
+          "WHERE m.status = 'finished' AND ${BotPlayers.noBotInMatchSql} "
+          'GROUP BY mp.player_id',
           readsFrom: {_db.matchPlayers, _db.matches},
         )
         .get();
@@ -319,8 +320,9 @@ class HonoursService {
         .customSelect(
           'SELECT s.player_id AS p, SUM(s.captures) AS c '
           'FROM match_player_stats s JOIN matches m ON m.id = s.match_id '
-          "WHERE m.status = 'finished' GROUP BY s.player_id",
-          readsFrom: {_db.matchPlayerStats, _db.matches},
+          "WHERE m.status = 'finished' AND ${BotPlayers.noBotInMatchSql} "
+          'GROUP BY s.player_id',
+          readsFrom: {_db.matchPlayerStats, _db.matches, _db.matchPlayers},
         )
         .get();
     final captures = <String, int>{

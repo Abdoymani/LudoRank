@@ -370,7 +370,7 @@ class _ModesGuideCard extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.bodySmall,
-                              textDirection: TextDirection.rtl,
+                              textDirection: textDirectionOf(mode.name),
                               textAlign: TextAlign.left,
                             ),
                           ),
@@ -486,7 +486,11 @@ class _LastTournamentCard extends StatelessWidget {
                 color: accentInk(context),
                 fontWeight: FontWeight.bold,
               ),
-              textDirection: TextDirection.rtl,
+              textDirection: textDirectionOf(
+                summary?.tournament.status == TournamentStatus.running
+                    ? 'البطولة الحالية'
+                    : 'آخر بطولة',
+              ),
               textAlign: TextAlign.left,
             ),
             const SizedBox(height: 8),
@@ -520,7 +524,7 @@ class _LastTournamentCard extends StatelessWidget {
                       style: theme.textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
-                      textDirection: TextDirection.rtl,
+                      textDirection: textDirectionOf(summary.tournament.name),
                       textAlign: TextAlign.left,
                     ),
                   ),

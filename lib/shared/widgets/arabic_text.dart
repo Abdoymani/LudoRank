@@ -1,5 +1,20 @@
 import 'package:flutter/material.dart';
 
+final RegExp _arabicLetter = RegExp(
+  '[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]',
+);
+
+/// The direction to read [text] in.
+///
+/// Right-to-left when it has an Arabic letter, so a line mixing Arabic,
+/// numbers and separators keeps its order. Text with only Latin letters,
+/// numbers and symbols ("50% (1/2)", "Mo.") reads left-to-right, or the
+/// bidi algorithm would move its punctuation to the wrong end.
+TextDirection textDirectionOf(String? text) =>
+    text != null && _arabicLetter.hasMatch(text)
+    ? TextDirection.rtl
+    : TextDirection.ltr;
+
 /// A line of Arabic text that mixes numbers and separators ("3 مباراة • 2 فوز").
 ///
 /// The app is laid out left-to-right, so such a line would be reordered
@@ -29,7 +44,7 @@ class ArabicText extends StatelessWidget {
       maxLines: maxLines,
       overflow: overflow,
       textAlign: textAlign,
-      textDirection: TextDirection.rtl,
+      textDirection: textDirectionOf(text),
     );
   }
 }

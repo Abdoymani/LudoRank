@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -153,7 +154,7 @@ Future<bool> restoreFromFile(
         SnackBar(
           content: Text(
             text,
-            textDirection: TextDirection.rtl,
+            textDirection: textDirectionOf(text),
             textAlign: TextAlign.left,
           ),
         ),
@@ -229,7 +230,7 @@ void _showBusy(BuildContext context, String text) {
             Expanded(
               child: Text(
                 text,
-                textDirection: TextDirection.rtl,
+                textDirection: textDirectionOf(text),
                 textAlign: TextAlign.left,
               ),
             ),
@@ -272,7 +273,7 @@ class RestorePreviewDialog extends StatelessWidget {
             child: Text(
               label,
               style: style,
-              textDirection: TextDirection.rtl,
+              textDirection: textDirectionOf(label),
               textAlign: TextAlign.left,
             ),
           ),
@@ -280,13 +281,13 @@ class RestorePreviewDialog extends StatelessWidget {
             header ? 'النسخة' : '$inBackup',
             textAlign: TextAlign.center,
             style: style?.copyWith(fontWeight: FontWeight.bold),
-            textDirection: TextDirection.rtl,
+            textDirection: textDirectionOf(header ? 'النسخة' : '$inBackup'),
           ),
           Text(
             header ? 'دلوقتي' : '$now',
             textAlign: TextAlign.center,
             style: style,
-            textDirection: TextDirection.rtl,
+            textDirection: textDirectionOf(header ? 'دلوقتي' : '$now'),
           ),
         ],
       );
@@ -315,7 +316,11 @@ class RestorePreviewDialog extends StatelessWidget {
                     style: theme.textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
-                    textDirection: TextDirection.rtl,
+                    textDirection: textDirectionOf(
+                      date == null
+                          ? 'تاريخ النسخة مش معروف'
+                          : 'تاريخ النسخة: ${_formatDate(date)}',
+                    ),
                     textAlign: TextAlign.left,
                   ),
                 ),
@@ -541,7 +546,9 @@ class _BackupSheetState extends State<BackupSheet> {
             Text(
               lastBackupLabel(last, widget.deps.now()),
               style: theme.textTheme.bodyMedium,
-              textDirection: TextDirection.rtl,
+              textDirection: textDirectionOf(
+                lastBackupLabel(last, widget.deps.now()),
+              ),
               textAlign: TextAlign.left,
             ),
             const SizedBox(height: 12),
@@ -653,12 +660,12 @@ class _SheetAction extends StatelessWidget {
         title: Text(
           title,
           style: const TextStyle(fontWeight: FontWeight.bold),
-          textDirection: TextDirection.rtl,
+          textDirection: textDirectionOf(title),
           textAlign: TextAlign.left,
         ),
         subtitle: Text(
           subtitle,
-          textDirection: TextDirection.rtl,
+          textDirection: textDirectionOf(subtitle),
           textAlign: TextAlign.left,
         ),
       ),
@@ -710,7 +717,12 @@ class BackupReminderCard extends StatelessWidget {
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
-                        textDirection: TextDirection.rtl,
+                        textDirection: textDirectionOf(
+                          last == null
+                              ? 'لسه ما عملتش نسخة احتياطية'
+                              : 'آخر نسخة احتياطية '
+                                    '${daysAgoLabel(_daysBetween(last, now))}',
+                        ),
                         textAlign: TextAlign.left,
                       ),
                       const SizedBox(height: 2),

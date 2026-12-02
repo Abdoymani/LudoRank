@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 import 'package:ludo_rank/core/audio/game_sound.dart';
 import 'package:ludo_rank/core/audio/ui_sounds.dart';
 import 'package:ludo_rank/core/errors/user_message.dart';
@@ -102,7 +103,7 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
         SnackBar(
           content: Text(
             text,
-            textDirection: TextDirection.rtl,
+            textDirection: textDirectionOf(text),
             textAlign: TextAlign.left,
           ),
         ),
@@ -238,12 +239,12 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
       builder: (dialogContext) => AlertDialog(
         title: Text(
           title,
-          textDirection: TextDirection.rtl,
+          textDirection: textDirectionOf(title),
           textAlign: TextAlign.left,
         ),
         content: Text(
           body,
-          textDirection: TextDirection.rtl,
+          textDirection: textDirectionOf(body),
           textAlign: TextAlign.left,
         ),
         actions: [
@@ -264,7 +265,7 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
             onPressed: () => Navigator.pop(dialogContext, true),
             child: Text(
               action,
-              textDirection: TextDirection.rtl,
+              textDirection: textDirectionOf(action),
               textAlign: TextAlign.left,
             ),
           ),
@@ -326,7 +327,7 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
           title: Text(
             label,
             style: TextStyle(color: enabled ? color : null),
-            textDirection: TextDirection.rtl,
+            textDirection: textDirectionOf(label),
             textAlign: TextAlign.left,
           ),
         ),
@@ -417,7 +418,7 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
           SnackBar(
             content: Text(
               addError,
-              textDirection: TextDirection.rtl,
+              textDirection: textDirectionOf(addError),
               textAlign: TextAlign.left,
             ),
           ),
@@ -648,7 +649,7 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
           SnackBar(
             content: Text(
               message,
-              textDirection: TextDirection.rtl,
+              textDirection: textDirectionOf(message),
               textAlign: TextAlign.left,
             ),
           ),
@@ -717,7 +718,9 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
           SnackBar(
             content: Text(
               userMessage(e, 'حصلت مشكلة في إنهاء البطولة، جرّب تاني.'),
-              textDirection: TextDirection.rtl,
+              textDirection: textDirectionOf(
+                userMessage(e, 'حصلت مشكلة في إنهاء البطولة، جرّب تاني.'),
+              ),
               textAlign: TextAlign.left,
             ),
           ),
@@ -780,7 +783,9 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
                       style: theme.textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
-                      textDirection: TextDirection.rtl,
+                      textDirection: textDirectionOf(
+                        tournament?.name ?? 'تفاصيل البطولة',
+                      ),
                       textAlign: TextAlign.left,
                     ),
                   ),
@@ -1087,7 +1092,7 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
                                         ? FontWeight.bold
                                         : FontWeight.w600,
                                   ),
-                                  textDirection: TextDirection.rtl,
+                                  textDirection: textDirectionOf(playerName),
                                   textAlign: TextAlign.left,
                                 ),
                                 const SizedBox(height: 6),
@@ -1244,7 +1249,9 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
                         ),
                         title: Text(
                           playerProvider.getPlayerName(player.playerId),
-                          textDirection: TextDirection.rtl,
+                          textDirection: textDirectionOf(
+                            playerProvider.getPlayerName(player.playerId),
+                          ),
                           textAlign: TextAlign.left,
                         ),
                         trailing: _canRemove(player)

@@ -1,7 +1,8 @@
 /// The computer players: real rows in the players table (match_players
 /// needs one), with reserved ids. They never show in the players list,
 /// never join a tournament and never appear in standings, honours or
-/// stats: they only fill seats in a match.
+/// stats: they only fill seats in a match. A match against them gives
+/// tournament points but is left out of the players' own records.
 class BotPlayers {
   const BotPlayers._();
 
@@ -20,4 +21,12 @@ class BotPlayers {
   static String nameOf(int number) => 'الكمبيوتر $number';
 
   static const List<int> numbers = [1, 2, 3];
+
+  /// SQL condition, for a query where `m` is the matches table: the match
+  /// has no computer player. Matches against the computer count only for
+  /// tournament points, never for a player's own record (matches, wins,
+  /// win rate, head-to-head, streaks, honours).
+  static const String noBotInMatchSql =
+      'NOT EXISTS (SELECT 1 FROM match_players bp '
+      "WHERE bp.match_id = m.id AND bp.player_id LIKE '$idPrefix%')";
 }
