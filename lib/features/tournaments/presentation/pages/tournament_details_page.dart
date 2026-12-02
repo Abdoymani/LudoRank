@@ -466,6 +466,26 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
     final tournament = tournamentProvider.currentTournament;
     if (ranked.length < 2 || tournament == null) return;
 
+    // The standings must be settled before the finalists are picked.
+    if (await lifecycle.finishBlocker(widget.tournamentId) ==
+        TournamentFinishBlocker.unfinishedMatches) {
+      if (!mounted) return;
+      const message = 'فيه مباريات لسه ما خلصتش. خلّصها أو الغيها قبل النهائي.';
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              message,
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
+            ),
+          ),
+        );
+      return;
+    }
+    if (!mounted) return;
+
     final size = await showDialog<int>(
       context: context,
       builder: (dialogContext) => SimpleDialog(
@@ -504,7 +524,12 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
                           .take(count)
                           .map((s) => _nameOf(s.playerId))
                           .join('، '),
-                      textDirection: TextDirection.rtl,
+                      textDirection: textDirectionOf(
+                        ranked
+                            .take(count)
+                            .map((s) => _nameOf(s.playerId))
+                            .join('، '),
+                      ),
                       textAlign: TextAlign.left,
                     ),
                     if (ranked.length > count &&
@@ -517,7 +542,11 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
                           color: Theme.of(dialogContext).colorScheme.error,
                           fontSize: 12,
                         ),
-                        textDirection: TextDirection.rtl,
+                        textDirection: textDirectionOf(
+                          'فيه تعادل على المركز $count مع '
+                          '${_nameOf(ranked[count].playerId)}: '
+                          'تقدر تغيّر اللاعبين في الصفحة الجاية.',
+                        ),
                         textAlign: TextAlign.left,
                       ),
                   ],
@@ -589,13 +618,18 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
                             fontWeight: FontWeight.w900,
                             fontSize: 16,
                           ),
-                          textDirection: TextDirection.rtl,
+                          textDirection: textDirectionOf(
+                            done && winner != null
+                                ? 'بطل البطولة: ${_nameOf(winner)}'
+                                : 'النهائي',
+                          ),
                           textAlign: TextAlign.left,
                         ),
                         Text(
                           done
-                              ? 'كسب النهائي'
-                              : 'اتعمل ولسه ما خلصش، العبوه من المباريات.',
+                              ? 'كسب النهائي، والبطولة خلصت بيه'
+                              : 'اتعمل ولسه ما خلصش، العبوه من المباريات. '
+                                    'أول ما يخلص البطولة بتخلص.',
                           style: Theme.of(context).textTheme.bodySmall,
                           textDirection: TextDirection.rtl,
                           textAlign: TextAlign.left,

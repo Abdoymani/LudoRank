@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -7,6 +9,9 @@ import 'package:ludo_rank/features/match_players/domain/entities/match_player.da
 import 'package:ludo_rank/features/matches/domain/Use-cases/create_match.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
+import 'package:ludo_rank/features/matches/domain/services/match_game_service.dart';
+import 'package:ludo_rank/features/ludo_game/domain/models/turn_state.dart';
+import 'package:ludo_rank/features/tournaments/domain/repositories/tournament_repository.dart';
 import 'package:ludo_rank/features/matches/presentation/pages/create_match_page.dart';
 import 'package:ludo_rank/features/players/data/bot_player_store.dart';
 import 'package:ludo_rank/features/tournaments/domain/entities/tournament.dart';
@@ -153,8 +158,98 @@ void main() {
         ),
       ),
     );
-    // Ordinary matches can still be made.
-    await createMatch(players: [sara, karim]);
+    // The final closes regular play.
+    await expectLater(
+      createMatch(players: [sara, karim]),
+      throwsA(isA<UserFacingError>()),
+    );
+  });
+
+  test('a final needs a running tournament with settled standings', () async {
+    ali = await app.addPlayer('علي');
+    mona = await app.addPlayer('منى');
+    t = await app.addTournament(
+      'مسودة',
+      createdAt: DateTime(2026),
+      playerIds: [ali, mona],
+    );
+    // A draft tournament (no match played) cannot open with a final.
+    await expectLater(
+      createMatch(players: [ali, mona], isFinal: true),
+      throwsA(isA<UserFacingError>()),
+    );
+
+    await createMatch(players: [ali, mona]);
+    // The regular match is still open.
+    await expectLater(
+      createMatch(players: [ali, mona], isFinal: true),
+      throwsA(
+        isA<UserFacingError>().having(
+          (e) => e.message,
+          'message',
+          contains('لسه ما خلصتش'),
+        ),
+      ),
+    );
+  });
+
+  test('the tournament ends when its final is finished', () async {
+    await seed();
+    final now = DateTime(2026, 2);
+    await sl<CreateMatch>()(
+      match: Match(
+        id: 'final',
+        tournamentId: t,
+        playersCount: 2,
+        status: MatchStatus.pending,
+        createdAt: now,
+        updatedAt: now,
+        isFinal: true,
+      ),
+      players: [
+        MatchPlayer(
+          id: 'f-1',
+          matchId: 'final',
+          playerId: ali,
+          seat: 1,
+          points: 0,
+          finished: false,
+        ),
+        MatchPlayer(
+          id: 'f-2',
+          matchId: 'final',
+          playerId: mona,
+          seat: 2,
+          points: 0,
+          finished: false,
+        ),
+      ],
+    );
+    final service = sl<MatchGameService>();
+    final session = await service.startMatch(
+      matchId: 'final',
+      playerNames: {ali: 'علي', mona: 'منى'},
+      random: Random(3),
+    );
+    final pick = Random(4);
+    while (!session.isFinished) {
+      final engine = session.engine;
+      if (engine.state.turnState.phase == TurnPhase.rolling) {
+        engine.rollDice();
+      } else {
+        final moves = engine.getValidMoves();
+        engine.executeMove(moves[pick.nextInt(moves.length)]);
+      }
+    }
+    expect(
+      (await sl<TournamentRepository>().getTournamentById(t))!.status,
+      TournamentStatus.running,
+    );
+    await service.completeMatch(session);
+    expect(
+      (await sl<TournamentRepository>().getTournamentById(t))!.status,
+      TournamentStatus.finished,
+    );
   });
 
   testWidgets('the details page makes a final among the top 2', (tester) async {

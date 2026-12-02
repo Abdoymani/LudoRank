@@ -594,7 +594,11 @@ class _BackupSheetState extends State<BackupSheet> {
               '${BackupRestoreService.keepWeeklyBackups}. دي على الموبايل '
               'نفسه، فلو التطبيق اتمسح بتتمسح معاه: اعمل نسخة برّه كمان.',
               style: theme.textTheme.bodySmall,
-              textDirection: TextDirection.rtl,
+              textDirection: textDirectionOf(
+                'التطبيق بيحفظ نسخة لوحده كل أسبوع وبيحتفظ بآخر '
+                '${BackupRestoreService.keepWeeklyBackups}. دي على الموبايل '
+                'نفسه، فلو التطبيق اتمسح بتتمسح معاه: اعمل نسخة برّه كمان.',
+              ),
               textAlign: TextAlign.left,
             ),
             for (final (index, file) in _weekly.indexed) ...[

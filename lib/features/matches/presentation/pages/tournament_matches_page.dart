@@ -64,6 +64,14 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
     return status == null || TournamentStatusTransitions.isOpen(status);
   }
 
+  /// A regular match can be added (no final made yet: the final closes
+  /// regular play).
+  bool get _canCreateRegularMatches =>
+      _canCreateMatches &&
+      !matchProvider.matches.any(
+        (match) => match.isFinal && match.status != MatchStatus.cancelled,
+      );
+
   @override
   void initState() {
     super.initState();
@@ -448,17 +456,20 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
   Widget build(BuildContext context) {
     return AppScaffold(
       title: 'مباريات البطولة',
-      floatingActionButton: _canCreateMatches
-          ? FloatingActionButton.extended(
-              onPressed: _createNewMatch,
-              icon: const Icon(Icons.add),
-              label: const Text(
-                'مباراة جديدة',
-                textDirection: TextDirection.rtl,
-                textAlign: TextAlign.left,
-              ),
-            )
-          : null,
+      floatingActionButton: ListenableBuilder(
+        listenable: matchProvider,
+        builder: (context, _) => _canCreateRegularMatches
+            ? FloatingActionButton.extended(
+                onPressed: _createNewMatch,
+                icon: const Icon(Icons.add),
+                label: const Text(
+                  'مباراة جديدة',
+                  textDirection: TextDirection.rtl,
+                  textAlign: TextAlign.left,
+                ),
+              )
+            : const SizedBox.shrink(),
+      ),
       body: ListenableBuilder(
         listenable: matchProvider,
         builder: (context, _) {
