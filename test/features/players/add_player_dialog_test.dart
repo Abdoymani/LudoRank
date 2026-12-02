@@ -104,4 +104,31 @@ void main() {
       expect(field.controller.text.length, limits[i]);
     }
   });
+
+  testWidgets('the fields follow the direction of what is typed', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ChangeNotifierProvider(
+        create: (_) => PlayerProvider(_Repository()),
+        child: const MaterialApp(home: Scaffold(body: AddPlayerDialog())),
+      ),
+    );
+    TextDirection? direction() => tester
+        .widget<EditableText>(find.byType(EditableText).first)
+        .textDirection;
+    final nameField = find.byType(TextFormField).first;
+
+    // Empty: right-to-left, so the Arabic label and hint read right.
+    expect(direction(), TextDirection.rtl);
+
+    // A Latin name keeps its full stop at the end ("Mo.", not ".Mo").
+    await tester.enterText(nameField, 'Mo.');
+    await tester.pump();
+    expect(direction(), TextDirection.ltr);
+
+    await tester.enterText(nameField, 'محمد');
+    await tester.pump();
+    expect(direction(), TextDirection.rtl);
+  });
 }

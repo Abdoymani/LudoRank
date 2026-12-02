@@ -48,3 +48,9 @@ class ArabicText extends StatelessWidget {
     );
   }
 }
+
+/// The direction to type in a text field: the text's own
+/// ([textDirectionOf]), so "Mo." stays "Mo." while it is typed, and
+/// right-to-left while the field is empty so the Arabic hint reads right.
+TextDirection inputDirectionOf(String text) =>
+    text.isEmpty ? TextDirection.rtl : textDirectionOf(text);

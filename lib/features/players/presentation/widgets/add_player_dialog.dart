@@ -191,48 +191,57 @@ class _AddPlayerDialogState extends State<AddPlayerDialog> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextFormField(
-                textDirection: TextDirection.rtl,
-                textAlign: TextAlign.left,
-                controller: _nameController,
-                autofocus: !_editing,
-                maxLength: Player.maxNameLength,
-                decoration: const InputDecoration(
-                  labelText: 'اسم اللاعب',
-                  errorMaxLines: 4,
+              ListenableBuilder(
+                listenable: _nameController,
+                builder: (context, _) => TextFormField(
+                  textDirection: inputDirectionOf(_nameController.text),
+                  textAlign: TextAlign.left,
+                  controller: _nameController,
+                  autofocus: !_editing,
+                  maxLength: Player.maxNameLength,
+                  decoration: const InputDecoration(
+                    labelText: 'اسم اللاعب',
+                    errorMaxLines: 4,
+                  ),
+                  forceErrorText: _nameError,
+                  onChanged: (_) {
+                    if (_nameError != null) setState(() => _nameError = null);
+                  },
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return 'الاسم مطلوب';
+                    }
+
+                    return null;
+                  },
                 ),
-                forceErrorText: _nameError,
-                onChanged: (_) {
-                  if (_nameError != null) setState(() => _nameError = null);
-                },
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'الاسم مطلوب';
-                  }
-
-                  return null;
-                },
               ),
 
               const SizedBox(height: 16),
 
-              TextFormField(
-                textDirection: TextDirection.rtl,
-                textAlign: TextAlign.left,
-                controller: _nicknameController,
-                maxLength: Player.maxNicknameLength,
-                decoration: const InputDecoration(labelText: 'اللقب'),
+              ListenableBuilder(
+                listenable: _nicknameController,
+                builder: (context, _) => TextFormField(
+                  textDirection: inputDirectionOf(_nicknameController.text),
+                  textAlign: TextAlign.left,
+                  controller: _nicknameController,
+                  maxLength: Player.maxNicknameLength,
+                  decoration: const InputDecoration(labelText: 'اللقب'),
+                ),
               ),
 
               const SizedBox(height: 16),
 
-              TextFormField(
-                textDirection: TextDirection.rtl,
-                textAlign: TextAlign.left,
-                controller: _notesController,
-                maxLength: Player.maxNotesLength,
-                decoration: const InputDecoration(labelText: 'ملاحظات'),
-                maxLines: 3,
+              ListenableBuilder(
+                listenable: _notesController,
+                builder: (context, _) => TextFormField(
+                  textDirection: inputDirectionOf(_notesController.text),
+                  textAlign: TextAlign.left,
+                  controller: _notesController,
+                  maxLength: Player.maxNotesLength,
+                  decoration: const InputDecoration(labelText: 'ملاحظات'),
+                  maxLines: 3,
+                ),
               ),
             ],
           ),
