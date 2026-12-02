@@ -1,4 +1,7 @@
 import 'dart:io';
+
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
+
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -184,7 +187,9 @@ class _ShareCardDialogState extends State<ShareCardDialog> {
         SnackBar(
           content: Text(
             userMessage(e, 'حصلت مشكلة في مشاركة النتيجة.'),
-            textDirection: TextDirection.rtl,
+            textDirection: textDirectionOf(
+              userMessage(e, 'حصلت مشكلة في مشاركة النتيجة.'),
+            ),
           ),
         ),
       );

@@ -1,5 +1,6 @@
 import 'package:ludo_rank/core/errors/user_message.dart';
 import 'package:ludo_rank/shared/widgets/arabic_text.dart';
+
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -209,13 +210,15 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
     });
   }
 
-  void _selectPlayersCount(int count) {
+  /// Sets how many play and fills the seats right away with the players
+  /// who played the fewest matches ([orderedIds] is least-played first;
+  /// ties keep the list order). The organiser can still swap anyone.
+  void _selectPlayersCount(int count, List<String> orderedIds) {
     setState(() {
       _playersCount = count;
-
-      // لو غيرنا عدد اللاعبين،
-      // نمسح الاختيارات القديمة حتى لا تصبح غير صالحة.
-      _selectedPlayerIds.clear();
+      _selectedPlayerIds
+        ..clear()
+        ..addAll(orderedIds.take(count));
     });
   }
 
@@ -333,6 +336,9 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
       if (closed == MatchGamePage.rematch) {
         // Same players again: they stay picked, only the seats are new.
         setState(() => _isCreating = false);
+        // The match just played counts now: refresh "who played least".
+        await _loadPlayedCounts();
+        if (!mounted) return;
         await _createNewMatch();
         return;
       }
@@ -419,7 +425,9 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
                         count: 2,
                         selected: _playersCount == 2,
                         onTap: () {
-                          _selectPlayersCount(2);
+                          _selectPlayersCount(2, [
+                            for (final p in players) p.playerId,
+                          ]);
                         },
                       ),
                     ),
@@ -429,7 +437,9 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
                         count: 3,
                         selected: _playersCount == 3,
                         onTap: () {
-                          _selectPlayersCount(3);
+                          _selectPlayersCount(3, [
+                            for (final p in players) p.playerId,
+                          ]);
                         },
                       ),
                     ),
@@ -439,7 +449,9 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
                         count: 4,
                         selected: _playersCount == 4,
                         onTap: () {
-                          _selectPlayersCount(4);
+                          _selectPlayersCount(4, [
+                            for (final p in players) p.playerId,
+                          ]);
                         },
                       ),
                     ),
