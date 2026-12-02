@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import 'package:ludo_rank/core/database/database.dart';
 import 'package:ludo_rank/core/database/tables/players_table.dart';
+import 'package:ludo_rank/features/players/data/data_sources/local/bot_filters.dart';
 import 'package:ludo_rank/features/players/domain/bot_players.dart';
 import 'package:ludo_rank/features/players/domain/services/player_name_normalizer.dart';
 
@@ -13,9 +14,7 @@ class PlayerDao extends DatabaseAccessor<AppDatabase> with _$PlayerDaoMixin {
 
   /// Every person (the computer players are left out).
   Future<List<Player>> getAllPlayers() {
-    return (select(
-      players,
-    )..where((p) => p.id.like('${BotPlayers.idPrefix}%').not())).get();
+    return (select(players)..where((p) => p.id.isNotBot)).get();
   }
 
   /// (matches, wins, points) per player over finished matches, without
@@ -27,7 +26,7 @@ class PlayerDao extends DatabaseAccessor<AppDatabase> with _$PlayerDaoMixin {
       'SUM(CASE WHEN mp.rank = 1 THEN 1 ELSE 0 END) AS wins, '
       'SUM(mp.points) AS points '
       'FROM match_players mp JOIN matches m ON m.id = mp.match_id '
-      "WHERE m.status = 'finished' AND ${BotPlayers.noBotInMatchSql} "
+      'WHERE ${BotPlayers.recordMatchSql} '
       'GROUP BY mp.player_id',
     ).get();
     return {
@@ -81,7 +80,7 @@ class PlayerDao extends DatabaseAccessor<AppDatabase> with _$PlayerDaoMixin {
   Future<int> getPlayersCount() async {
     final query = selectOnly(players)
       ..addColumns([players.id.count()])
-      ..where(players.id.like('${BotPlayers.idPrefix}%').not());
+      ..where(players.id.isNotBot);
 
     final result = await query.getSingle();
 

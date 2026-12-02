@@ -188,34 +188,34 @@ class HonoursService {
           tournamentId: row.read<String>('id'),
           tournamentName: row.read<String>('name'),
           finalWinnerId: finalWinner[row.read<String>('id')],
-          championIds: finalWinner.containsKey(row.read<String>('id'))
-              ? [finalWinner[row.read<String>('id')]!]
-              : _champions(
-                  participants: membersOf[row.read<String>('id')] ?? const [],
-                  matches:
-                      matchesOf[row.read<String>('id')]?.values.toList() ?? [],
-                  results: resultsOf[row.read<String>('id')] ?? const [],
-                ),
+          championIds: _champions(
+            finalWinnerId: finalWinner[row.read<String>('id')],
+            participants: membersOf[row.read<String>('id')] ?? const [],
+            matches: matchesOf[row.read<String>('id')]?.values.toList() ?? [],
+            results: resultsOf[row.read<String>('id')] ?? const [],
+          ),
         ),
     ];
   }
 
   List<String> _champions({
+    required String? finalWinnerId,
     required List<String> participants,
     required List<Match> matches,
     required List<MatchPlayer> results,
   }) {
-    if (matches.isEmpty) return const [];
-    final standings = calculator.calculate(
-      participantIds: participants,
-      matches: matches,
-      matchPlayers: results,
+    if (finalWinnerId == null && matches.isEmpty) return const [];
+    return tournamentChampionIds(
+      finished: true,
+      finalWinnerId: finalWinnerId,
+      standings: finalWinnerId != null
+          ? const []
+          : calculator.calculate(
+              participantIds: participants,
+              matches: matches,
+              matchPlayers: results,
+            ),
     );
-    return [
-      for (final standing in standings)
-        if (standing.position == 1 && standing.matchesPlayed > 0)
-          standing.playerId,
-    ];
   }
 
   /// Each player's results in time order: true for a first place.
@@ -224,7 +224,7 @@ class HonoursService {
         .customSelect(
           'SELECT mp.player_id AS p, mp.rank AS rank '
           'FROM match_players mp JOIN matches m ON m.id = mp.match_id '
-          "WHERE m.status = 'finished' AND ${BotPlayers.noBotInMatchSql}"
+          'WHERE ${BotPlayers.recordMatchSql}'
           '${tournamentId == null ? '' : ' AND m.tournament_id = ?'} '
           'ORDER BY m.updated_at, m.created_at, m.match_number',
           variables: [if (tournamentId != null) Variable(tournamentId)],
@@ -298,7 +298,7 @@ class HonoursService {
           'SELECT mp.player_id AS p, COUNT(*) AS n, '
           'SUM(CASE WHEN mp.rank = 1 THEN 1 ELSE 0 END) AS w '
           'FROM match_players mp JOIN matches m ON m.id = mp.match_id '
-          "WHERE m.status = 'finished' AND ${BotPlayers.noBotInMatchSql} "
+          'WHERE ${BotPlayers.recordMatchSql} '
           'GROUP BY mp.player_id',
           readsFrom: {_db.matchPlayers, _db.matches},
         )
@@ -320,7 +320,7 @@ class HonoursService {
         .customSelect(
           'SELECT s.player_id AS p, SUM(s.captures) AS c '
           'FROM match_player_stats s JOIN matches m ON m.id = s.match_id '
-          "WHERE m.status = 'finished' AND ${BotPlayers.noBotInMatchSql} "
+          'WHERE ${BotPlayers.recordMatchSql} '
           'GROUP BY s.player_id',
           readsFrom: {_db.matchPlayerStats, _db.matches, _db.matchPlayers},
         )

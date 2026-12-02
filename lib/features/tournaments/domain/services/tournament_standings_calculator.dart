@@ -224,3 +224,23 @@ class TournamentStandingsCalculator {
     return List.unmodifiable(standings);
   }
 }
+
+/// Who won the tournament, the one rule every screen uses.
+///
+/// The winner of the final when the tournament had one (whatever the
+/// standings say). Otherwise, once the tournament is finished, everyone
+/// sharing first place who played at least one match. A running
+/// tournament without a finished final has no champion yet.
+List<String> tournamentChampionIds({
+  required bool finished,
+  required List<TournamentStanding> standings,
+  String? finalWinnerId,
+}) {
+  if (finalWinnerId != null) return [finalWinnerId];
+  if (!finished) return const [];
+  return [
+    for (final standing in standings)
+      if (standing.position == 1 && standing.matchesPlayed > 0)
+        standing.playerId,
+  ];
+}
