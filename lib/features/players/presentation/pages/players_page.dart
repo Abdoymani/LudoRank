@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 import 'package:provider/provider.dart';
 
 import 'package:ludo_rank/core/audio/game_sound.dart';
@@ -147,7 +148,9 @@ class _PlayersPageState extends State<PlayersPage> {
             title: Text(
               hasNickname ? '${player.name} ($nickname)' : player.name,
               style: const TextStyle(fontWeight: FontWeight.bold),
-              textDirection: TextDirection.rtl,
+              textDirection: textDirectionOf(
+                hasNickname ? '${player.name} ($nickname)' : player.name,
+              ),
               textAlign: TextAlign.left,
             ),
             subtitle: Padding(

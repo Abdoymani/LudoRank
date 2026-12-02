@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 import 'package:ludo_rank/core/errors/user_message.dart';
 import 'package:ludo_rank/core/audio/game_sound.dart';
 import 'package:ludo_rank/core/audio/ui_sounds.dart';
@@ -60,7 +61,10 @@ class _AddPlayerDialogState extends State<AddPlayerDialog> {
         content: Text(
           '"${widget.player!.name}" هيتمسح من التطبيق ومن أي بطولة دخلها. '
           'ملوش ولا مباراة، فمفيش نتايج هتتأثر.',
-          textDirection: TextDirection.rtl,
+          textDirection: textDirectionOf(
+            '"${widget.player!.name}" هيتمسح من التطبيق ومن أي بطولة دخلها. '
+            'ملوش ولا مباراة، فمفيش نتايج هتتأثر.',
+          ),
           textAlign: TextAlign.left,
         ),
         actions: [
@@ -100,7 +104,9 @@ class _AddPlayerDialogState extends State<AddPlayerDialog> {
           SnackBar(
             content: Text(
               userMessage(e, 'حصلت مشكلة في مسح اللاعب، جرّب تاني.'),
-              textDirection: TextDirection.rtl,
+              textDirection: textDirectionOf(
+                userMessage(e, 'حصلت مشكلة في مسح اللاعب، جرّب تاني.'),
+              ),
               textAlign: TextAlign.left,
             ),
           ),

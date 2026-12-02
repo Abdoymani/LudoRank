@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 
 import 'package:ludo_rank/features/ludo_game/presentation/widgets/game_mode_widgets.dart';
 import 'package:ludo_rank/shared/widgets/app_ui.dart';
@@ -104,7 +105,7 @@ class _PlayerStatsSheetState extends State<PlayerStatsSheet> {
         Text(
           widget.player.name,
           style: theme.textTheme.titleLarge,
-          textDirection: TextDirection.rtl,
+          textDirection: textDirectionOf(widget.player.name),
           textAlign: TextAlign.left,
         ),
         if (_tournaments.length > 1) ...[
@@ -130,7 +131,7 @@ class _PlayerStatsSheetState extends State<PlayerStatsSheet> {
         style: theme.textTheme.titleLarge?.copyWith(
           fontWeight: FontWeight.w800,
         ),
-        textDirection: TextDirection.rtl,
+        textDirection: textDirectionOf(widget.player.name),
         textAlign: TextAlign.left,
       ),
       const SizedBox(height: 4),
@@ -182,7 +183,10 @@ class _PlayerStatsSheetState extends State<PlayerStatsSheet> {
             'محسوبة من آخر ${matchesLabel(s.matchesWithCounts)} (الأقدم ما '
             'كانش بيتعدّ فيها).',
             style: small,
-            textDirection: TextDirection.rtl,
+            textDirection: textDirectionOf(
+              'محسوبة من آخر ${matchesLabel(s.matchesWithCounts)} (الأقدم ما '
+              'كانش بيتعدّ فيها).',
+            ),
             textAlign: TextAlign.left,
           ),
         ],
@@ -212,7 +216,9 @@ class _PlayerStatsSheetState extends State<PlayerStatsSheet> {
               const SizedBox(width: 10),
               Text(
                 '${mode.winRate}% (${mode.wins}/${mode.matches})',
-                textDirection: TextDirection.rtl,
+                textDirection: textDirectionOf(
+                  '${mode.winRate}% (${mode.wins}/${mode.matches})',
+                ),
                 textAlign: TextAlign.left,
               ),
             ],
@@ -241,7 +247,7 @@ class _PlayerStatsSheetState extends State<PlayerStatsSheet> {
             contentPadding: EdgeInsets.zero,
             title: Text(
               widget.nameOf(rival.opponentId),
-              textDirection: TextDirection.rtl,
+              textDirection: textDirectionOf(widget.nameOf(rival.opponentId)),
               textAlign: TextAlign.left,
             ),
             subtitle: Text(
@@ -286,7 +292,7 @@ class _Number extends StatelessWidget {
           Text(
             label,
             style: theme.textTheme.bodySmall,
-            textDirection: TextDirection.rtl,
+            textDirection: textDirectionOf(label),
             textAlign: TextAlign.left,
           ),
         ],
