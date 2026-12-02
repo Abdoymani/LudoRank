@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 
 import 'package:ludo_rank/features/tournaments/domain/services/honours_service.dart';
 import 'package:ludo_rank/shared/widgets/app_ui.dart';
@@ -138,7 +139,9 @@ class _Section extends StatelessWidget {
                 Text(
                   subtitle == null ? title : '$title ($subtitle)',
                   style: theme.textTheme.bodySmall,
-                  textDirection: TextDirection.rtl,
+                  textDirection: textDirectionOf(
+                    subtitle == null ? title : '$title ($subtitle)',
+                  ),
                   textAlign: TextAlign.left,
                 ),
                 Text(
@@ -148,7 +151,10 @@ class _Section extends StatelessWidget {
                     fontWeight: FontWeight.w800,
                     fontSize: 15,
                   ),
-                  textDirection: TextDirection.rtl,
+                  textDirection: textDirectionOf(
+                    '${leader.name} · ${valueLabel(leader)}'
+                    '${leader.detail == null ? '' : ' (${leader.detail})'}',
+                  ),
                   textAlign: TextAlign.left,
                 ),
                 if (entries.length > 1)
@@ -160,7 +166,12 @@ class _Section extends StatelessWidget {
                     style: theme.textTheme.bodySmall,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    textDirection: TextDirection.rtl,
+                    textDirection: textDirectionOf(
+                      [
+                        for (final entry in entries.skip(1))
+                          '${entry.name} ${valueLabel(entry)}',
+                      ].join(' · '),
+                    ),
                     textAlign: TextAlign.left,
                   ),
               ],

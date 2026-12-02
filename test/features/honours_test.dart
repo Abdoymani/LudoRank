@@ -135,6 +135,39 @@ void main() {
     expect([monaAll.streak.current, monaAll.streak.best], [4, 4]);
   });
 
+  test('matches against the computer are left out of records', () async {
+    await seed();
+    // منى loses three times to the computer in a finished tournament.
+    final t4 = await app.addTournament(
+      'تجربة',
+      status: TournamentStatus.finished,
+      createdAt: DateTime(2026, 4),
+      playerIds: [mona],
+    );
+    for (var i = 0; i < 3; i++) {
+      await app.addMatch(
+        t4,
+        playerIds: ['bot-1', mona],
+        status: MatchStatus.finished,
+        updatedAt: DateTime(2026, 5, 1 + i),
+      );
+    }
+
+    final monaAll = await sl<PlayerInsightsService>().load(mona);
+    expect(monaAll.matches, 6);
+    expect(
+      monaAll.opponents.map((o) => o.opponentId),
+      isNot(contains('bot-1')),
+    );
+    expect(monaAll.nemesis?.opponentId, isNot('bot-1'));
+    // The losses to the computer do not break her run of wins.
+    expect([monaAll.streak.current, monaAll.streak.best], [4, 4]);
+
+    final board = await sl<HonoursService>().board();
+    expect(board.bestWinRate.first.detail, '4 من 6');
+    expect(board.longestStreak.first.value, 4);
+  });
+
   test('a win streak counts first places in a row', () {
     final s = WinStreak.of([true, true, false, true, true, true, false, true]);
     expect([s.current, s.best], [1, 3]);

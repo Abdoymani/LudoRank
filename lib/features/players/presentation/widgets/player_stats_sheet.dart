@@ -339,7 +339,7 @@ class _TournamentFilter extends StatelessWidget {
             child: Text(
               tournament.name,
               overflow: TextOverflow.ellipsis,
-              textDirection: TextDirection.rtl,
+              textDirection: textDirectionOf(tournament.name),
               textAlign: TextAlign.left,
             ),
           ),
@@ -441,14 +441,14 @@ class _Highlight extends StatelessWidget {
                 Text(
                   title,
                   style: const TextStyle(fontWeight: FontWeight.w700),
-                  textDirection: TextDirection.rtl,
+                  textDirection: textDirectionOf(title),
                   textAlign: TextAlign.left,
                 ),
                 if (detail != null)
                   Text(
                     detail!,
                     style: theme.textTheme.bodySmall,
-                    textDirection: TextDirection.rtl,
+                    textDirection: textDirectionOf(detail!),
                     textAlign: TextAlign.left,
                   ),
               ],
