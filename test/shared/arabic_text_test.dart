@@ -51,4 +51,12 @@ void main() {
     final text = tester.widget<Text>(find.byType(Text));
     expect(text.textDirection, TextDirection.ltr);
   });
+
+  test('a text field types in the direction of its text', () {
+    expect(inputDirectionOf(''), TextDirection.rtl);
+    expect(inputDirectionOf('Mo.'), TextDirection.ltr);
+    expect(inputDirectionOf('12'), TextDirection.ltr);
+    expect(inputDirectionOf('محمد'), TextDirection.rtl);
+    expect(inputDirectionOf('Mo محمد'), TextDirection.rtl);
+  });
 }

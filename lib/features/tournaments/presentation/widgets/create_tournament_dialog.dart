@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 import 'package:ludo_rank/core/audio/game_sound.dart';
 import 'package:ludo_rank/core/audio/ui_sounds.dart';
 import 'package:go_router/go_router.dart';
@@ -103,19 +105,22 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> {
             mainAxisSize: MainAxisSize.min,
 
             children: [
-              TextFormField(
-                textDirection: TextDirection.rtl,
-                textAlign: TextAlign.left,
-                controller: _nameController,
-                autofocus: true,
-                maxLength: Tournament.maxNameLength,
-                decoration: const InputDecoration(labelText: "اسم البطولة"),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return "اكتب اسم البطولة";
-                  }
-                  return null;
-                },
+              ListenableBuilder(
+                listenable: _nameController,
+                builder: (context, _) => TextFormField(
+                  textDirection: inputDirectionOf(_nameController.text),
+                  textAlign: TextAlign.left,
+                  controller: _nameController,
+                  autofocus: true,
+                  maxLength: Tournament.maxNameLength,
+                  decoration: const InputDecoration(labelText: "اسم البطولة"),
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return "اكتب اسم البطولة";
+                    }
+                    return null;
+                  },
+                ),
               ),
 
               const SizedBox(height: 16),

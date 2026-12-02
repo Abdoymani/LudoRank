@@ -128,28 +128,31 @@ class _TournamentsPageState extends State<TournamentsPage> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: TextField(
-            textDirection: TextDirection.rtl,
-            textAlign: TextAlign.left,
-            controller: _searchController,
-            maxLength: Tournament.maxNameLength,
-            textInputAction: TextInputAction.search,
-            onChanged: (value) => setState(() => _query = value),
-            decoration: InputDecoration(
-              hintText: 'دوّر باسم البطولة',
-              prefixIcon: const Icon(Icons.search),
-              counterText: '',
-              isDense: true,
-              suffixIcon: _query.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: 'مسح البحث',
-                      icon: const Icon(Icons.clear),
-                      onPressed: () {
-                        _searchController.clear();
-                        setState(() => _query = '');
-                      },
-                    ),
+          child: ListenableBuilder(
+            listenable: _searchController,
+            builder: (context, _) => TextField(
+              textDirection: inputDirectionOf(_searchController.text),
+              textAlign: TextAlign.left,
+              controller: _searchController,
+              maxLength: Tournament.maxNameLength,
+              textInputAction: TextInputAction.search,
+              onChanged: (value) => setState(() => _query = value),
+              decoration: InputDecoration(
+                hintText: 'دوّر باسم البطولة',
+                prefixIcon: const Icon(Icons.search),
+                counterText: '',
+                isDense: true,
+                suffixIcon: _query.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'مسح البحث',
+                        icon: const Icon(Icons.clear),
+                        onPressed: () {
+                          _searchController.clear();
+                          setState(() => _query = '');
+                        },
+                      ),
+              ),
             ),
           ),
         ),

@@ -48,16 +48,13 @@ String standingsShareText({
   String? finalWinnerId,
 }) {
   final lines = <String>['🏆 $tournamentName'];
-  if (finalWinnerId != null) {
-    lines.add('البطل: ${nameOf(finalWinnerId)} (كسب النهائي)');
-  } else if (finished && standings.isNotEmpty) {
-    final champions = standings.where((s) => s.position == 1).toList();
-    lines.add(
-      '${champions.length > 1 ? 'الأبطال' : 'البطل'}: '
-      '${champions.map((s) => nameOf(s.playerId)).join(' و')} '
-      '(${pointsLabel(champions.first.points)})',
-    );
-  }
+  final line = championLine(
+    finished: finished,
+    standings: standings,
+    nameOf: nameOf,
+    finalWinnerId: finalWinnerId,
+  );
+  if (line != null) lines.add(line);
   lines.add(
     finished
         ? 'الترتيب النهائي بعد ${matchesLabel(completedMatches)}:'
@@ -79,6 +76,31 @@ String standingsShareText({
   lines.add('');
   lines.add('LudoRank');
   return lines.join('\n');
+}
+
+/// "البطل: ..." for the shared text and picture, or null while there is
+/// no champion yet. Ties at the top name every champion.
+String? championLine({
+  required bool finished,
+  required List<TournamentStanding> standings,
+  required String Function(String playerId) nameOf,
+  String? finalWinnerId,
+}) {
+  final champions = tournamentChampionIds(
+    finished: finished,
+    standings: standings,
+    finalWinnerId: finalWinnerId,
+  );
+  if (champions.isEmpty) return null;
+  if (finalWinnerId != null) {
+    return 'البطل: ${nameOf(finalWinnerId)} (كسب النهائي)';
+  }
+  final points = standings
+      .firstWhere((s) => s.playerId == champions.first)
+      .points;
+  return '${champions.length > 1 ? 'الأبطال' : 'البطل'}: '
+      '${champions.map(nameOf).join(' و')} '
+      '(${pointsLabel(points)})';
 }
 
 Future<void> showShareResultsDialog(
@@ -261,9 +283,12 @@ class ResultsShareCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final championId =
-        finalWinnerId ??
-        (finished && standings.isNotEmpty ? standings.first.playerId : null);
+    final champion = championLine(
+      finished: finished,
+      standings: standings,
+      nameOf: nameOf,
+      finalWinnerId: finalWinnerId,
+    );
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Container(
@@ -290,12 +315,10 @@ class ResultsShareCard extends StatelessWidget {
                   fontWeight: FontWeight.w900,
                 ),
               ),
-              if (championId != null) ...[
+              if (champion != null) ...[
                 const SizedBox(height: 4),
                 Text(
-                  finalWinnerId != null
-                      ? 'البطل: ${nameOf(championId)} (كسب النهائي)'
-                      : 'البطل: ${nameOf(championId)}',
+                  champion,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     color: _gold,

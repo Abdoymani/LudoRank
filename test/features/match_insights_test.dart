@@ -288,6 +288,77 @@ void main() {
       expect(running, contains('الترتيب بعد'));
     });
 
+    test('the text and the picture name the same champions', () {
+      String name(String id) => id;
+      // Two players share first place: both are champions, everywhere.
+      final tied = [
+        standing('a', 1, 9, 2),
+        standing('b', 1, 9, 2),
+        standing('c', 3, 4, 0),
+      ];
+      expect(tournamentChampionIds(finished: true, standings: tied), [
+        'a',
+        'b',
+      ]);
+      final line = championLine(finished: true, standings: tied, nameOf: name);
+      expect(line, startsWith('الأبطال: a وb'));
+      expect(
+        standingsShareText(
+          tournamentName: 'كأس',
+          finished: true,
+          completedMatches: 3,
+          standings: tied,
+          nameOf: name,
+        ),
+        contains(line),
+      );
+
+      // The final's winner beats the standings; no champion while running.
+      expect(
+        championLine(
+          finished: false,
+          standings: tied,
+          nameOf: name,
+          finalWinnerId: 'c',
+        ),
+        'البطل: c (كسب النهائي)',
+      );
+      expect(
+        championLine(finished: false, standings: tied, nameOf: name),
+        isNull,
+      );
+
+      // Nobody played: no champion even in a finished tournament.
+      final empty = [
+        const TournamentStanding(
+          playerId: 'a',
+          points: 0,
+          matchesPlayed: 0,
+          wins: 0,
+          bestRank: null,
+          position: 1,
+        ),
+      ];
+      expect(tournamentChampionIds(finished: true, standings: empty), isEmpty);
+    });
+
+    testWidgets('the share card names every tied champion', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Center(
+            child: ResultsShareCard(
+              tournamentName: 'كأس',
+              finished: true,
+              completedMatches: 3,
+              standings: [standing('a', 1, 9, 2), standing('b', 1, 9, 2)],
+              nameOf: (id) => id,
+            ),
+          ),
+        ),
+      );
+      expect(find.textContaining('الأبطال: a وb'), findsOneWidget);
+    });
+
     testWidgets('the tournament page shares the standings as text', (
       tester,
     ) async {
@@ -330,7 +401,7 @@ void main() {
           ),
         ),
       );
-      expect(find.text('البطل: a'), findsOneWidget);
+      expect(find.textContaining('البطل: a'), findsOneWidget);
       final boundary =
           key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
       final bytes = await tester.runAsync(() async {

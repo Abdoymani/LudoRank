@@ -4,7 +4,7 @@ import 'package:ludo_rank/core/database/database.dart';
 import 'package:ludo_rank/core/database/tables/matches_table.dart';
 import 'package:ludo_rank/core/database/tables/players_table.dart';
 import 'package:ludo_rank/core/database/tables/tournaments_table.dart';
-import 'package:ludo_rank/features/players/domain/bot_players.dart';
+import 'package:ludo_rank/features/players/data/data_sources/local/bot_filters.dart';
 
 part 'home_dao.g.dart';
 
@@ -15,7 +15,7 @@ class HomeDao extends DatabaseAccessor<AppDatabase> with _$HomeDaoMixin {
   Future<int> getPlayersCount() async {
     final query = selectOnly(players)
       ..addColumns([players.id.count()])
-      ..where(players.id.like('${BotPlayers.idPrefix}%').not());
+      ..where(players.id.isNotBot);
 
     final row = await query.getSingle();
 

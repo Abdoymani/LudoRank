@@ -1378,16 +1378,20 @@ class _RenameTournamentDialogState extends State<_RenameTournamentDialog> {
       ),
       content: Form(
         key: _formKey,
-        child: TextFormField(
-          textDirection: TextDirection.rtl,
-          textAlign: TextAlign.left,
-          controller: _controller,
-          autofocus: true,
-          maxLength: Tournament.maxNameLength,
-          decoration: const InputDecoration(labelText: 'اسم البطولة'),
-          onFieldSubmitted: (_) => _save(),
-          validator: (value) =>
-              value == null || value.trim().isEmpty ? 'اكتب اسم البطولة' : null,
+        child: ListenableBuilder(
+          listenable: _controller,
+          builder: (context, _) => TextFormField(
+            textDirection: inputDirectionOf(_controller.text),
+            textAlign: TextAlign.left,
+            controller: _controller,
+            autofocus: true,
+            maxLength: Tournament.maxNameLength,
+            decoration: const InputDecoration(labelText: 'اسم البطولة'),
+            onFieldSubmitted: (_) => _save(),
+            validator: (value) => value == null || value.trim().isEmpty
+                ? 'اكتب اسم البطولة'
+                : null,
+          ),
         ),
       ),
       actions: [
