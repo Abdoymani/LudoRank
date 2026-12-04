@@ -72,10 +72,6 @@ class PlayerDao extends DatabaseAccessor<AppDatabase> with _$PlayerDaoMixin {
     return update(players).replace(player);
   }
 
-  Future<int> deletePlayer(String id) {
-    return (delete(players)..where((tbl) => tbl.id.equals(id))).go();
-  }
-
   //
   Future<int> getPlayersCount() async {
     final query = selectOnly(players)

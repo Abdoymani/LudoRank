@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:ludo_rank/core/database/database.dart' as db;
 import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
 import 'package:ludo_rank/features/tournaments/domain/entities/tournament.dart';
+import 'package:ludo_rank/core/database/status_values.dart';
 
 class TournamentModel extends Tournament {
   const TournamentModel({
@@ -29,11 +30,8 @@ class TournamentModel extends Tournament {
   /// Unknown stored values become [TournamentStatus.unknown] instead of
   /// crashing the screen.
   static TournamentStatus parseStatus(String value) {
-    for (final status in TournamentStatus.values) {
-      if (status != TournamentStatus.unknown && status.name == value) {
-        return status;
-      }
-    }
+    final status = TournamentStatusDb.parse(value);
+    if (status != TournamentStatus.unknown) return status;
     debugPrint('Unknown tournament status "$value"; shown as unknown.');
     return TournamentStatus.unknown;
   }
@@ -61,7 +59,7 @@ class TournamentModel extends Tournament {
     return db.TournamentsCompanion(
       id: Value(id),
       name: Value(name),
-      status: Value(status.name),
+      status: Value(status.dbValue),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
       gameModes: Value(GameModeSet.encode(gameModes)),

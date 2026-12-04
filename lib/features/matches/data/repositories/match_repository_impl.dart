@@ -45,9 +45,4 @@ class MatchRepositoryImpl implements MatchRepository {
 
     await dao.updateMatch(model.toCompanion());
   }
-
-  @override
-  Future<void> delete(String id) async {
-    await dao.deleteMatch(id);
-  }
 }

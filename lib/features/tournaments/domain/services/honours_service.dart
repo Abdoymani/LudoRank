@@ -6,6 +6,9 @@ import 'package:ludo_rank/features/matches/domain/entities/match.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
 import 'package:ludo_rank/features/players/domain/bot_players.dart';
 import 'package:ludo_rank/features/tournaments/domain/services/tournament_standings_calculator.dart';
+import 'package:ludo_rank/core/database/status_values.dart';
+import 'package:ludo_rank/features/tournaments/domain/entities/tournament.dart'
+    show TournamentStatus;
 
 /// A finished tournament and who won it.
 class TournamentTitle {
@@ -112,7 +115,8 @@ class HonoursService {
     final tournaments = await _db
         .customSelect(
           'SELECT id, name FROM tournaments '
-          "WHERE status = 'finished' ORDER BY updated_at DESC",
+          "WHERE status = '${TournamentStatus.finished.dbValue}' "
+          'ORDER BY updated_at DESC',
           readsFrom: {_db.tournaments},
         )
         .get();
@@ -123,7 +127,7 @@ class HonoursService {
           'SELECT tp.tournament_id AS t, tp.player_id AS p '
           'FROM tournament_players tp '
           "JOIN tournaments t ON t.id = tp.tournament_id "
-          "WHERE t.status = 'finished'",
+          "WHERE t.status = '${TournamentStatus.finished.dbValue}'",
           readsFrom: {_db.tournamentPlayers, _db.tournaments},
         )
         .get();
@@ -143,7 +147,8 @@ class HonoursService {
           'FROM match_players mp '
           'JOIN matches m ON m.id = mp.match_id '
           'JOIN tournaments t ON t.id = m.tournament_id '
-          "WHERE m.status = 'finished' AND t.status = 'finished'",
+          "WHERE m.status = '${MatchStatus.finished.dbValue}' "
+          "AND t.status = '${TournamentStatus.finished.dbValue}'",
           readsFrom: {_db.matchPlayers, _db.matches, _db.tournaments},
         )
         .get();

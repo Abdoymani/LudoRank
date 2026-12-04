@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import 'package:ludo_rank/core/database/database.dart';
 import 'package:ludo_rank/core/database/tables/tournaments_table.dart';
+import 'package:ludo_rank/core/database/status_values.dart';
 
 part 'tournament_dao.g.dart';
 
@@ -28,7 +29,7 @@ class TournamentDao extends DatabaseAccessor<AppDatabase>
       '(SELECT COUNT(*) FROM tournament_players tp '
       'WHERE tp.tournament_id = t.id) AS players, '
       '(SELECT COUNT(*) FROM matches m '
-      "WHERE m.tournament_id = t.id AND m.status != 'cancelled') AS matches "
+      'WHERE m.tournament_id = t.id AND ${countedMatchSql()}) AS matches '
       'FROM tournaments t',
       readsFrom: {tournaments},
     ).get();

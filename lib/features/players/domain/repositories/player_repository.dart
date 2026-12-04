@@ -10,8 +10,6 @@ abstract class PlayerRepository {
 
   Future<void> updatePlayer(Player player);
 
-  Future<void> deletePlayer(String id);
-
   /// Matches, wins and points of every player over finished matches,
   /// by player id. Players without a finished match are left out.
   Future<Map<String, PlayerStats>> getPlayerStats() async => const {};

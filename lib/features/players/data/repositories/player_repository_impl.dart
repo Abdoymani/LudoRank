@@ -83,11 +83,6 @@ class PlayerRepositoryImpl implements PlayerRepository {
     }
   }
 
-  @override
-  Future<void> deletePlayer(String id) async {
-    await dao.deletePlayer(id);
-  }
-
   static bool _isNameClash(SqliteException e) {
     return e.extendedResultCode == 2067 && // SQLITE_CONSTRAINT_UNIQUE
         (e.message.contains('players.name') ||

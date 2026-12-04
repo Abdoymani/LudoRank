@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ludo_rank/core/database/database.dart';
@@ -308,5 +309,30 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('confirm-restore')));
     await tester.pumpAndSettle();
     expect(restorer.applied, 1);
+  });
+
+  testWidgets('a computer with no weekly copies hides the weekly section', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      await openSheet(tester);
+      expect(find.text('نسخ أسبوعية على الموبايل'), findsNothing);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('a computer still lists weekly copies it already has', (
+    tester,
+  ) async {
+    restorer.weekly = [File('/data/backups/weekly-20261129190000.db')];
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    try {
+      await openSheet(tester);
+      expect(find.text('نسخ أسبوعية على الموبايل'), findsOneWidget);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 }

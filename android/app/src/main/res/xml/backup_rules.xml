@@ -11,4 +11,6 @@
          which could push the app over Auto Backup's 25 MB limit (then
          nothing is backed up). Restore uses the main database. -->
     <exclude domain="root" path="app_flutter/backups/" />
+    <!-- A restore's temporary staging copy (application support folder). -->
+    <exclude domain="file" path="restore/" />
 </full-backup-content>

@@ -6,6 +6,8 @@ import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
 import 'package:ludo_rank/features/tournaments/data/models/tournament_model.dart';
 import 'package:ludo_rank/features/tournaments/domain/entities/tournament.dart';
 import 'package:ludo_rank/features/tournaments/domain/services/tournament_lifecycle_service.dart';
+import 'package:ludo_rank/core/database/status_values.dart';
+import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
 
 /// What the organiser may still change in a tournament.
 class TournamentPermissions {
@@ -68,7 +70,9 @@ class TournamentManagementService {
               ..addColumns([count])
               ..where(
                 _db.matches.tournamentId.equals(tournamentId) &
-                    _db.matches.status.equals('cancelled').not(),
+                    _db.matches.status
+                        .equals(MatchStatus.cancelled.dbValue)
+                        .not(),
               ))
             .getSingle();
     return row.read(count) ?? 0;
@@ -161,11 +165,14 @@ class TournamentManagementService {
       await (_db.update(_db.matches)..where(
             (m) =>
                 m.tournamentId.equals(tournamentId) &
-                m.status.isIn(const ['pending', 'playing']),
+                m.status.isIn([
+                  MatchStatus.pending.dbValue,
+                  MatchStatus.playing.dbValue,
+                ]),
           ))
           .write(
             MatchesCompanion(
-              status: const Value('cancelled'),
+              status: Value(MatchStatus.cancelled.dbValue),
               gameStateJson: const Value(null),
               updatedAt: Value(now),
             ),
@@ -217,7 +224,7 @@ class TournamentManagementService {
         .customSelect(
           'SELECT DISTINCT mp.player_id AS id FROM match_players mp '
           'JOIN matches m ON m.id = mp.match_id '
-          "WHERE m.tournament_id = ? AND m.status != 'cancelled'",
+          'WHERE m.tournament_id = ? AND ${countedMatchSql()}',
           variables: [Variable<String>(tournamentId)],
           readsFrom: {_db.matchPlayers, _db.matches},
         )
@@ -254,7 +261,7 @@ class TournamentManagementService {
         .customSelect(
           'SELECT DISTINCT mp.player_id AS id FROM match_players mp '
           'JOIN matches m ON m.id = mp.match_id '
-          "WHERE m.status != 'cancelled'",
+          'WHERE ${countedMatchSql()}',
           readsFrom: {_db.matchPlayers, _db.matches},
         )
         .get();

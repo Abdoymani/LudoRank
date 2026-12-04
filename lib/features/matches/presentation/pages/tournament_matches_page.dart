@@ -1,13 +1,14 @@
 import 'package:ludo_rank/core/errors/user_message.dart';
 import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 import 'package:flutter/material.dart';
+import 'package:ludo_rank/features/matches/presentation/widgets/cancel_match_dialog.dart';
 import 'package:ludo_rank/core/audio/game_sound.dart';
 import 'package:ludo_rank/core/audio/ui_sounds.dart';
 
 import 'package:ludo_rank/shared/widgets/app_ui.dart';
 import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
 
-import 'package:ludo_rank/features/matches/domain/Use-cases/cancel_match.dart';
+import 'package:ludo_rank/features/matches/domain/use_cases/cancel_match.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match_summary.dart';
 import 'package:ludo_rank/features/matches/domain/repositories/match_record_repository.dart';
@@ -144,45 +145,12 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
   }
 
   Future<void> _cancelMatch(Match match) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(
-          'إلغاء ${_matchTitle(match)}؟',
-          textDirection: TextDirection.rtl,
-          textAlign: TextAlign.left,
-        ),
-        content: const Text(
-          'المباراة دي مش هتتحسب في ترتيب البطولة، '
-          'ومش هتقدر تكمّلها بعد ما تتلغي.',
-          textDirection: TextDirection.rtl,
-          textAlign: TextAlign.left,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text(
-              'رجوع',
-              textDirection: TextDirection.rtl,
-              textAlign: TextAlign.left,
-            ),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(dialogContext).colorScheme.error,
-            ),
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text(
-              'إلغاء المباراة',
-              textDirection: TextDirection.rtl,
-              textAlign: TextAlign.left,
-            ),
-          ),
-        ],
-      ),
+    final confirmed = await confirmCancelMatch(
+      context,
+      title: 'إلغاء ${_matchTitle(match)}؟',
     );
 
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
 
     try {
       await sl<CancelMatch>()(match.id);
@@ -208,9 +176,9 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
         ..showSnackBar(
           SnackBar(
             content: Text(
-              userMessage(e, 'حصلت مشكلة في إلغاء المباراة، جرّب تاني.'),
+              userMessage(e, cancelMatchFailedMessage),
               textDirection: textDirectionOf(
-                userMessage(e, 'حصلت مشكلة في إلغاء المباراة، جرّب تاني.'),
+                userMessage(e, cancelMatchFailedMessage),
               ),
               textAlign: TextAlign.left,
             ),

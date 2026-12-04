@@ -5,6 +5,10 @@ import 'package:ludo_rank/core/database/tables/matches_table.dart';
 import 'package:ludo_rank/core/database/tables/players_table.dart';
 import 'package:ludo_rank/core/database/tables/tournaments_table.dart';
 import 'package:ludo_rank/features/players/data/data_sources/local/bot_filters.dart';
+import 'package:ludo_rank/core/database/status_values.dart';
+import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
+import 'package:ludo_rank/features/tournaments/domain/entities/tournament.dart'
+    show TournamentStatus;
 
 part 'home_dao.g.dart';
 
@@ -33,7 +37,7 @@ class HomeDao extends DatabaseAccessor<AppDatabase> with _$HomeDaoMixin {
   Future<int> getMatchesCount() async {
     final query = selectOnly(matches)
       ..addColumns([matches.id.count()])
-      ..where(matches.status.equals('cancelled').not());
+      ..where(matches.status.equals(MatchStatus.cancelled.dbValue).not());
 
     final row = await query.getSingle();
 
@@ -43,7 +47,7 @@ class HomeDao extends DatabaseAccessor<AppDatabase> with _$HomeDaoMixin {
   Future<int> getFinishedTournamentsCount() async {
     final query = selectOnly(tournaments)
       ..addColumns([tournaments.id.count()])
-      ..where(tournaments.status.equals('finished'));
+      ..where(tournaments.status.equals(TournamentStatus.finished.dbValue));
 
     final row = await query.getSingle();
 
@@ -55,7 +59,9 @@ class HomeDao extends DatabaseAccessor<AppDatabase> with _$HomeDaoMixin {
   Future<Tournament?> getLastTournament() {
     return (select(tournaments)
           ..orderBy([
-            (tbl) => OrderingTerm.desc(tbl.status.equals('running')),
+            (tbl) => OrderingTerm.desc(
+              tbl.status.equals(TournamentStatus.running.dbValue),
+            ),
             (tbl) => OrderingTerm.desc(tbl.createdAt),
             (tbl) => OrderingTerm.desc(tbl.rowId),
           ])
@@ -69,7 +75,7 @@ class HomeDao extends DatabaseAccessor<AppDatabase> with _$HomeDaoMixin {
       '(SELECT COUNT(*) FROM tournament_players WHERE tournament_id = ?1) '
       'AS players, '
       '(SELECT COUNT(*) FROM matches WHERE tournament_id = ?1 '
-      "AND status != 'cancelled') AS matches",
+      "AND status != '${MatchStatus.cancelled.dbValue}') AS matches",
       variables: [Variable.withString(id)],
     ).getSingle();
 

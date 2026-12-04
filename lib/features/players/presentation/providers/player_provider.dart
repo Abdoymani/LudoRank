@@ -146,31 +146,6 @@ class PlayerProvider extends ChangeNotifier {
   }
 
   // ============================================================
-  // Delete Player
-  // ============================================================
-
-  Future<void> deletePlayer(String id) async {
-    try {
-      _isLoading = true;
-      _error = null;
-
-      notifyListeners();
-
-      await repository.deletePlayer(id);
-
-      await loadPlayers();
-    } catch (e) {
-      _error = userMessage(e, 'حصلت مشكلة في مسح اللاعب، جرّب تاني.');
-
-      _isLoading = false;
-
-      notifyListeners();
-
-      rethrow;
-    }
-  }
-
-  // ============================================================
   // Error
   // ============================================================
 

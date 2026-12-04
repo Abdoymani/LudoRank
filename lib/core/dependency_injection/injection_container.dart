@@ -7,7 +7,7 @@ import 'package:ludo_rank/core/transactions/transaction_runner.dart';
 import 'package:get_it/get_it.dart';
 import 'package:ludo_rank/core/audio/sound_controller.dart';
 import 'package:ludo_rank/core/settings/app_settings.dart';
-import 'package:ludo_rank/features/matches/domain/Use-cases/cancel_match.dart';
+import 'package:ludo_rank/features/matches/domain/use_cases/cancel_match.dart';
 import 'package:ludo_rank/features/tournaments/domain/services/tournament_lifecycle_service.dart';
 import 'package:ludo_rank/features/tournaments/domain/services/tournament_management_service.dart';
 
@@ -58,7 +58,7 @@ import 'package:ludo_rank/features/matches/data/data_sources/local/match_dao.dar
 import 'package:ludo_rank/features/matches/data/repositories/match_repository_impl.dart';
 import 'package:ludo_rank/features/matches/domain/repositories/match_repository.dart';
 import 'package:ludo_rank/features/matches/presentation/providers/match_provider.dart';
-import 'package:ludo_rank/features/matches/domain/Use-cases/create_match.dart';
+import 'package:ludo_rank/features/matches/domain/use_cases/create_match.dart';
 // Standings
 import 'package:ludo_rank/features/tournaments/domain/services/tournament_standings_calculator.dart';
 import 'package:ludo_rank/features/tournaments/domain/services/tournament_standings_service.dart';

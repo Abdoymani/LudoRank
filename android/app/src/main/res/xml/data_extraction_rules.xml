@@ -7,10 +7,12 @@
         <exclude domain="root" path="app_flutter/ludorank.db-wal" />
         <exclude domain="root" path="app_flutter/ludorank.db-shm" />
         <exclude domain="root" path="app_flutter/backups/" />
+        <exclude domain="file" path="restore/" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="root" path="app_flutter/ludorank.db-wal" />
         <exclude domain="root" path="app_flutter/ludorank.db-shm" />
         <exclude domain="root" path="app_flutter/backups/" />
+        <exclude domain="file" path="restore/" />
     </device-transfer>
 </data-extraction-rules>

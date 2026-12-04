@@ -3,6 +3,9 @@ import 'package:drift/drift.dart';
 
 import 'package:ludo_rank/core/database/database.dart';
 import 'package:ludo_rank/core/database/tables/tournament_players_table.dart';
+import 'package:ludo_rank/core/database/status_values.dart';
+import 'package:ludo_rank/features/tournaments/domain/entities/tournament.dart'
+    show TournamentStatus;
 
 part 'tournament_player_dao.g.dart';
 
@@ -28,7 +31,11 @@ class TournamentPlayerDao extends DatabaseAccessor<AppDatabase>
   /// Tournament statuses that still accept new players. A running
   /// tournament does (players may join mid-tournament); finished,
   /// cancelled or unreadable ones do not.
-  static const openStatuses = {'draft', 'ready', 'running'};
+  static final openStatuses = {
+    TournamentStatus.draft.dbValue,
+    TournamentStatus.ready.dbValue,
+    TournamentStatus.running.dbValue,
+  };
 
   /// إضافة لاعب للبطولة
   Future<void> insertTournamentPlayer(TournamentPlayersCompanion player) {
@@ -66,7 +73,7 @@ class TournamentPlayerDao extends DatabaseAccessor<AppDatabase>
     final status = row.read<String>('status');
     if (!openStatuses.contains(status)) {
       throw UserFacingError(
-        status == 'finished'
+        status == TournamentStatus.finished.dbValue
             ? 'البطولة خلصت، مينفعش تزوّد لاعبين.'
             : 'البطولة مقفولة، مينفعش تزوّد لاعبين.',
       );
