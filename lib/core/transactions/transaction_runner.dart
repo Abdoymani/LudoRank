@@ -1,5 +1,3 @@
-import 'package:ludo_rank/core/database/database.dart';
-
 /// Runs several repository calls as one unit: either all of them are
 /// saved, or none of them.
 ///
@@ -15,18 +13,4 @@ class NoTransactionRunner implements TransactionRunner {
 
   @override
   Future<T> run<T>(Future<T> Function() action) => action();
-}
-
-/// Drift implementation. Every DAO call made inside [action] (from any
-/// repository that uses the same [AppDatabase]) joins this transaction,
-/// and nested `transaction()` calls become savepoints.
-class DriftTransactionRunner implements TransactionRunner {
-  final AppDatabase database;
-
-  const DriftTransactionRunner(this.database);
-
-  @override
-  Future<T> run<T>(Future<T> Function() action) {
-    return database.transaction(action);
-  }
 }

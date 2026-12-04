@@ -1,9 +1,14 @@
-import 'package:ludo_rank/features/players/data/bot_player_store.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:ludo_rank/features/players/data/repositories/bot_player_repository_impl.dart';
+import 'package:ludo_rank/features/players/data/services/player_insights_service_impl.dart';
+import 'package:ludo_rank/features/tournaments/data/services/honours_service_impl.dart';
+import 'package:ludo_rank/features/tournaments/data/services/tournament_management_service_impl.dart';
+import 'package:ludo_rank/features/players/domain/repositories/bot_player_repository.dart';
 import 'package:ludo_rank/features/players/domain/services/player_insights_service.dart';
 import 'dart:async';
 import 'dart:io';
 
-import 'package:ludo_rank/core/transactions/transaction_runner.dart';
+import 'package:ludo_rank/core/database/drift_transaction_runner.dart';
 import 'package:get_it/get_it.dart';
 import 'package:ludo_rank/core/audio/sound_controller.dart';
 import 'package:ludo_rank/core/settings/app_settings.dart';
@@ -108,17 +113,19 @@ Future<void> initDependencies({
   );
 
   sl.registerLazySingleton<HonoursService>(
-    () => HonoursService(sl<AppDatabase>()),
+    () => HonoursServiceImpl(sl<AppDatabase>()),
   );
   sl.registerLazySingleton<PlayerInsightsService>(
-    () =>
-        PlayerInsightsService(sl<AppDatabase>(), honours: sl<HonoursService>()),
+    () => PlayerInsightsServiceImpl(
+      sl<AppDatabase>(),
+      honours: sl<HonoursService>(),
+    ),
   );
-  sl.registerLazySingleton<BotPlayerStore>(
-    () => BotPlayerStore(sl<AppDatabase>()),
+  sl.registerLazySingleton<BotPlayerRepository>(
+    () => BotPlayerRepositoryImpl(sl<AppDatabase>()),
   );
   sl.registerLazySingleton<TournamentManagementService>(
-    () => TournamentManagementService(sl<AppDatabase>()),
+    () => TournamentManagementServiceImpl(sl<AppDatabase>()),
   );
 
   // UseCase
@@ -195,6 +202,7 @@ Future<void> initDependencies({
       matchPlayerRepository: sl<MatchPlayerRepository>(),
       gameStateRepository: sl<MatchGameStateRepository>(),
       transactionRunner: DriftTransactionRunner(sl<AppDatabase>()),
+      log: debugPrint,
     ),
   );
 

@@ -1,6 +1,6 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ludo_rank/core/transactions/transaction_runner.dart';
+import 'package:ludo_rank/core/database/drift_transaction_runner.dart';
 import 'package:ludo_rank/core/database/database.dart' as db;
 import 'package:ludo_rank/features/match_players/data/repositories/match_player_repository_impl.dart';
 import 'package:ludo_rank/features/match_players/domain/entities/match_player.dart';

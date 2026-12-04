@@ -6,7 +6,7 @@ import 'package:ludo_rank/core/database/database.dart'
     show MatchPlayerStatsCompanion;
 import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
-import 'package:ludo_rank/features/players/data/bot_player_store.dart';
+import 'package:ludo_rank/features/players/domain/repositories/bot_player_repository.dart';
 import 'package:ludo_rank/features/players/domain/services/player_insights_service.dart';
 import 'package:ludo_rank/features/players/presentation/pages/players_page.dart';
 import 'package:ludo_rank/features/tournaments/domain/entities/tournament.dart';
@@ -28,7 +28,7 @@ void main() {
     ali = await app.addPlayer('علي');
     mona = await app.addPlayer('منى');
     sara = await app.addPlayer('سارة');
-    await sl<BotPlayerStore>().ensure(1);
+    await sl<BotPlayerRepository>().ensure(1);
     final everyone = [ali, mona, sara];
     t1 = await app.addTournament(
       'كأس الشتاء',
@@ -95,7 +95,7 @@ void main() {
     final a = await app.addPlayer('أحمد');
     final b = await app.addPlayer('بسمة');
     final c = await app.addPlayer('كريم');
-    await sl<BotPlayerStore>().ensure(1);
+    await sl<BotPlayerRepository>().ensure(1);
     final t = await app.addTournament(
       'كأس الكمبيوتر',
       status: TournamentStatus.finished,

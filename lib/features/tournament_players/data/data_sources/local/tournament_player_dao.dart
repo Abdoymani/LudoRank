@@ -31,11 +31,11 @@ class TournamentPlayerDao extends DatabaseAccessor<AppDatabase>
   /// Tournament statuses that still accept new players. A running
   /// tournament does (players may join mid-tournament); finished,
   /// cancelled or unreadable ones do not.
-  static final openStatuses = {
+  static final openStatuses = Set<String>.unmodifiable({
     TournamentStatus.draft.dbValue,
     TournamentStatus.ready.dbValue,
     TournamentStatus.running.dbValue,
-  };
+  });
 
   /// إضافة لاعب للبطولة
   Future<void> insertTournamentPlayer(TournamentPlayersCompanion player) {

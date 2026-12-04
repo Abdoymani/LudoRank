@@ -24,7 +24,7 @@ import 'package:ludo_rank/features/matches/presentation/widgets/seat_order_dialo
 import 'package:ludo_rank/features/ludo_game/presentation/pages/match_game_page.dart';
 import 'package:ludo_rank/features/tournament_players/presentation/providers/tournament_player_provider.dart';
 import 'package:ludo_rank/features/tournaments/domain/repositories/tournament_repository.dart';
-import 'package:ludo_rank/features/players/data/bot_player_store.dart';
+import 'package:ludo_rank/features/players/domain/repositories/bot_player_repository.dart';
 import 'package:ludo_rank/features/players/domain/bot_players.dart';
 import 'package:ludo_rank/features/players/presentation/providers/player_provider.dart';
 import 'package:ludo_rank/shared/widgets/app_scaffold.dart';
@@ -326,7 +326,7 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
         isFinal: _isFinal,
       );
 
-      await sl<BotPlayerStore>().ensure(_botCount);
+      await sl<BotPlayerRepository>().ensure(_botCount);
       await playerProvider.loadPlayers();
 
       final playerNames = <String, String>{

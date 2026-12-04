@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ludo_rank/features/players/data/data_sources/local/bot_player_sql.dart';
 
 import 'package:ludo_rank/core/database/status_values.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
@@ -48,5 +49,14 @@ void main() {
   test('a counted match is one that was not cancelled', () {
     expect(countedMatchSql(), "m.status != 'cancelled'");
     expect(countedMatchSql('x'), "x.status != 'cancelled'");
+  });
+
+  test('a record match is finished and has no computer player', () {
+    // The exact SQL the queries used before it moved to the data layer.
+    expect(
+      BotPlayerSql.recordMatch,
+      "m.status = 'finished' AND NOT EXISTS (SELECT 1 FROM match_players bp "
+      "WHERE bp.match_id = m.id AND bp.player_id LIKE 'bot-%')",
+    );
   });
 }

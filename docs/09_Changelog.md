@@ -4,11 +4,25 @@
 
 ---
 
+## 2026-12-04: فصل الطبقات (المرحلة 4)
+
+من غير أي تغيير في السلوك ولا في الـ SQL. الهدف إن طبقة `domain` تبقى Dart صافي: ما تعرفش Drift ولا Flutter ولا طبقة `data`.
+
+- `DriftTransactionRunner` اتنقل لـ `core/database/drift_transaction_runner.dart`. `core/transactions/transaction_runner.dart` فضل فيه الواجهة بس.
+- محرك اللعبة بياخد `@visibleForTesting` من `package:meta` بدل Flutter، و`MatchGameService` بقى بياخد `log` في الـ constructor (التطبيق بيبعت `debugPrint`، فالطباعة زي ما هي).
+- `HonoursService` و`PlayerInsightsService` و`TournamentManagementService` بقوا واجهات في `domain` جنب الكلاسات الصافية (`HonoursBoard`، `PlayerInsights`، `TournamentPermissions`...)، والكود اللي بيقرا قاعدة البيانات زي ما هو في `data/services/*_impl.dart`. الشاشات ما اتغيرش فيها حاجة.
+- SQL الكمبيوتر (`recordMatch` و`noBotInMatch`) اتنقل من `bot_players.dart` لـ `players/data/data_sources/local/bot_player_sql.dart`، وبقى بياخد `MatchStatus.finished.dbValue` (اختبار بيثبّت النص). `BotPlayers` في domain فضل فيه الدوال الصافية بس.
+- واجهة `BotPlayerRepository` في domain، وتنفيذها `BotPlayerRepositoryImpl` (كان `BotPlayerStore`)، فشاشة إنشاء المباراة ما بقتش بتستورد من data.
+- ملاحظات مراجعة المرحلة 3: عدد المباريات في كارت البطولة (`home_dao.dart`) بقى بـ `countedMatchSql`، و`openStatuses` بقت مجموعة ما تتغيرش، وصفوف قرارات المرحلة 2 اتضافت في 08. `MatchDao.deleteMatch` (اللي بقى بيمسح الإحصائيات) مستخدم في الاختبارات بس، والمباراة المنتهية (اللي ليها إحصائيات) ما بتتمسحش أصلاً.
+- 11: قاعدة الطبقات.
+
+---
+
 ## 2026-12-04: تنظيف من غير تغيير سلوك (المرحلة 3)
 
 - `matches/domain/Use-cases/` بقى `use_cases/` زي باقي الفولدرات.
 - رسالة تأكيد إلغاء المباراة بقت في مكان واحد (`cancel_match_dialog.dart`) بدل نسختين.
-- **قيم الحالات المتخزنة** بقت من `MatchStatus.x.dbValue` و`TournamentStatus.x.dbValue` (`core/database/status_values.dart`) بدل نصوص مكتوبة في 20 مكان. القيم نفسها ما اتغيرتش (اختبار بيثبّتها)، ونصوص الـ migrations القديمة فضلت زي ما هي. شرط "مباراة محسوبة" (`countedMatchSql`) في مكان واحد.
+- **قيم الحالات المتخزنة** بقت من `MatchStatus.x.dbValue` و`TournamentStatus.x.dbValue` (`core/database/status_values.dart`) بدل نصوص مكتوبة في 20 مكان (شرط مباريات الكمبيوتر اتأجل للمرحلة 4 لأنه بيتنقل). القيم نفسها ما اتغيرتش (اختبار بيثبّتها)، ونصوص الـ migrations القديمة فضلت زي ما هي. شرط "مباراة محسوبة" (`countedMatchSql`) في مكان واحد.
 - اتشال كود محدش بيستخدمه: `MatchProvider.deleteMatch` و`MatchRepository.delete`، و`PlayerProvider.deletePlayer` ومسح اللاعب من الـ repository والـ DAO (كان بيمسح صف اللاعب بس وكان هيفشل). `MatchDao.deleteMatch` بقى بيمسح الإحصائيات كمان.
 - الملفات الكبيرة: الـ widgets الصغيرة في `create_match_page.dart` اتنقلت لـ `create_match_widgets.dart`، والـ dialogs بتاعة صفحة البطولة لـ `tournament_details_dialogs.dart` (كـ `part` من غير أي تغيير)، و`DiceRollAnimation` و`RollNotice` لـ `roll_events.dart`. `match_game_provider.dart` فضل notifier واحد عن قصد، علشان إعادة رسم شاشة اللعب وتوقيت الكمبيوتر ما يتغيروش.
 - 11: قواعد الـ migration (تتعاد، والقيم القديمة ثابتة، وتحذير خطوة 5→6) و`dart format` قبل الـ commit.
@@ -17,7 +31,7 @@
 
 ## 2026-12-04: جاهزية الإصدار (المرحلة 2)
 
-- **اسم التطبيق** "Ludo Rank" على Android (`AndroidManifest.xml`) وiOS (`CFBundleName`) بدل `ludo_rank`.
+- **اسم التطبيق** "Ludo Rank" على Android (`AndroidManifest.xml`) وiOS (`CFBundleName` و`CFBundleDisplayName`) بدل `ludo_rank`.
 - **رقم النسخة لوحده:** الـ CI بيبني بـ `--build-number=${{ github.run_number }}`، فكل APK من CI رقمه أكبر من اللي قبله وبيتسطّب كتحديث. الرقم اللي بيظهر (1.0.0) في `pubspec.yaml` وبيتغيّر باليد. نسخة مبنية على جهاز رقمها 1، فما تتسطّبش فوق نسخة CI (التوزيع من CI بس).
 - **نسخ Android التلقائي:** `allowBackup="true"` بقى مكتوب صريح، وفولدر `app_flutter/backups/` (نسخ الأمان والنسخ الأسبوعية) وفولدر الاسترجاع المؤقت `files/restore/` اتشالوا من النسخ لجوجل ومن النقل لموبايل جديد، علشان ما يعدّيش حد الـ 25MB.
 - **الأيقونة التكيفية (Android 8+):** صورة أمامية `assets/icons/app_icon_foreground.png` (الأيقونة نفسها بحواف ناعمة جوه المنطقة الآمنة) على صورة خلفية `assets/icons/app_icon_background.png` (نفس الأيقونة مغبّشة بالكحلي) علشان ما يبانش مربع غامق لما الموبايل يقص الأيقونة دايرة، بدل ما الاتنين كانوا بيشاوروا على ملف مش موجود. أيقونات iOS لسه بتاعة Flutter الافتراضية (`ios: false` في pubspec علشان المولّد ما يلمسهاش).

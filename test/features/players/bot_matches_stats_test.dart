@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
-import 'package:ludo_rank/features/players/data/bot_player_store.dart';
+import 'package:ludo_rank/features/players/domain/repositories/bot_player_repository.dart';
 import 'package:ludo_rank/features/players/domain/repositories/player_repository.dart';
 import 'package:ludo_rank/features/players/domain/services/player_insights_service.dart';
 import 'package:ludo_rank/features/tournament_players/domain/repositories/tournament_player_repository.dart';
@@ -25,7 +25,7 @@ void main() {
       createdAt: DateTime(2026, 12, 1),
       playerIds: [ali, mona],
     );
-    await sl<BotPlayerStore>().ensure(1);
+    await sl<BotPlayerRepository>().ensure(1);
     // علي beats منى, then beats the computer three times.
     await app.addMatch(t, playerIds: [ali, mona], status: MatchStatus.finished);
     for (var i = 0; i < 3; i++) {

@@ -75,7 +75,7 @@ class HomeDao extends DatabaseAccessor<AppDatabase> with _$HomeDaoMixin {
       '(SELECT COUNT(*) FROM tournament_players WHERE tournament_id = ?1) '
       'AS players, '
       '(SELECT COUNT(*) FROM matches WHERE tournament_id = ?1 '
-      "AND status != '${MatchStatus.cancelled.dbValue}') AS matches",
+      'AND ${countedMatchSql('matches')}) AS matches',
       variables: [Variable.withString(id)],
     ).getSingle();
 

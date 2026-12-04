@@ -3,7 +3,7 @@ import 'dart:math';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ludo_rank/core/database/database.dart' as db;
-import 'package:ludo_rank/core/transactions/transaction_runner.dart';
+import 'package:ludo_rank/core/database/drift_transaction_runner.dart';
 import 'package:ludo_rank/features/ludo_game/domain/entities/ludo_token.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/available_rolls.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/dice_roll.dart';

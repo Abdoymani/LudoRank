@@ -1,7 +1,6 @@
 import 'dart:math';
 import 'package:ludo_rank/features/tournaments/domain/services/tournament_lifecycle_service.dart';
 
-import 'package:flutter/foundation.dart';
 import 'package:ludo_rank/core/transactions/transaction_runner.dart';
 import 'package:ludo_rank/features/ludo_game/domain/entities/ludo_player.dart';
 import 'package:ludo_rank/features/ludo_game/domain/entities/ludo_token.dart';
@@ -62,6 +61,10 @@ class MatchGameService {
   /// final is finished.
   final TournamentLifecycleService? tournamentLifecycle;
 
+  /// Where non-fatal problems are reported. The app passes `debugPrint`;
+  /// tests can leave it out.
+  final void Function(String message) log;
+
   const MatchGameService({
     this.recordRepository,
     required this.matchRepository,
@@ -70,6 +73,7 @@ class MatchGameService {
     this.pointsCalculator = const MatchPointsCalculator(),
     required this.gameStateRepository,
     this.transactionRunner = const NoTransactionRunner(),
+    this.log = _ignoreLog,
   });
 
   /// Starts a match and returns its runtime session.
@@ -284,7 +288,7 @@ class MatchGameService {
     } catch (e) {
       // Only a safety net for a crash before the result is saved; the
       // result transaction below is what matters, so keep going.
-      debugPrint('Final snapshot was not saved for ${session.match.id}: $e');
+      log('Final snapshot was not saved for ${session.match.id}: $e');
     }
 
     return completeMatchFromResult(session: session, result: result);
@@ -659,3 +663,5 @@ class MatchGameService {
     }
   }
 }
+
+void _ignoreLog(String _) {}
