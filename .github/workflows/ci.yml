@@ -61,12 +61,50 @@ jobs:
           cache: true
 
       - run: flutter pub get
+
+      # Writes android/key.properties + the keystore from the repo secrets.
+      # Only iso-abdo/LudoRank holds the key. Forks, and PRs from forks, get
+      # no secrets: they build with the debug key and a warning (never hand
+      # those APKs out). In iso-abdo/LudoRank itself a missing secret fails
+      # the build, so a debug-signed APK is never mistaken for a release.
+      - name: Set up release signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          EVENT_NAME: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            if [ "$EVENT_NAME" = "pull_request" ] || [ "$REPO" != "iso-abdo/LudoRank" ]; then
+              echo "::warning::No signing secrets here: this APK is signed with the debug key. Do not hand it out."
+              exit 0
+            fi
+            echo "::error::ANDROID_KEYSTORE_BASE64 secret is not set"
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload-keystore.jks"
+          {
+            printf 'storeFile=%s\n' "$RUNNER_TEMP/upload-keystore.jks"
+            printf 'storePassword=%s\n' "$KEYSTORE_PASSWORD"
+            printf 'keyAlias=%s\n' "$KEY_ALIAS"
+            printf 'keyPassword=%s\n' "$KEY_PASSWORD"
+          } > android/key.properties
+
       # A release build (compiled ahead of time). A debug APK is ~80 MB and
       # runs the Dart code through the JIT, which feels laggy on a phone:
-      # test the game with this one. It is signed with the debug key (see
-      # android/app/build.gradle.kts) until a real signing key is set up.
+      # test the game with this one. It is signed with the release key (see
+      # the step above and android/app/build.gradle.kts).
       # One APK per CPU type: almost every phone takes the arm64 one.
       - run: flutter build apk --release --split-per-abi
+
+      # Prints the signing certificate: its SHA-256 must match the one from
+      # `keytool -list -v` on the upload keystore.
+      - name: Show APK signing certificate
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
 
       - uses: actions/upload-artifact@v4
         with:
