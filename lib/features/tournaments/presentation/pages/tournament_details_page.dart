@@ -1195,7 +1195,8 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
                   const SizedBox(height: 4),
                   Text(
                     'الترتيب بمجموع النقط. لو النقط متساوية: عدد المكسب، '
-                    'وبعدين أحسن مركز، وبعدين المواجهة المباشرة.',
+                    'وبعدين أحسن مركز، وبعدين المواجهة المباشرة. '
+                    'مباريات الكمبيوتر بتدّي نقط بس.',
                     style: Theme.of(context).textTheme.bodySmall,
                     textDirection: TextDirection.rtl,
                     textAlign: TextAlign.left,

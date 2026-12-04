@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -9,6 +8,7 @@ import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
 import 'package:ludo_rank/features/backup/data/data_export_service.dart';
 import 'package:ludo_rank/core/settings/app_settings.dart';
 import 'package:ludo_rank/features/backup/data/backup_restore_service.dart';
+import 'package:ludo_rank/features/backup/presentation/weekly_backup_platform.dart';
 import 'package:ludo_rank/features/backup/presentation/widgets/backup_sheet.dart';
 import 'package:ludo_rank/features/home/domain/entities/dashboard_summary.dart';
 import 'package:ludo_rank/features/home/presentation/match_resumer.dart';
@@ -24,12 +24,6 @@ import 'package:ludo_rank/features/tournaments/presentation/widgets/tournament_c
 import 'package:ludo_rank/shared/widgets/app_error_widget.dart';
 import 'package:ludo_rank/shared/widgets/app_loading.dart';
 import 'package:ludo_rank/shared/widgets/app_scaffold.dart';
-
-/// The weekly copy runs on Android and iOS only.
-bool get weeklyBackupSupported =>
-    !kIsWeb &&
-    (defaultTargetPlatform == TargetPlatform.android ||
-        defaultTargetPlatform == TargetPlatform.iOS);
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -50,9 +44,8 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
-  /// Saves the weekly copy on the phone when one is due. Phones only
-  /// (decision 08): on a computer the copies would fill the user's own
-  /// Documents folder without telling them.
+  /// Saves the weekly copy on the phone when one is due (phones only, see
+  /// [weeklyBackupSupported]).
   Future<void> _weeklyBackup() async {
     if (!weeklyBackupSupported) return;
     if (!sl.isRegistered<BackupRestoreService>()) return;

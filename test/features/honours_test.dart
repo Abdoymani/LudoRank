@@ -91,6 +91,30 @@ void main() {
     );
   });
 
+  test('a win against the computer does not decide the champion', () async {
+    final a = await app.addPlayer('أحمد');
+    final b = await app.addPlayer('بسمة');
+    final c = await app.addPlayer('كريم');
+    await sl<BotPlayerStore>().ensure(1);
+    final t = await app.addTournament(
+      'كأس الكمبيوتر',
+      status: TournamentStatus.finished,
+      createdAt: DateTime(2026),
+      playerIds: [a, b, c],
+    );
+    // أحمد: 2 points from beating the computer. بسمة: 2 points from a
+    // real win over كريم. Level on points; only بسمة's win counts.
+    await app.addMatch(
+      t,
+      playerIds: [a, 'bot-1'],
+      status: MatchStatus.finished,
+    );
+    await app.addMatch(t, playerIds: [b, c], status: MatchStatus.finished);
+
+    final titles = await sl<HonoursService>().titles();
+    expect(titles.single.championIds, [b]);
+  });
+
   test('the honours board leaves the computer out', () async {
     await seed();
     final board = await sl<HonoursService>().board();

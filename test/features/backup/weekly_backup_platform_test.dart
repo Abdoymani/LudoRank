@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:ludo_rank/features/home/presentation/pages/home_page.dart';
+import 'package:ludo_rank/features/backup/presentation/weekly_backup_platform.dart';
 
 void main() {
   tearDown(() => debugDefaultTargetPlatformOverride = null);

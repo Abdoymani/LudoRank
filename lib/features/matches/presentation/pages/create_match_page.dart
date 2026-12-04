@@ -55,7 +55,10 @@ class MatchSetup {
     return MatchSetup(
       playerIds: [for (final p in players) p.playerId],
       gameModeId: match.gameModeId,
-      limit: match.limit,
+      // One limit per match: an old match with both keeps its rounds.
+      limit: match.limit.isSingle
+          ? match.limit
+          : MatchLimit(rounds: match.limit.rounds),
     );
   }
 }
