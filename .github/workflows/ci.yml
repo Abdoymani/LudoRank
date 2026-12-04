@@ -97,7 +97,9 @@ jobs:
       # test the game with this one. It is signed with the release key (see
       # the step above and android/app/build.gradle.kts).
       # One APK per CPU type: almost every phone takes the arm64 one.
-      - run: flutter build apk --release --split-per-abi
+      # versionCode = the run number, so every CI build installs over the
+      # last one. The version people see (1.0.0) stays in pubspec.yaml.
+      - run: flutter build apk --release --split-per-abi --build-number=${{ github.run_number }}
 
       # Prints the signing certificate: its SHA-256 must match the one from
       # `keytool -list -v` on the upload keystore.

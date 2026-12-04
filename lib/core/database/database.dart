@@ -436,12 +436,7 @@ class AppDatabase extends _$AppDatabase {
 LazyDatabase _openConnection() {
   return LazyDatabase(() async {
     final dir = await getApplicationDocumentsDirectory();
-
-    debugPrint('Database Path = ${dir.path}');
-
     final file = File(p.join(dir.path, 'ludorank.db'));
-
-    debugPrint(file.path);
 
     // SQLite runs on its own isolate so saving the board after every roll
     // and move never blocks animation frames. WAL + synchronous=NORMAL keeps

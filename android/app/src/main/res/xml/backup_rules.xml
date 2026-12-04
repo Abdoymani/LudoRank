@@ -7,4 +7,8 @@
 <full-backup-content>
     <exclude domain="root" path="app_flutter/ludorank.db-wal" />
     <exclude domain="root" path="app_flutter/ludorank.db-shm" />
+    <!-- The app's own safety and weekly copies: up to 4 more databases,
+         which could push the app over Auto Backup's 25 MB limit (then
+         nothing is backed up). Restore uses the main database. -->
+    <exclude domain="root" path="app_flutter/backups/" />
 </full-backup-content>

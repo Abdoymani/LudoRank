@@ -71,8 +71,9 @@ flutter_launcher_icons:
 
   image_path: "assets/icons/LudoRank_icon_1024_optimized.png"
 
-  adaptive_icon_foreground: "assets/icons/app_icon.png"
-  adaptive_icon_background: "assets/icons/app_icon.png"
+  # Android 8+: the art inside the safe zone, on the icon's own navy.
+  adaptive_icon_foreground: "assets/icons/app_icon_foreground.png"
+  adaptive_icon_background: "#011544"
 
 
   # The "flutter_lints" package below contains a set of recommended lints to
