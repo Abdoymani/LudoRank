@@ -76,7 +76,7 @@ flutter_launcher_icons:
 
   # Android 8+: the art inside the safe zone, on the icon's own navy.
   adaptive_icon_foreground: "assets/icons/app_icon_foreground.png"
-  adaptive_icon_background: "assets/icons/app_icon_background.png"
+  adaptive_icon_background: "#011847"
 
 
   # The "flutter_lints" package below contains a set of recommended lints to
