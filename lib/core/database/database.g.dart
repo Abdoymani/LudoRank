@@ -637,6 +637,15 @@ class $TournamentsTable extends Tournaments
     requiredDuringInsert: false,
     defaultValue: const Constant('fast'),
   );
+  static const VerificationMeta _notesMeta = const VerificationMeta('notes');
+  @override
+  late final GeneratedColumn<String> notes = GeneratedColumn<String>(
+    'notes',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -645,6 +654,7 @@ class $TournamentsTable extends Tournaments
     createdAt,
     updatedAt,
     gameModes,
+    notes,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -701,6 +711,12 @@ class $TournamentsTable extends Tournaments
         gameModes.isAcceptableOrUnknown(data['game_modes']!, _gameModesMeta),
       );
     }
+    if (data.containsKey('notes')) {
+      context.handle(
+        _notesMeta,
+        notes.isAcceptableOrUnknown(data['notes']!, _notesMeta),
+      );
+    }
     return context;
   }
 
@@ -734,6 +750,10 @@ class $TournamentsTable extends Tournaments
         DriftSqlType.string,
         data['${effectivePrefix}game_modes'],
       )!,
+      notes: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}notes'],
+      ),
     );
   }
 
@@ -754,6 +774,9 @@ class Tournament extends DataClass implements Insertable<Tournament> {
   /// ("fast,hunter"). Added in schema 7; older tournaments are Fast.
   /// Declared last: ALTER TABLE ADD COLUMN appends it at the end.
   final String gameModes;
+
+  /// The organiser's free notes (schema 12). Null = none.
+  final String? notes;
   const Tournament({
     required this.id,
     required this.name,
@@ -761,6 +784,7 @@ class Tournament extends DataClass implements Insertable<Tournament> {
     required this.createdAt,
     required this.updatedAt,
     required this.gameModes,
+    this.notes,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -771,6 +795,9 @@ class Tournament extends DataClass implements Insertable<Tournament> {
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     map['game_modes'] = Variable<String>(gameModes);
+    if (!nullToAbsent || notes != null) {
+      map['notes'] = Variable<String>(notes);
+    }
     return map;
   }
 
@@ -782,6 +809,9 @@ class Tournament extends DataClass implements Insertable<Tournament> {
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
       gameModes: Value(gameModes),
+      notes: notes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(notes),
     );
   }
 
@@ -797,6 +827,7 @@ class Tournament extends DataClass implements Insertable<Tournament> {
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       gameModes: serializer.fromJson<String>(json['gameModes']),
+      notes: serializer.fromJson<String?>(json['notes']),
     );
   }
   @override
@@ -809,6 +840,7 @@ class Tournament extends DataClass implements Insertable<Tournament> {
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'gameModes': serializer.toJson<String>(gameModes),
+      'notes': serializer.toJson<String?>(notes),
     };
   }
 
@@ -819,6 +851,7 @@ class Tournament extends DataClass implements Insertable<Tournament> {
     DateTime? createdAt,
     DateTime? updatedAt,
     String? gameModes,
+    Value<String?> notes = const Value.absent(),
   }) => Tournament(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -826,6 +859,7 @@ class Tournament extends DataClass implements Insertable<Tournament> {
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     gameModes: gameModes ?? this.gameModes,
+    notes: notes.present ? notes.value : this.notes,
   );
   Tournament copyWithCompanion(TournamentsCompanion data) {
     return Tournament(
@@ -835,6 +869,7 @@ class Tournament extends DataClass implements Insertable<Tournament> {
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       gameModes: data.gameModes.present ? data.gameModes.value : this.gameModes,
+      notes: data.notes.present ? data.notes.value : this.notes,
     );
   }
 
@@ -846,14 +881,15 @@ class Tournament extends DataClass implements Insertable<Tournament> {
           ..write('status: $status, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('gameModes: $gameModes')
+          ..write('gameModes: $gameModes, ')
+          ..write('notes: $notes')
           ..write(')'))
         .toString();
   }
 
   @override
   int get hashCode =>
-      Object.hash(id, name, status, createdAt, updatedAt, gameModes);
+      Object.hash(id, name, status, createdAt, updatedAt, gameModes, notes);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -863,7 +899,8 @@ class Tournament extends DataClass implements Insertable<Tournament> {
           other.status == this.status &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
-          other.gameModes == this.gameModes);
+          other.gameModes == this.gameModes &&
+          other.notes == this.notes);
 }
 
 class TournamentsCompanion extends UpdateCompanion<Tournament> {
@@ -873,6 +910,7 @@ class TournamentsCompanion extends UpdateCompanion<Tournament> {
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<String> gameModes;
+  final Value<String?> notes;
   final Value<int> rowid;
   const TournamentsCompanion({
     this.id = const Value.absent(),
@@ -881,6 +919,7 @@ class TournamentsCompanion extends UpdateCompanion<Tournament> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.gameModes = const Value.absent(),
+    this.notes = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   TournamentsCompanion.insert({
@@ -890,6 +929,7 @@ class TournamentsCompanion extends UpdateCompanion<Tournament> {
     required DateTime createdAt,
     required DateTime updatedAt,
     this.gameModes = const Value.absent(),
+    this.notes = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        name = Value(name),
@@ -903,6 +943,7 @@ class TournamentsCompanion extends UpdateCompanion<Tournament> {
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<String>? gameModes,
+    Expression<String>? notes,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -912,6 +953,7 @@ class TournamentsCompanion extends UpdateCompanion<Tournament> {
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (gameModes != null) 'game_modes': gameModes,
+      if (notes != null) 'notes': notes,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -923,6 +965,7 @@ class TournamentsCompanion extends UpdateCompanion<Tournament> {
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<String>? gameModes,
+    Value<String?>? notes,
     Value<int>? rowid,
   }) {
     return TournamentsCompanion(
@@ -932,6 +975,7 @@ class TournamentsCompanion extends UpdateCompanion<Tournament> {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       gameModes: gameModes ?? this.gameModes,
+      notes: notes ?? this.notes,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -957,6 +1001,9 @@ class TournamentsCompanion extends UpdateCompanion<Tournament> {
     if (gameModes.present) {
       map['game_modes'] = Variable<String>(gameModes.value);
     }
+    if (notes.present) {
+      map['notes'] = Variable<String>(notes.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -972,6 +1019,7 @@ class TournamentsCompanion extends UpdateCompanion<Tournament> {
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('gameModes: $gameModes, ')
+          ..write('notes: $notes, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2258,6 +2306,21 @@ class $MatchPlayersTable extends MatchPlayers
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _withdrawnMeta = const VerificationMeta(
+    'withdrawn',
+  );
+  @override
+  late final GeneratedColumn<bool> withdrawn = GeneratedColumn<bool>(
+    'withdrawn',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("withdrawn" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -2267,6 +2330,7 @@ class $MatchPlayersTable extends MatchPlayers
     rank,
     points,
     finished,
+    withdrawn,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2327,6 +2391,12 @@ class $MatchPlayersTable extends MatchPlayers
         finished.isAcceptableOrUnknown(data['finished']!, _finishedMeta),
       );
     }
+    if (data.containsKey('withdrawn')) {
+      context.handle(
+        _withdrawnMeta,
+        withdrawn.isAcceptableOrUnknown(data['withdrawn']!, _withdrawnMeta),
+      );
+    }
     return context;
   }
 
@@ -2364,6 +2434,10 @@ class $MatchPlayersTable extends MatchPlayers
         DriftSqlType.bool,
         data['${effectivePrefix}finished'],
       )!,
+      withdrawn: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}withdrawn'],
+      )!,
     );
   }
 
@@ -2389,6 +2463,11 @@ class MatchPlayer extends DataClass implements Insertable<MatchPlayer> {
 
   /// هل اللاعب أنهى المباراة؟
   final bool finished;
+
+  /// The player left this match before it ended (schema 12): last place
+  /// with that place's normal points. Only this match; they stay in the
+  /// tournament.
+  final bool withdrawn;
   const MatchPlayer({
     required this.id,
     required this.matchId,
@@ -2397,6 +2476,7 @@ class MatchPlayer extends DataClass implements Insertable<MatchPlayer> {
     this.rank,
     required this.points,
     required this.finished,
+    required this.withdrawn,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2410,6 +2490,7 @@ class MatchPlayer extends DataClass implements Insertable<MatchPlayer> {
     }
     map['points'] = Variable<int>(points);
     map['finished'] = Variable<bool>(finished);
+    map['withdrawn'] = Variable<bool>(withdrawn);
     return map;
   }
 
@@ -2422,6 +2503,7 @@ class MatchPlayer extends DataClass implements Insertable<MatchPlayer> {
       rank: rank == null && nullToAbsent ? const Value.absent() : Value(rank),
       points: Value(points),
       finished: Value(finished),
+      withdrawn: Value(withdrawn),
     );
   }
 
@@ -2438,6 +2520,7 @@ class MatchPlayer extends DataClass implements Insertable<MatchPlayer> {
       rank: serializer.fromJson<int?>(json['rank']),
       points: serializer.fromJson<int>(json['points']),
       finished: serializer.fromJson<bool>(json['finished']),
+      withdrawn: serializer.fromJson<bool>(json['withdrawn']),
     );
   }
   @override
@@ -2451,6 +2534,7 @@ class MatchPlayer extends DataClass implements Insertable<MatchPlayer> {
       'rank': serializer.toJson<int?>(rank),
       'points': serializer.toJson<int>(points),
       'finished': serializer.toJson<bool>(finished),
+      'withdrawn': serializer.toJson<bool>(withdrawn),
     };
   }
 
@@ -2462,6 +2546,7 @@ class MatchPlayer extends DataClass implements Insertable<MatchPlayer> {
     Value<int?> rank = const Value.absent(),
     int? points,
     bool? finished,
+    bool? withdrawn,
   }) => MatchPlayer(
     id: id ?? this.id,
     matchId: matchId ?? this.matchId,
@@ -2470,6 +2555,7 @@ class MatchPlayer extends DataClass implements Insertable<MatchPlayer> {
     rank: rank.present ? rank.value : this.rank,
     points: points ?? this.points,
     finished: finished ?? this.finished,
+    withdrawn: withdrawn ?? this.withdrawn,
   );
   MatchPlayer copyWithCompanion(MatchPlayersCompanion data) {
     return MatchPlayer(
@@ -2480,6 +2566,7 @@ class MatchPlayer extends DataClass implements Insertable<MatchPlayer> {
       rank: data.rank.present ? data.rank.value : this.rank,
       points: data.points.present ? data.points.value : this.points,
       finished: data.finished.present ? data.finished.value : this.finished,
+      withdrawn: data.withdrawn.present ? data.withdrawn.value : this.withdrawn,
     );
   }
 
@@ -2492,14 +2579,23 @@ class MatchPlayer extends DataClass implements Insertable<MatchPlayer> {
           ..write('seat: $seat, ')
           ..write('rank: $rank, ')
           ..write('points: $points, ')
-          ..write('finished: $finished')
+          ..write('finished: $finished, ')
+          ..write('withdrawn: $withdrawn')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, matchId, playerId, seat, rank, points, finished);
+  int get hashCode => Object.hash(
+    id,
+    matchId,
+    playerId,
+    seat,
+    rank,
+    points,
+    finished,
+    withdrawn,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -2510,7 +2606,8 @@ class MatchPlayer extends DataClass implements Insertable<MatchPlayer> {
           other.seat == this.seat &&
           other.rank == this.rank &&
           other.points == this.points &&
-          other.finished == this.finished);
+          other.finished == this.finished &&
+          other.withdrawn == this.withdrawn);
 }
 
 class MatchPlayersCompanion extends UpdateCompanion<MatchPlayer> {
@@ -2521,6 +2618,7 @@ class MatchPlayersCompanion extends UpdateCompanion<MatchPlayer> {
   final Value<int?> rank;
   final Value<int> points;
   final Value<bool> finished;
+  final Value<bool> withdrawn;
   final Value<int> rowid;
   const MatchPlayersCompanion({
     this.id = const Value.absent(),
@@ -2530,6 +2628,7 @@ class MatchPlayersCompanion extends UpdateCompanion<MatchPlayer> {
     this.rank = const Value.absent(),
     this.points = const Value.absent(),
     this.finished = const Value.absent(),
+    this.withdrawn = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   MatchPlayersCompanion.insert({
@@ -2540,6 +2639,7 @@ class MatchPlayersCompanion extends UpdateCompanion<MatchPlayer> {
     this.rank = const Value.absent(),
     this.points = const Value.absent(),
     this.finished = const Value.absent(),
+    this.withdrawn = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        matchId = Value(matchId),
@@ -2553,6 +2653,7 @@ class MatchPlayersCompanion extends UpdateCompanion<MatchPlayer> {
     Expression<int>? rank,
     Expression<int>? points,
     Expression<bool>? finished,
+    Expression<bool>? withdrawn,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -2563,6 +2664,7 @@ class MatchPlayersCompanion extends UpdateCompanion<MatchPlayer> {
       if (rank != null) 'rank': rank,
       if (points != null) 'points': points,
       if (finished != null) 'finished': finished,
+      if (withdrawn != null) 'withdrawn': withdrawn,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2575,6 +2677,7 @@ class MatchPlayersCompanion extends UpdateCompanion<MatchPlayer> {
     Value<int?>? rank,
     Value<int>? points,
     Value<bool>? finished,
+    Value<bool>? withdrawn,
     Value<int>? rowid,
   }) {
     return MatchPlayersCompanion(
@@ -2585,6 +2688,7 @@ class MatchPlayersCompanion extends UpdateCompanion<MatchPlayer> {
       rank: rank ?? this.rank,
       points: points ?? this.points,
       finished: finished ?? this.finished,
+      withdrawn: withdrawn ?? this.withdrawn,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2613,6 +2717,9 @@ class MatchPlayersCompanion extends UpdateCompanion<MatchPlayer> {
     if (finished.present) {
       map['finished'] = Variable<bool>(finished.value);
     }
+    if (withdrawn.present) {
+      map['withdrawn'] = Variable<bool>(withdrawn.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2629,6 +2736,7 @@ class MatchPlayersCompanion extends UpdateCompanion<MatchPlayer> {
           ..write('rank: $rank, ')
           ..write('points: $points, ')
           ..write('finished: $finished, ')
+          ..write('withdrawn: $withdrawn, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -3766,6 +3874,7 @@ typedef $$TournamentsTableCreateCompanionBuilder =
       required DateTime createdAt,
       required DateTime updatedAt,
       Value<String> gameModes,
+      Value<String?> notes,
       Value<int> rowid,
     });
 typedef $$TournamentsTableUpdateCompanionBuilder =
@@ -3776,6 +3885,7 @@ typedef $$TournamentsTableUpdateCompanionBuilder =
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
       Value<String> gameModes,
+      Value<String?> notes,
       Value<int> rowid,
     });
 
@@ -3860,6 +3970,11 @@ class $$TournamentsTableFilterComposer
 
   ColumnFilters<String> get gameModes => $composableBuilder(
     column: $table.gameModes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get notes => $composableBuilder(
+    column: $table.notes,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3952,6 +4067,11 @@ class $$TournamentsTableOrderingComposer
     column: $table.gameModes,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get notes => $composableBuilder(
+    column: $table.notes,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$TournamentsTableAnnotationComposer
@@ -3980,6 +4100,9 @@ class $$TournamentsTableAnnotationComposer
 
   GeneratedColumn<String> get gameModes =>
       $composableBuilder(column: $table.gameModes, builder: (column) => column);
+
+  GeneratedColumn<String> get notes =>
+      $composableBuilder(column: $table.notes, builder: (column) => column);
 
   Expression<T> tournamentPlayersRefs<T extends Object>(
     Expression<T> Function($$TournamentPlayersTableAnnotationComposer a) f,
@@ -4067,6 +4190,7 @@ class $$TournamentsTableTableManager
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<String> gameModes = const Value.absent(),
+                Value<String?> notes = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TournamentsCompanion(
                 id: id,
@@ -4075,6 +4199,7 @@ class $$TournamentsTableTableManager
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 gameModes: gameModes,
+                notes: notes,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -4085,6 +4210,7 @@ class $$TournamentsTableTableManager
                 required DateTime createdAt,
                 required DateTime updatedAt,
                 Value<String> gameModes = const Value.absent(),
+                Value<String?> notes = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TournamentsCompanion.insert(
                 id: id,
@@ -4093,6 +4219,7 @@ class $$TournamentsTableTableManager
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 gameModes: gameModes,
+                notes: notes,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -5285,6 +5412,7 @@ typedef $$MatchPlayersTableCreateCompanionBuilder =
       Value<int?> rank,
       Value<int> points,
       Value<bool> finished,
+      Value<bool> withdrawn,
       Value<int> rowid,
     });
 typedef $$MatchPlayersTableUpdateCompanionBuilder =
@@ -5296,6 +5424,7 @@ typedef $$MatchPlayersTableUpdateCompanionBuilder =
       Value<int?> rank,
       Value<int> points,
       Value<bool> finished,
+      Value<bool> withdrawn,
       Value<int> rowid,
     });
 
@@ -5369,6 +5498,11 @@ class $$MatchPlayersTableFilterComposer
 
   ColumnFilters<bool> get finished => $composableBuilder(
     column: $table.finished,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get withdrawn => $composableBuilder(
+    column: $table.withdrawn,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5453,6 +5587,11 @@ class $$MatchPlayersTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get withdrawn => $composableBuilder(
+    column: $table.withdrawn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$MatchesTableOrderingComposer get matchId {
     final $$MatchesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -5523,6 +5662,9 @@ class $$MatchPlayersTableAnnotationComposer
 
   GeneratedColumn<bool> get finished =>
       $composableBuilder(column: $table.finished, builder: (column) => column);
+
+  GeneratedColumn<bool> get withdrawn =>
+      $composableBuilder(column: $table.withdrawn, builder: (column) => column);
 
   $$MatchesTableAnnotationComposer get matchId {
     final $$MatchesTableAnnotationComposer composer = $composerBuilder(
@@ -5606,6 +5748,7 @@ class $$MatchPlayersTableTableManager
                 Value<int?> rank = const Value.absent(),
                 Value<int> points = const Value.absent(),
                 Value<bool> finished = const Value.absent(),
+                Value<bool> withdrawn = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => MatchPlayersCompanion(
                 id: id,
@@ -5615,6 +5758,7 @@ class $$MatchPlayersTableTableManager
                 rank: rank,
                 points: points,
                 finished: finished,
+                withdrawn: withdrawn,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -5626,6 +5770,7 @@ class $$MatchPlayersTableTableManager
                 Value<int?> rank = const Value.absent(),
                 Value<int> points = const Value.absent(),
                 Value<bool> finished = const Value.absent(),
+                Value<bool> withdrawn = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => MatchPlayersCompanion.insert(
                 id: id,
@@ -5635,6 +5780,7 @@ class $$MatchPlayersTableTableManager
                 rank: rank,
                 points: points,
                 finished: finished,
+                withdrawn: withdrawn,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

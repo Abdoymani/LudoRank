@@ -385,7 +385,10 @@ class BackupRestoreService {
         db.matchPlayers,
         [
           for (final json in list('matchPlayers'))
-            MatchPlayer.fromJson(json, serializer: serializer),
+            MatchPlayer.fromJson(
+              _withDefaults(json, MatchPlayerJsonDefaults.values),
+              serializer: serializer,
+            ),
         ],
       ));
       // Exports before schema 9 have no per-player match stats.
@@ -759,5 +762,13 @@ abstract final class MatchJsonDefaults {
     'startingSeat': 1,
     // Exports before schema 11 had no finals.
     'isFinal': false,
+  };
+}
+
+/// Values for match player fields that older exports do not have.
+abstract final class MatchPlayerJsonDefaults {
+  static const Map<String, Object?> values = {
+    // Exports before schema 12: nobody had withdrawn.
+    'withdrawn': false,
   };
 }

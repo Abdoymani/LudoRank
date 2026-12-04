@@ -16,6 +16,9 @@ class Tournaments extends Table {
   /// Declared last: ALTER TABLE ADD COLUMN appends it at the end.
   TextColumn get gameModes => text().withDefault(const Constant('fast'))();
 
+  /// The organiser's free notes (schema 12). Null = none.
+  TextColumn get notes => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }

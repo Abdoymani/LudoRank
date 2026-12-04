@@ -253,6 +253,30 @@ void main() {
     expect(matches.map((m) => m.isFinal), [false, false]);
   });
 
+  test('exports before schema 12 restore with no notes and nobody '
+      'withdrawn', () async {
+    final data =
+        jsonDecode(await export.jsonFile.readAsString())
+            as Map<String, dynamic>;
+    data['schemaVersion'] = 11;
+    for (final t in data['tournaments'] as List) {
+      (t as Map).remove('notes');
+    }
+    for (final mp in data['matchPlayers'] as List) {
+      (mp as Map).remove('withdrawn');
+    }
+    final old = File('${dir.path}/old11.json')
+      ..writeAsStringSync(jsonEncode(data));
+
+    await service.apply(await service.inspect(old));
+
+    final tournament = await live.select(live.tournaments).getSingle();
+    expect(tournament.notes, isNull);
+    final rows = await live.select(live.matchPlayers).get();
+    expect(rows, isNotEmpty);
+    expect(rows.every((r) => !r.withdrawn), isTrue);
+  });
+
   test('an older .db is upgraded by the normal migrations', () async {
     // Schema 6: no game_modes / game_mode columns yet.
     final oldFile = File('${dir.path}/old.db');
