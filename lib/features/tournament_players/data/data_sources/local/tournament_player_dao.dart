@@ -1,4 +1,4 @@
-import 'package:ludo_rank/core/errors/user_message.dart';
+import 'package:ludo_rank/core/errors/user_facing_error.dart';
 import 'package:drift/drift.dart';
 
 import 'package:ludo_rank/core/database/database.dart';

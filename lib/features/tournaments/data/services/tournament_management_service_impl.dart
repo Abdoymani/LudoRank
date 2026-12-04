@@ -1,7 +1,7 @@
 import 'package:drift/drift.dart';
 
 import 'package:ludo_rank/core/database/database.dart' hide Tournament;
-import 'package:ludo_rank/core/errors/user_message.dart';
+import 'package:ludo_rank/core/errors/user_facing_error.dart';
 import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
 import 'package:ludo_rank/features/tournaments/data/models/tournament_model.dart';
 import 'package:ludo_rank/features/tournaments/domain/entities/tournament.dart';

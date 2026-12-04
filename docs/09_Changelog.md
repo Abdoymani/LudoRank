@@ -12,9 +12,10 @@
 - محرك اللعبة بياخد `@visibleForTesting` من `package:meta` بدل Flutter، و`MatchGameService` بقى بياخد `log` في الـ constructor (التطبيق بيبعت `debugPrint`، فالطباعة زي ما هي).
 - `HonoursService` و`PlayerInsightsService` و`TournamentManagementService` بقوا واجهات في `domain` جنب الكلاسات الصافية (`HonoursBoard`، `PlayerInsights`، `TournamentPermissions`...)، والكود اللي بيقرا قاعدة البيانات زي ما هو في `data/services/*_impl.dart`. الشاشات ما اتغيرش فيها حاجة.
 - SQL الكمبيوتر (`recordMatch` و`noBotInMatch`) اتنقل من `bot_players.dart` لـ `players/data/data_sources/local/bot_player_sql.dart`، وبقى بياخد `MatchStatus.finished.dbValue` (اختبار بيثبّت النص). `BotPlayers` في domain فضل فيه الدوال الصافية بس.
+- `UserFacingError` اتنقل لملف Dart صافي (`core/errors/user_facing_error.dart`)، و`user_message.dart` بيصدّره وفيه `userMessage` للشاشات بس، علشان domain ما يوصلش لـ Flutter من خلاله. اختبار `test/architecture/domain_layer_test.dart` بيمشي ورا كل import من domain (حتى اللي في core) وبيفشل لو وصل لـ Drift أو Flutter أو data أو presentation.
 - واجهة `BotPlayerRepository` في domain، وتنفيذها `BotPlayerRepositoryImpl` (كان `BotPlayerStore`)، فشاشة إنشاء المباراة ما بقتش بتستورد من data.
 - ملاحظات مراجعة المرحلة 3: عدد المباريات في كارت البطولة (`home_dao.dart`) بقى بـ `countedMatchSql`، و`openStatuses` بقت مجموعة ما تتغيرش، وصفوف قرارات المرحلة 2 اتضافت في 08. `MatchDao.deleteMatch` (اللي بقى بيمسح الإحصائيات) مستخدم في الاختبارات بس، والمباراة المنتهية (اللي ليها إحصائيات) ما بتتمسحش أصلاً.
-- 11: قاعدة الطبقات.
+- 11: قاعدة الطبقات، والاستثناءات المقصودة (النسخ الاحتياطي، فتح قاعدة البيانات في شاشة البداية، حفظها في شاشة اللعب).
 
 ---
 

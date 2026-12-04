@@ -6,7 +6,6 @@ import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
 import 'package:ludo_rank/features/tournaments/domain/services/honours_service.dart';
 
 import 'package:ludo_rank/features/players/domain/services/player_insights_service.dart';
-import 'package:ludo_rank/features/tournaments/data/services/honours_service_impl.dart';
 
 /// Reads [PlayerInsights] straight from the database (finished matches
 /// only; cancelled and open matches never count).
@@ -14,8 +13,8 @@ class PlayerInsightsServiceImpl implements PlayerInsightsService {
   final AppDatabase _db;
   final HonoursService _honours;
 
-  PlayerInsightsServiceImpl(this._db, {HonoursService? honours})
-    : _honours = honours ?? HonoursServiceImpl(_db);
+  PlayerInsightsServiceImpl(this._db, {required HonoursService honours})
+    : _honours = honours;
 
   /// All finished matches, or only [tournamentId]'s.
   @override
