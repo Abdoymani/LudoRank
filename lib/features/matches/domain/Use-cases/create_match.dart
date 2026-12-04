@@ -127,7 +127,7 @@ class CreateMatch {
   }
 
   void _validateMatch(Match match) {
-    if (!match.limit.isValid) {
+    if (!match.limit.isValid || !match.limit.isSingle) {
       throw ArgumentError('حد المباراة غير صالح.');
     }
     if (match.gameMode == null) {

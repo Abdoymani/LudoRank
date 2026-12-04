@@ -298,7 +298,7 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
                   context,
                   tournamentName: tournament.name,
                   finished: tournament.status == TournamentStatus.finished,
-                  completedMatches: snapshot.completedMatches,
+                  completedMatches: snapshot.rankedMatches,
                   standings: snapshot.standings,
                   nameOf: playerProvider.getPlayerName,
                   finalWinnerId: snapshot.finalWinnerId,

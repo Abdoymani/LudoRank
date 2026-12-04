@@ -368,6 +368,173 @@ void main() {
       expect(standings.single.wins, 1);
     });
 
+    group('matches with a computer player', () {
+      test('give points but no wins or best placement (probe P1)', () {
+        // a: 2 points from beating the computer. b: 2 points from one
+        // real match against c. Level on points; a's win does not count.
+        final standings = calculator.calculate(
+          participantIds: ['a', 'b', 'c'],
+          playerNames: const {'a': 'Aaa', 'b': 'Bbb', 'c': 'Ccc'},
+          matches: [
+            makeMatch('m1', MatchStatus.finished),
+            makeMatch('m2', MatchStatus.finished),
+          ],
+          matchPlayers: [
+            makeResult(
+              id: '1',
+              matchId: 'm1',
+              playerId: 'a',
+              points: 2,
+              rank: 1,
+            ),
+            makeResult(
+              id: '2',
+              matchId: 'm1',
+              playerId: 'bot-1',
+              points: 1,
+              rank: 2,
+            ),
+            makeResult(
+              id: '3',
+              matchId: 'm2',
+              playerId: 'c',
+              points: 2,
+              rank: 1,
+            ),
+            makeResult(
+              id: '4',
+              matchId: 'm2',
+              playerId: 'b',
+              points: 1,
+              rank: 2,
+            ),
+          ],
+        );
+
+        final a = standings.firstWhere((s) => s.playerId == 'a');
+        expect(a.points, 2);
+        expect(a.matchesPlayed, 1);
+        expect(a.wins, 0);
+        expect(a.bestRank, isNull);
+        // c (2 points, a real win) is above a (2 points, no counted win).
+        expect(standings.map((s) => s.playerId), ['c', 'a', 'b']);
+        expect(standings.first.aheadBy, TieBreaker.wins);
+      });
+
+      test('a player whose only matches are against the computer still '
+          'ranks first on points', () {
+        final standings = calculator.calculate(
+          participantIds: ['a', 'b'],
+          matches: [makeMatch('m1', MatchStatus.finished)],
+          matchPlayers: [
+            makeResult(
+              id: '1',
+              matchId: 'm1',
+              playerId: 'a',
+              points: 2,
+              rank: 1,
+            ),
+            makeResult(
+              id: '2',
+              matchId: 'm1',
+              playerId: 'bot-1',
+              points: 1,
+              rank: 2,
+            ),
+          ],
+        );
+
+        expect(standings.first.playerId, 'a');
+        expect(standings.first.position, 1);
+        expect(standings.first.matchesPlayed, 1);
+        expect(standings.first.bestRank, isNull);
+      });
+
+      test('are left out of head-to-head between the people in them', () {
+        // a and b: 4 points, one real win and best placement 1st each.
+        // They met only in m3, which had the computer, where a placed
+        // above b. That must not separate them.
+        final standings = calculator.calculate(
+          participantIds: ['a', 'b', 'c'],
+          playerNames: const {'a': 'Aaa', 'b': 'Bbb', 'c': 'Ccc'},
+          matches: [
+            for (var i = 1; i <= 4; i++) makeMatch('m$i', MatchStatus.finished),
+          ],
+          matchPlayers: [
+            makeResult(
+              id: '1',
+              matchId: 'm1',
+              playerId: 'a',
+              points: 2,
+              rank: 1,
+            ),
+            makeResult(
+              id: '2',
+              matchId: 'm1',
+              playerId: 'c',
+              points: 0,
+              rank: 2,
+            ),
+            makeResult(
+              id: '3',
+              matchId: 'm2',
+              playerId: 'b',
+              points: 2,
+              rank: 1,
+            ),
+            makeResult(
+              id: '4',
+              matchId: 'm2',
+              playerId: 'c',
+              points: 0,
+              rank: 2,
+            ),
+            makeResult(
+              id: '5',
+              matchId: 'm3',
+              playerId: 'bot-1',
+              points: 3,
+              rank: 1,
+            ),
+            makeResult(
+              id: '6',
+              matchId: 'm3',
+              playerId: 'a',
+              points: 2,
+              rank: 2,
+            ),
+            makeResult(
+              id: '7',
+              matchId: 'm3',
+              playerId: 'b',
+              points: 1,
+              rank: 3,
+            ),
+            makeResult(
+              id: '8',
+              matchId: 'm4',
+              playerId: 'c',
+              points: 2,
+              rank: 1,
+            ),
+            makeResult(
+              id: '9',
+              matchId: 'm4',
+              playerId: 'b',
+              points: 1,
+              rank: 2,
+            ),
+          ],
+        );
+
+        expect(standings.map((s) => s.playerId), ['a', 'b', 'c']);
+        expect(standings.map((s) => s.points), [4, 4, 2]);
+        expect(standings.map((s) => s.position), [1, 1, 3]);
+        expect(standings.first.tiedWithNext, isTrue);
+        expect(standings.first.aheadBy, isNull);
+      });
+    });
+
     test('returns no standings when there are no participants', () {
       final standings = calculator.calculate(
         participantIds: [],

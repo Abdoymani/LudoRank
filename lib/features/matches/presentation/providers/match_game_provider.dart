@@ -193,12 +193,14 @@ class MatchGameProvider extends ChangeNotifier {
       if (turnState?.isRolling == true) {
         unawaited(rollDice(byBot: true));
       } else if (turnState?.isPlaying == true && availableMoves.isNotEmpty) {
-        final MoveOption move;
+        MoveOption move;
         try {
           move = bot.chooseMove(session.state);
         } catch (e) {
-          debugPrint('Bot move failed: $e');
-          return;
+          // Never leave the match stuck on the computer's turn: play the
+          // first legal move instead.
+          debugPrint('Bot move failed, playing the first legal move: $e');
+          move = availableMoves.first;
         }
         _pendingAutoMove = move;
         notifyListeners();

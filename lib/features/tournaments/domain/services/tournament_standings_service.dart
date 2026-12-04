@@ -29,6 +29,12 @@ class TournamentStandingsSnapshot {
 
   int get completedMatches =>
       matches.where((match) => match.status == MatchStatus.finished).length;
+
+  /// Finished matches whose points are in the standings (the final's are
+  /// not).
+  int get rankedMatches => matches
+      .where((match) => match.status == MatchStatus.finished && !match.isFinal)
+      .length;
 }
 
 class TournamentStandingsService {

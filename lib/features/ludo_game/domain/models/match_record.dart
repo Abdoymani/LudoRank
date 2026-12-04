@@ -21,6 +21,10 @@ class MatchLimit extends Equatable {
 
   bool get isNone => rounds == null && minutes == null;
 
+  /// Rounds or minutes, never both (decision 08: one limit per match).
+  /// Not part of [isValid], so saved matches still load as they are.
+  bool get isSingle => rounds == null || minutes == null;
+
   bool get isValid =>
       (rounds == null || (rounds! >= 1 && rounds! <= 1000)) &&
       (minutes == null || (minutes! >= 1 && minutes! <= 600));

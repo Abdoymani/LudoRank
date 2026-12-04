@@ -207,14 +207,21 @@ void main() {
       );
       expect(left.map((p) => p.playerId).toSet(), {ali, mona, hadi});
 
-      // Ali only has a cancelled match: it goes with him.
+      // Ali only has a cancelled match: only his own row goes. The match
+      // stays in the history with Mona's row.
       await service().deletePlayer(ali);
       expect(await sl<PlayerRepository>().getPlayerById(ali), isNull);
-      expect(await sl<MatchRepository>().getTournamentMatches(id), isEmpty);
-      final players = await app.database
-          .customSelect('SELECT COUNT(*) AS n FROM match_players')
-          .getSingle();
-      expect(players.data['n'], 0);
+      final matches = await sl<MatchRepository>().getTournamentMatches(id);
+      expect(matches, hasLength(1));
+      expect(matches.single.status, MatchStatus.cancelled);
+      final rows = await app.database
+          .customSelect('SELECT player_id FROM match_players')
+          .get();
+      expect(rows.map((r) => r.read<String>('player_id')), [mona]);
+      final broken = await app.database
+          .customSelect('PRAGMA foreign_key_check')
+          .get();
+      expect(broken, isEmpty);
 
       // A match that was not cancelled still protects the player.
       await app.addMatch(id, playerIds: [mona, hadi]);

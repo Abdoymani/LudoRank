@@ -261,9 +261,10 @@ class TournamentManagementService {
     return {for (final row in rows) row.read<String>('id')};
   }
 
-  /// Deletes a player who never played a match that counts, takes them
-  /// out of every tournament they joined, and deletes their cancelled
-  /// matches.
+  /// Deletes a player who never played a match that counts and takes them
+  /// out of every tournament they joined. In their cancelled matches only
+  /// their own rows go: the match stays in the history for the others
+  /// (cancelled matches stay stored, 01 §15).
   Future<void> deletePlayer(String playerId) {
     return _db.transaction(() async {
       if ((await playersInAnyMatch()).contains(playerId)) {
@@ -272,16 +273,12 @@ class TournamentManagementService {
           'ما تبوظش.',
         );
       }
-      final cancelled = await _db
-          .customSelect(
-            'SELECT DISTINCT match_id AS id FROM match_players '
-            'WHERE player_id = ?',
-            variables: [Variable<String>(playerId)],
-            readsFrom: {_db.matchPlayers},
-          )
-          .map((row) => row.read<String>('id'))
-          .get();
-      await _deleteMatches(cancelled);
+      await (_db.delete(
+        _db.matchPlayerStats,
+      )..where((t) => t.playerId.equals(playerId))).go();
+      await (_db.delete(
+        _db.matchPlayers,
+      )..where((t) => t.playerId.equals(playerId))).go();
       await (_db.delete(
         _db.tournamentPlayers,
       )..where((t) => t.playerId.equals(playerId))).go();

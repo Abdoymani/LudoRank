@@ -1,6 +1,9 @@
 import 'package:drift/drift.dart' hide isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ludo_rank/features/matches/domain/entities/match.dart'
+    as entity;
+import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
 import 'package:ludo_rank/core/database/database.dart' as db;
 import 'package:ludo_rank/features/match_players/data/repositories/match_player_repository_impl.dart';
 import 'package:ludo_rank/features/matches/data/repositories/match_repository_impl.dart';
@@ -117,5 +120,29 @@ void main() {
     final points = {for (final s in snapshot.standings) s.playerId: s.points};
     expect(points, {'p1': 3, 'p2': 3});
     expect(snapshot.standings.every((s) => s.matchesPlayed == 2), isTrue);
+  });
+
+  test('the shared "standings after N matches" leaves the final out', () {
+    entity.Match match(String id, MatchStatus status, {bool isFinal = false}) =>
+        entity.Match(
+          id: id,
+          tournamentId: 't1',
+          playersCount: 2,
+          status: status,
+          isFinal: isFinal,
+          createdAt: _now,
+          updatedAt: _now,
+        );
+    final snapshot = TournamentStandingsSnapshot(
+      matches: [
+        match('a', MatchStatus.finished),
+        match('b', MatchStatus.finished),
+        match('c', MatchStatus.cancelled),
+        match('f', MatchStatus.finished, isFinal: true),
+      ],
+      standings: const [],
+    );
+    expect(snapshot.completedMatches, 3);
+    expect(snapshot.rankedMatches, 2);
   });
 }
