@@ -73,9 +73,14 @@ abstract interface class TournamentManagementService {
   /// they cannot be deleted.
   Future<Set<String>> playersInAnyMatch();
 
-  /// Deletes a player who never played a match that counts and takes them
-  /// out of every tournament they joined. In their cancelled matches only
-  /// their own rows go: the match stays in the history for the others
-  /// (cancelled matches stay stored, 01 §15).
+  /// Players in the player list of a finished tournament: deleting them
+  /// would change it, so they cannot be deleted (archive them instead).
+  Future<Set<String>> playersInFinishedTournaments();
+
+  /// Deletes a player who never played a match that counts and is not in a
+  /// finished tournament, and takes them out of every tournament they
+  /// joined. In their cancelled matches only their own rows go: the match
+  /// stays in the history for the others (cancelled matches stay stored,
+  /// 01 §15), and its player count is updated.
   Future<void> deletePlayer(String playerId);
 }

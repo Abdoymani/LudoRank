@@ -30,7 +30,8 @@ class PlayersPage extends StatefulWidget {
 }
 
 class _PlayersPageState extends State<PlayersPage> {
-  /// Players who appear in a match: they cannot be deleted.
+  /// Players who cannot be deleted: they have a match that counts or are
+  /// in a finished tournament (archiving is offered instead).
   Set<String>? _playedIds;
 
   /// Whether archived players are listed too.
@@ -51,7 +52,10 @@ class _PlayersPageState extends State<PlayersPage> {
 
   Future<void> _loadPlayed() async {
     try {
-      final ids = await _management.playersInAnyMatch();
+      final ids = {
+        ...await _management.playersInAnyMatch(),
+        ...await _management.playersInFinishedTournaments(),
+      };
       if (mounted) setState(() => _playedIds = ids);
     } catch (e) {
       debugPrint('Could not read who played: $e');
@@ -213,6 +217,8 @@ class _PlayersPageState extends State<PlayersPage> {
                 onDelete: _playedIds == null || _playedIds!.contains(player.id)
                     ? null
                     : () => _deletePlayer(player),
+                deleteBlocked:
+                    !archived && (_playedIds?.contains(player.id) ?? false),
               ),
             ),
             contentPadding: const EdgeInsets.symmetric(

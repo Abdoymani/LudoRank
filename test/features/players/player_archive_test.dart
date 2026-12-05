@@ -99,6 +99,38 @@ void main() {
     expect(find.text('علي'), findsOneWidget);
   });
 
+  testWidgets(
+    'a player in a finished tournament has no delete, only the archive hint',
+    (tester) async {
+      await tester.runAsync(() async {
+        final ali = await app.addPlayer('علي');
+        await app.addPlayer('منى');
+        await app.addTournament(
+          'كأس قديم',
+          status: TournamentStatus.finished,
+          createdAt: DateTime(2026),
+          playerIds: [ali],
+        );
+      });
+
+      await app.pump(tester, location: AppRoutes.players);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('علي'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('delete-player')), findsNothing);
+      expect(find.byKey(const ValueKey('delete-blocked-hint')), findsOneWidget);
+      await tester.tap(find.text('إلغاء'));
+      await tester.pumpAndSettle();
+
+      // Mona is in no tournament: she can be deleted, no hint.
+      await tester.tap(find.text('منى'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('delete-player')), findsOneWidget);
+      expect(find.byKey(const ValueKey('delete-blocked-hint')), findsNothing);
+    },
+  );
+
   testWidgets('the undo in the message brings the player back', (tester) async {
     late String ali;
     await tester.runAsync(() async {

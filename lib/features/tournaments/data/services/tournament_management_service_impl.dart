@@ -269,25 +269,69 @@ class TournamentManagementServiceImpl implements TournamentManagementService {
     return {for (final row in rows) row.read<String>('id')};
   }
 
-  /// Deletes a player who never played a match that counts and takes them
-  /// out of every tournament they joined. In their cancelled matches only
-  /// their own rows go: the match stays in the history for the others
-  /// (cancelled matches stay stored, 01 §15).
+  /// Players in the player list of a finished tournament: deleting them
+  /// would change it, so they cannot be deleted (archive them instead).
+  @override
+  Future<Set<String>> playersInFinishedTournaments() async {
+    final rows = await _db
+        .customSelect(
+          'SELECT DISTINCT tp.player_id AS id FROM tournament_players tp '
+          'JOIN tournaments t ON t.id = tp.tournament_id '
+          'WHERE t.status = ?',
+          variables: [Variable.withString(TournamentStatus.finished.dbValue)],
+          readsFrom: {_db.tournamentPlayers, _db.tournaments},
+        )
+        .get();
+    return {for (final row in rows) row.read<String>('id')};
+  }
+
+  /// Deletes a player who never played a match that counts and is not in a
+  /// finished tournament, and takes them out of every tournament they
+  /// joined. In their cancelled matches only their own rows go: the match
+  /// stays in the history for the others (cancelled matches stay stored,
+  /// 01 §15), and its player count is updated.
   @override
   Future<void> deletePlayer(String playerId) {
     return _db.transaction(() async {
       if ((await playersInAnyMatch()).contains(playerId)) {
         throw UserFacingError(
           'اللاعب ده ليه مباريات متسجلة، فمينفعش يتمسح عشان النتايج '
-          'ما تبوظش.',
+          'ما تبوظش. لو مش عايزه يظهر، أرشفه.',
         );
       }
+      if ((await playersInFinishedTournaments()).contains(playerId)) {
+        throw UserFacingError(
+          'اللاعب ده في بطولة خلصت، ومسحه هيغيّرها. لو مش عايزه يظهر، '
+          'أرشفه.',
+        );
+      }
+      final matchRows =
+          await (_db.selectOnly(_db.matchPlayers)
+                ..addColumns([_db.matchPlayers.matchId])
+                ..where(_db.matchPlayers.playerId.equals(playerId)))
+              .get();
+      final matchIds = {
+        for (final row in matchRows) row.read(_db.matchPlayers.matchId)!,
+      };
       await (_db.delete(
         _db.matchPlayerStats,
       )..where((t) => t.playerId.equals(playerId))).go();
       await (_db.delete(
         _db.matchPlayers,
       )..where((t) => t.playerId.equals(playerId))).go();
+      // The cancelled matches they were in now have one player less.
+      for (final matchId in matchIds) {
+        await _db.customUpdate(
+          'UPDATE matches SET players_count = '
+          '(SELECT COUNT(*) FROM match_players WHERE match_id = ?) '
+          'WHERE id = ?',
+          variables: [
+            Variable.withString(matchId),
+            Variable.withString(matchId),
+          ],
+          updates: {_db.matches},
+        );
+      }
       await (_db.delete(
         _db.tournamentPlayers,
       )..where((t) => t.playerId.equals(playerId))).go();
