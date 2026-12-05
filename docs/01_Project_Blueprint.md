@@ -81,7 +81,9 @@ Tournament Status:
 - Ready
 - Running
 - Finished
-- Archived
+- Cancelled
+
+(There is no "Archived" tournament status; see docs/04.)
 
 Only Draft tournaments can be edited freely.
 
@@ -118,9 +120,8 @@ A match has:
 
 Match Status:
 
-- Waiting
-- Ready
-- Running
+- Pending (created, not started)
+- Playing
 - Finished
 - Cancelled
 
@@ -151,7 +152,7 @@ The application supports:
 - 3 Players
 - 4 Players
 
-The number of players is fixed before the tournament starts.
+The number of players is chosen for each match (2–4), not for the tournament (decision 08).
 
 ---
 
@@ -275,7 +276,7 @@ The system calculates:
 - Wins
 - Losses
 - Total Points
-- Average Points
+- Average Placement (points differ with the number of players)
 - Win Rate
 - First Places
 - Last Places
@@ -308,7 +309,7 @@ The Tournament Engine is responsible for:
 
 - Tournament Creation
 - Player Assignment
-- Match Generation
+- Match Setup (the organiser picks the players; the least-played are suggested first; no automatic schedule)
 - Ranking
 - Statistics
 - Leaderboard

@@ -55,7 +55,7 @@ void main() {
               target.contains('/data/') ||
               target.contains('/presentation/');
           if (bad) {
-            problems.add('${[...chain, target].join(' -> ')}');
+            problems.add([...chain, target].join(' -> '));
             continue;
           }
           final next = resolve(path, target);

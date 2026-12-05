@@ -266,9 +266,10 @@ class LudoGameState extends Equatable {
       limit: limit ?? this.limit,
       record: record ?? this.record,
       endedByLimit: endedByLimit ?? this.endedByLimit,
-      withdrawnPlayerIds: List.unmodifiable(
-        withdrawnPlayerIds ?? this.withdrawnPlayerIds,
-      ),
+      // Unchanged: the same list (copyWith runs on every move).
+      withdrawnPlayerIds: withdrawnPlayerIds == null
+          ? this.withdrawnPlayerIds
+          : List.unmodifiable(withdrawnPlayerIds),
     );
   }
 

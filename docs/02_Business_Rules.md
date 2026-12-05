@@ -33,7 +33,7 @@ The system is **not** responsible for the following, which remain under the cont
 
 ## 5. Tournament Entity
 Each tournament includes:
-* **Name**, **Status**, **Configuration** (Number of players per match).
+* **Name**, **Status**, **Game modes**, **Notes**. The number of players (2–4) is chosen per match.
 * **Constraints:** Unlimited number of players and matches.
 
 ### Tournament Statuses
@@ -72,5 +72,5 @@ Before saving a match, the system verifies:
 * Ties in total points are broken by: more wins, then the better best placement, then head-to-head among the tied players (who placed above whom in the finished matches they played together). Players level on all of these share the rank. A match with a computer player gives its points but is left out of all three tie-breakers (decision 08, 2026-12-02).
 
 ## 10. Statistics
-The system maintains metrics for total matches, total points, count of placements (1st-4th), average points, and last match performance.
+The system maintains metrics for total matches, total points, count of placements (1st-4th), last places, losses, withdrawals, average placement, and last match performance (matches against the computer excluded).
 
