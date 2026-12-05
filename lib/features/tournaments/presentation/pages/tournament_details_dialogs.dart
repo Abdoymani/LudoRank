@@ -220,7 +220,13 @@ class _NotesCard extends StatelessWidget {
                 color: scheme.onSurfaceVariant,
               ),
               const SizedBox(width: 10),
-              Expanded(child: ArabicText(notes)),
+              Expanded(
+                child: ArabicText(
+                  notes,
+                  maxLines: 6,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ],
           ),
         ),

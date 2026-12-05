@@ -19,7 +19,8 @@ class HomeDao extends DatabaseAccessor<AppDatabase> with _$HomeDaoMixin {
   Future<int> getPlayersCount() async {
     final query = selectOnly(players)
       ..addColumns([players.id.count()])
-      ..where(players.id.isNotBot);
+      // Archived players are hidden from the players list it opens.
+      ..where(players.id.isNotBot & players.isActive.equals(true));
 
     final row = await query.getSingle();
 

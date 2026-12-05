@@ -47,6 +47,9 @@ dependencies:
   # Annotations such as @visibleForTesting in pure-Dart domain code
   # (already shipped with Flutter, so it adds nothing to the app).
   meta: ^1.17.0
+  # Counting what the user sees as one character (already shipped with
+  # Flutter, so it adds nothing to the app).
+  characters: ^1.4.0
 
   audioplayers: ^6.1.0
 

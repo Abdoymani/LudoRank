@@ -1,3 +1,4 @@
+import 'package:characters/characters.dart';
 import 'package:drift/drift.dart';
 
 import 'package:ludo_rank/core/database/database.dart' hide Tournament;
@@ -97,7 +98,10 @@ class TournamentManagementServiceImpl implements TournamentManagementService {
   @override
   Future<Tournament> updateNotes(String tournamentId, String? notes) async {
     final cleaned = Tournament.cleanNotes(notes);
-    if (cleaned != null && cleaned.length > Tournament.maxNotesLength) {
+    // Counted like the text field counts: what the user sees as one
+    // character (an emoji or a letter with its tashkeel).
+    if (cleaned != null &&
+        cleaned.characters.length > Tournament.maxNotesLength) {
       throw UserFacingError(
         'الملاحظات طويلة، أقصى حاجة ${Tournament.maxNotesLength} حرف.',
       );

@@ -69,6 +69,11 @@ void main() {
       );
       await service().updateNotes(id, 'x' * Tournament.maxNotesLength);
       expect((await load(id)).notes, hasLength(Tournament.maxNotesLength));
+      // Counted like the text field: an emoji is one character.
+      await service().updateNotes(
+        id,
+        '${'ع' * (Tournament.maxNotesLength - 20)}${'🎲' * 20}',
+      );
     });
 
     test('stay when the tournament is renamed or changes status', () async {
