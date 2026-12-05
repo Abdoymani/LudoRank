@@ -130,8 +130,11 @@ class AppDatabase extends _$AppDatabase {
 
     // Migration 7 -> 8: tournaments.rounds is gone (it was asked for but
     // never used). Rebuilding the table from its definition drops it.
+    // _rebuildTable, not a bare alterTable: the definition now has columns
+    // added by later steps (notes, schema 12) that a v6/v7 table lacks, and
+    // a bare alterTable would try to copy them and fail.
     if (from < 8 && await _hasColumn('tournaments', 'rounds')) {
-      await m.alterTable(TableMigration(tournaments));
+      await _rebuildTable(m, tournaments);
     }
 
     // Migration 8 -> 9: match length limit, match log and per-player
