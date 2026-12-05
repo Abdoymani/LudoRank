@@ -85,6 +85,42 @@ class PlayerInsightsServiceImpl implements PlayerInsightsService {
         )
         .get();
 
+    final places = await _db
+        .customSelect(
+          'SELECT '
+          'COALESCE(SUM(CASE WHEN mp.rank = 1 THEN 1 ELSE 0 END), 0) AS p1, '
+          'COALESCE(SUM(CASE WHEN mp.rank = 2 THEN 1 ELSE 0 END), 0) AS p2, '
+          'COALESCE(SUM(CASE WHEN mp.rank = 3 THEN 1 ELSE 0 END), 0) AS p3, '
+          'COALESCE(SUM(CASE WHEN mp.rank = 4 THEN 1 ELSE 0 END), 0) AS p4, '
+          'COALESCE(SUM(CASE WHEN mp.rank = m.players_count '
+          'THEN 1 ELSE 0 END), 0) AS lasts, '
+          'COALESCE(SUM(CASE WHEN mp.rank = 1 THEN 0 ELSE 1 END), 0) '
+          'AS losses, '
+          'COALESCE(SUM(CASE WHEN mp.withdrawn = 1 THEN 1 ELSE 0 END), 0) '
+          'AS withdrawals, '
+          'AVG(mp.rank) AS average_rank '
+          'FROM match_players mp JOIN matches m ON m.id = mp.match_id '
+          'WHERE mp.player_id = ? AND ${BotPlayerSql.recordMatch} '
+          '$inTournament',
+          variables: vars(),
+          readsFrom: {_db.matchPlayers, _db.matches},
+        )
+        .getSingle();
+
+    final last = await _db
+        .customSelect(
+          'SELECT t.name AS tournament, mp.rank AS rank, '
+          'm.players_count AS players, mp.points AS points '
+          'FROM match_players mp JOIN matches m ON m.id = mp.match_id '
+          'JOIN tournaments t ON t.id = m.tournament_id '
+          'WHERE mp.player_id = ? AND ${BotPlayerSql.recordMatch} '
+          '$inTournament'
+          'ORDER BY m.updated_at DESC, m.match_number DESC LIMIT 1',
+          variables: vars(),
+          readsFrom: {_db.matchPlayers, _db.matches, _db.tournaments},
+        )
+        .getSingleOrNull();
+
     final played = await _db
         .customSelect(
           'SELECT t.id AS id, t.name AS name, MAX(m.updated_at) AS last '
@@ -122,6 +158,23 @@ class PlayerInsightsServiceImpl implements PlayerInsightsService {
       sixes: counts.read<int>('sixes'),
       rolls: counts.read<int>('rolls'),
       modes: modes,
+      placements: {
+        for (final place in const [1, 2, 3, 4])
+          if (places.read<int>('p$place') > 0)
+            place: places.read<int>('p$place'),
+      },
+      lastPlaces: places.read<int>('lasts'),
+      losses: places.read<int>('losses'),
+      withdrawals: places.read<int>('withdrawals'),
+      averageRank: places.read<double?>('average_rank'),
+      lastMatch: last == null
+          ? null
+          : LastMatchSummary(
+              tournamentName: last.read<String>('tournament'),
+              rank: last.read<int?>('rank'),
+              playersCount: last.read<int>('players'),
+              points: last.read<int>('points'),
+            ),
       opponents: [
         for (final row in rivalRows)
           HeadToHeadRecord(

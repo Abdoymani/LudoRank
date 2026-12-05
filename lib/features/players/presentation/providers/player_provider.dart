@@ -18,7 +18,17 @@ class PlayerProvider extends ChangeNotifier {
   // Getters
   // ============================================================
 
+  /// Every player, archived ones included (names in standings, history
+  /// and stats still need them).
   List<Player> get players => List.unmodifiable(_players);
+
+  /// The players that are not archived: the ones offered when picking
+  /// players (adding them to a tournament).
+  List<Player> get activePlayers =>
+      List.unmodifiable(_players.where((player) => player.isActive));
+
+  /// How many players are archived.
+  int get archivedCount => _players.where((p) => !p.isActive).length;
 
   Map<String, PlayerStats> _stats = const {};
 
@@ -143,6 +153,21 @@ class PlayerProvider extends ChangeNotifier {
 
       rethrow;
     }
+  }
+
+  // ============================================================
+  // Archive
+  // ============================================================
+
+  /// Archives [player] (or brings them back when [archived] is false).
+  /// An archived player is only hidden from the players list and the
+  /// player pickers: their matches, standings and stats stay as they are.
+  /// Throws when it could not be saved (the list stays as it was).
+  Future<void> setArchived(Player player, {required bool archived}) async {
+    await repository.updatePlayer(
+      player.copyWith(isActive: !archived, updatedAt: DateTime.now()),
+    );
+    await loadPlayers();
   }
 
   // ============================================================

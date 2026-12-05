@@ -42,6 +42,25 @@ class PlayedTournament {
   const PlayedTournament({required this.id, required this.name});
 }
 
+/// The last match a player finished (the newest record match).
+class LastMatchSummary {
+  final String tournamentName;
+
+  /// The player's place in it (1 = won), null when it was not stored.
+  final int? rank;
+
+  /// How many players the match had.
+  final int playersCount;
+  final int points;
+
+  const LastMatchSummary({
+    required this.tournamentName,
+    required this.rank,
+    required this.playersCount,
+    required this.points,
+  });
+}
+
 /// A player's deeper numbers over every finished match (or one
 /// tournament's, see [PlayerInsightsService.load]).
 class PlayerInsights {
@@ -68,6 +87,26 @@ class PlayerInsights {
   /// always all of them, even when the numbers cover one).
   final List<PlayedTournament> tournaments;
 
+  /// How many times the player finished 1st, 2nd, 3rd and 4th, by place.
+  /// A place that never happened is left out ([placementCount] reads 0).
+  final Map<int, int> placements;
+
+  /// Matches the player finished last in (their place equals the match's
+  /// number of players). In a two-player match second is also last.
+  final int lastPlaces;
+
+  /// Matches the player did not win.
+  final int losses;
+
+  /// Matches the player withdrew from (they count as last place).
+  final int withdrawals;
+
+  /// The player's average place, null without matches.
+  final double? averageRank;
+
+  /// The newest of these matches, null without matches.
+  final LastMatchSummary? lastMatch;
+
   const PlayerInsights({
     required this.matches,
     required this.wins,
@@ -81,7 +120,16 @@ class PlayerInsights {
     this.titles = const [],
     this.streak = const WinStreak(current: 0, best: 0),
     this.tournaments = const [],
+    this.placements = const {},
+    this.lastPlaces = 0,
+    this.losses = 0,
+    this.withdrawals = 0,
+    this.averageRank,
+    this.lastMatch,
   });
+
+  /// How many times the player finished in [rank] (1 to 4).
+  int placementCount(int rank) => placements[rank] ?? 0;
 
   /// The opponent who finished above this player most often: at least
   /// [nemesisMinMatches] matches together and more often above than below.

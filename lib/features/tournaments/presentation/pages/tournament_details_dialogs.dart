@@ -1,7 +1,6 @@
 part of 'tournament_details_page.dart';
 
-// The rename and edit-modes dialogs of the tournament page (moved out
-// unchanged).
+// The rename, edit-modes and notes dialogs of the tournament page.
 class _RenameTournamentDialog extends StatefulWidget {
   final String initialName;
 
@@ -120,6 +119,112 @@ class _EditModesDialogState extends State<_EditModesDialog> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The organiser's notes, edited from the tournament menu. Pops the new
+/// text (blank clears the notes), or null when cancelled.
+class _TournamentNotesDialog extends StatefulWidget {
+  final String? initialNotes;
+
+  const _TournamentNotesDialog({required this.initialNotes});
+
+  @override
+  State<_TournamentNotesDialog> createState() => _TournamentNotesDialogState();
+}
+
+class _TournamentNotesDialogState extends State<_TournamentNotesDialog> {
+  late final _controller = TextEditingController(text: widget.initialNotes);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text(
+        'ملاحظات البطولة',
+        textDirection: TextDirection.rtl,
+        textAlign: TextAlign.left,
+      ),
+      content: ListenableBuilder(
+        listenable: _controller,
+        builder: (context, _) => TextField(
+          key: const ValueKey('tournament-notes-field'),
+          textDirection: inputDirectionOf(_controller.text),
+          textAlign: TextAlign.left,
+          controller: _controller,
+          autofocus: true,
+          minLines: 3,
+          maxLines: 8,
+          maxLength: Tournament.maxNotesLength,
+          keyboardType: TextInputType.multiline,
+          decoration: const InputDecoration(
+            hintText: 'مثلًا: القواعد اللي اتفقتوا عليها، أو مكان اللعب',
+            border: OutlineInputBorder(),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text(
+            'إلغاء',
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.left,
+          ),
+        ),
+        FilledButton(
+          key: const ValueKey('save-notes'),
+          onPressed: () => Navigator.pop(context, _controller.text),
+          child: const Text(
+            'حفظ',
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.left,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The notes under the tournament's header. Tapping edits them.
+class _NotesCard extends StatelessWidget {
+  final String notes;
+  final VoidCallback onTap;
+
+  const _NotesCard({required this.notes, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.surface.withValues(alpha: 0.55),
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        key: const ValueKey('tournament-notes'),
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Icons.sticky_note_2_outlined,
+                size: 20,
+                color: scheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 10),
+              Expanded(child: ArabicText(notes)),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

@@ -18,6 +18,9 @@ class Tournament extends Equatable {
   /// Input limit for the tournament name field.
   static const int maxNameLength = 30;
 
+  /// Input limit for the organiser's notes.
+  static const int maxNotesLength = 500;
+
   final String id;
 
   final String name;
@@ -32,6 +35,10 @@ class Tournament extends Equatable {
   /// One mode: every match uses it. Several: each match picks one.
   final Set<GameMode> gameModes;
 
+  /// The organiser's free notes, or null when there are none. Never an
+  /// empty or untrimmed string once read back (see [cleanNotes]).
+  final String? notes;
+
   const Tournament({
     required this.id,
     required this.name,
@@ -39,7 +46,14 @@ class Tournament extends Equatable {
     required this.createdAt,
     required this.updatedAt,
     this.gameModes = const {GameMode.fast},
+    this.notes,
   });
+
+  /// Trimmed notes, or null when they are empty.
+  static String? cleanNotes(String? notes) {
+    final trimmed = notes?.trim();
+    return trimmed == null || trimmed.isEmpty ? null : trimmed;
+  }
 
   /// The only allowed mode, or null when a match must pick one.
   GameMode? get singleGameMode =>
@@ -60,6 +74,20 @@ class Tournament extends Equatable {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       gameModes: gameModes ?? this.gameModes,
+      notes: notes,
+    );
+  }
+
+  /// A copy with [notes] (cleaned; null or blank clears them).
+  Tournament withNotes(String? notes, {DateTime? updatedAt}) {
+    return Tournament(
+      id: id,
+      name: name,
+      status: status,
+      createdAt: createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      gameModes: gameModes,
+      notes: cleanNotes(notes),
     );
   }
 
@@ -71,6 +99,7 @@ class Tournament extends Equatable {
     createdAt,
     updatedAt,
     gameModes,
+    notes,
   ];
 }
 

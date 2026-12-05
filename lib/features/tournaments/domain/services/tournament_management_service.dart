@@ -47,6 +47,10 @@ abstract interface class TournamentManagementService {
 
   Future<Tournament> rename(String tournamentId, String name);
 
+  /// Saves the organiser's notes (trimmed; blank clears them). Allowed in
+  /// every status, finished and cancelled included: it is only a note.
+  Future<Tournament> updateNotes(String tournamentId, String? notes);
+
   /// Only before the first match: matches keep the mode they were made in.
   Future<Tournament> updateGameModes(String tournamentId, Set<GameMode> modes);
 

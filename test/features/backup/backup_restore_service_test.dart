@@ -277,6 +277,42 @@ void main() {
     expect(rows.every((r) => !r.withdrawn), isTrue);
   });
 
+  test('tournament notes and archived players survive a JSON export and '
+      'its restore', () async {
+    await source.customStatement(
+      "UPDATE tournaments SET notes = 'القواعد: 6 بتطلّع' WHERE id = 't1'",
+    );
+    await source.customStatement(
+      "UPDATE players SET is_active = 0 WHERE id = 'p2'",
+    );
+    final withNotes = await DataExportService(
+      database: source,
+      waitForPendingSaves: () async {},
+      outputDirectory: () async => Directory('${dir.path}/out2'),
+      now: () => _now,
+    ).export();
+
+    final data =
+        jsonDecode(await withNotes.jsonFile.readAsString())
+            as Map<String, dynamic>;
+    final exported = (data['tournaments'] as List).single as Map;
+    expect(exported['notes'], 'القواعد: 6 بتطلّع');
+    final archived = (data['players'] as List).firstWhere(
+      (p) => (p as Map)['id'] == 'p2',
+    );
+    expect((archived as Map)['isActive'], isFalse);
+
+    await service.apply(await service.inspect(withNotes.jsonFile));
+
+    final tournament = await live.select(live.tournaments).getSingle();
+    expect(tournament.notes, 'القواعد: 6 بتطلّع');
+    final players = await live.select(live.players).get();
+    expect(
+      {for (final p in players) p.id: p.isActive},
+      {'p1': true, 'p2': false},
+    );
+  });
+
   test('an older .db is upgraded by the normal migrations', () async {
     // Schema 6: no game_modes / game_mode columns yet.
     final oldFile = File('${dir.path}/old.db');

@@ -92,6 +92,28 @@ class TournamentManagementServiceImpl implements TournamentManagementService {
     return updated;
   }
 
+  /// Saves the organiser's notes (trimmed; blank clears them). Allowed in
+  /// every status, finished and cancelled included: it is only a note.
+  @override
+  Future<Tournament> updateNotes(String tournamentId, String? notes) async {
+    final cleaned = Tournament.cleanNotes(notes);
+    if (cleaned != null && cleaned.length > Tournament.maxNotesLength) {
+      throw UserFacingError(
+        'الملاحظات طويلة، أقصى حاجة ${Tournament.maxNotesLength} حرف.',
+      );
+    }
+
+    final tournament = await _load(tournamentId);
+    if (tournament.status == TournamentStatus.unknown) {
+      throw UserFacingError('مينفعش تعدّل البطولة دي.');
+    }
+    if (cleaned == tournament.notes) return tournament;
+
+    final updated = tournament.withNotes(cleaned, updatedAt: _now());
+    await _write(updated);
+    return updated;
+  }
+
   /// Only before the first match: matches keep the mode they were made in.
   @override
   Future<Tournament> updateGameModes(String tournamentId, Set<GameMode> modes) {

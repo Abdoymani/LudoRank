@@ -15,6 +15,7 @@ import 'package:ludo_rank/features/matches/presentation/pages/create_match_page.
 import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
 import 'package:ludo_rank/features/matches/presentation/pages/tournament_matches_page.dart';
 import 'package:ludo_rank/features/players/presentation/providers/player_provider.dart';
+import 'package:ludo_rank/features/players/presentation/widgets/archived_label.dart';
 import 'package:ludo_rank/features/tournament_players/domain/entities/tournament_player.dart';
 import 'package:ludo_rank/features/tournament_players/presentation/pages/select_players_page.dart';
 import 'package:ludo_rank/features/tournament_players/presentation/providers/tournament_player_provider.dart';
@@ -28,7 +29,7 @@ import 'package:ludo_rank/shared/widgets/app_scaffold.dart';
 
 part 'tournament_details_dialogs.dart';
 
-enum _TournamentAction { rename, editModes, cancel, delete }
+enum _TournamentAction { rename, editModes, notes, cancel, delete }
 
 class TournamentDetailsPage extends StatefulWidget {
   final String tournamentId;
@@ -136,6 +137,8 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
         await _rename();
       case _TournamentAction.editModes:
         await _editModes();
+      case _TournamentAction.notes:
+        await _editNotes();
       case _TournamentAction.cancel:
         await _cancelTournament();
       case _TournamentAction.delete:
@@ -169,6 +172,21 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
     final saved = await _manage(
       () => management.updateGameModes(widget.tournamentId, modes),
       failure: 'حصلت مشكلة في حفظ الأنماط، جرّب تاني.',
+    );
+    if (saved) playUiSound(GameSound.uiSuccess);
+  }
+
+  Future<void> _editNotes() async {
+    final current = tournamentProvider.currentTournament;
+    if (current == null || current.status == TournamentStatus.unknown) return;
+    final notes = await showDialog<String>(
+      context: context,
+      builder: (_) => _TournamentNotesDialog(initialNotes: current.notes),
+    );
+    if (notes == null || Tournament.cleanNotes(notes) == current.notes) return;
+    final saved = await _manage(
+      () => management.updateNotes(widget.tournamentId, notes),
+      failure: 'حصلت مشكلة في حفظ الملاحظات، جرّب تاني.',
     );
     if (saved) playUiSound(GameSound.uiSuccess);
   }
@@ -354,6 +372,15 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
               ? 'تعديل الأنماط'
               : 'تعديل الأنماط (قبل أول مباراة)',
           enabled: allowed.canEditModes,
+        ),
+        item(
+          _TournamentAction.notes,
+          Icons.sticky_note_2_outlined,
+          tournamentProvider.currentTournament?.notes == null
+              ? 'إضافة ملاحظات'
+              : 'تعديل الملاحظات',
+          // Notes stay editable after the tournament ends or is cancelled.
+          enabled: allowed.canRename,
         ),
         item(
           _TournamentAction.cancel,
@@ -846,6 +873,10 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
                     GameModesGuideButton(highlight: tournament.gameModes),
                   ],
                 ),
+                if (tournament.notes != null) ...[
+                  const SizedBox(height: 10),
+                  _NotesCard(notes: tournament.notes!, onTap: _editNotes),
+                ],
               ],
               if (total > 0) ...[
                 const SizedBox(height: 10),
@@ -1221,7 +1252,8 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
 
   Widget _buildParticipantsSection() {
     return ListenableBuilder(
-      listenable: tournamentPlayerProvider,
+      // Names and the archived label come from the players.
+      listenable: Listenable.merge([tournamentPlayerProvider, playerProvider]),
       builder: (context, _) {
         final players = tournamentPlayerProvider.players;
 
@@ -1291,6 +1323,16 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
                           ),
                           textAlign: TextAlign.left,
                         ),
+                        subtitle:
+                            playerProvider
+                                    .getPlayerById(player.playerId)
+                                    ?.isActive ==
+                                false
+                            ? const Align(
+                                alignment: Alignment.centerLeft,
+                                child: ArchivedLabel(),
+                              )
+                            : null,
                         trailing: _canRemove(player)
                             ? IconButton(
                                 key: ValueKey('remove-${player.playerId}'),

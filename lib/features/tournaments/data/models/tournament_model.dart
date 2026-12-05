@@ -14,6 +14,7 @@ class TournamentModel extends Tournament {
     required super.createdAt,
     required super.updatedAt,
     super.gameModes,
+    super.notes,
   });
 
   factory TournamentModel.fromDrift(db.Tournament row) {
@@ -24,6 +25,7 @@ class TournamentModel extends Tournament {
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       gameModes: GameModeSet.decode(row.gameModes),
+      notes: Tournament.cleanNotes(row.notes),
     );
   }
 
@@ -44,6 +46,7 @@ class TournamentModel extends Tournament {
       createdAt: entity.createdAt,
       updatedAt: entity.updatedAt,
       gameModes: entity.gameModes,
+      notes: entity.notes,
     );
   }
 
@@ -63,6 +66,7 @@ class TournamentModel extends Tournament {
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
       gameModes: Value(GameModeSet.encode(gameModes)),
+      notes: Value(Tournament.cleanNotes(notes)),
     );
   }
 }
