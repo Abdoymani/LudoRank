@@ -1,4 +1,4 @@
-import 'package:ludo_rank/core/errors/user_message.dart';
+import 'package:ludo_rank/core/errors/user_facing_error.dart';
 import 'package:ludo_rank/core/transactions/transaction_runner.dart';
 import 'package:ludo_rank/features/players/domain/bot_players.dart';
 import 'package:ludo_rank/features/match_players/domain/repositories/match_player_repository.dart';
@@ -127,7 +127,7 @@ class CreateMatch {
   }
 
   void _validateMatch(Match match) {
-    if (!match.limit.isValid) {
+    if (!match.limit.isValid || !match.limit.isSingle) {
       throw ArgumentError('حد المباراة غير صالح.');
     }
     if (match.gameMode == null) {

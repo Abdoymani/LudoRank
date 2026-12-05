@@ -2,7 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ludo_rank/core/database/database.dart' as db;
 import 'package:ludo_rank/features/matches/data/repositories/match_repository_impl.dart';
-import 'package:ludo_rank/features/matches/domain/Use-cases/cancel_match.dart';
+import 'package:ludo_rank/features/matches/domain/use_cases/cancel_match.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
 import 'package:ludo_rank/features/matches/data/repositories/match_game_state_repository_impl.dart';

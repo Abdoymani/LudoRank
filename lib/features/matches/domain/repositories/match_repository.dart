@@ -13,7 +13,4 @@ abstract interface class MatchRepository {
 
   /// تحديث المباراة
   Future<void> update(Match match);
-
-  /// حذف المباراة
-  Future<void> delete(String id);
 }

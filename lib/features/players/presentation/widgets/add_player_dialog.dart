@@ -18,7 +18,16 @@ class AddPlayerDialog extends StatefulWidget {
   /// Null when the player cannot be deleted (they played matches).
   final Future<void> Function()? onDelete;
 
-  const AddPlayerDialog({super.key, this.player, this.onDelete});
+  /// Says why there is no delete button and points to archiving: the
+  /// player has a match that counts or is in a finished tournament.
+  final bool deleteBlocked;
+
+  const AddPlayerDialog({
+    super.key,
+    this.player,
+    this.onDelete,
+    this.deleteBlocked = false,
+  });
 
   @override
   State<AddPlayerDialog> createState() => _AddPlayerDialogState();
@@ -176,6 +185,10 @@ class _AddPlayerDialogState extends State<AddPlayerDialog> {
     }
   }
 
+  static const _deleteBlockedHint =
+      'مينفعش يتمسح لأن ليه مباريات أو في بطولة خلصت. '
+      'لو مش عايزه يظهر، أرشفه من زرار الأرشيف في القائمة.';
+
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
@@ -243,6 +256,16 @@ class _AddPlayerDialogState extends State<AddPlayerDialog> {
                   maxLines: 3,
                 ),
               ),
+              if (_editing && widget.deleteBlocked) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _deleteBlockedHint,
+                  key: const ValueKey('delete-blocked-hint'),
+                  textDirection: TextDirection.rtl,
+                  textAlign: TextAlign.left,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
             ],
           ),
         ),

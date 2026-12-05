@@ -2,6 +2,8 @@ import 'package:drift/drift.dart';
 
 import 'package:ludo_rank/core/database/database.dart';
 import 'package:ludo_rank/core/database/tables/match_players_table.dart';
+import 'package:ludo_rank/core/database/status_values.dart';
+import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
 
 part 'match_player_dao.g.dart';
 
@@ -34,7 +36,7 @@ class MatchPlayerDao extends DatabaseAccessor<AppDatabase>
           ])
           ..where(
             finishedMatches.tournamentId.equals(tournamentId) &
-                finishedMatches.status.equals('finished'),
+                finishedMatches.status.equals(MatchStatus.finished.dbValue),
           )
           ..orderBy([
             OrderingTerm.asc(finishedMatches.matchNumber),

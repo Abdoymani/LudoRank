@@ -153,6 +153,61 @@ class _PlayerStatsSheetState extends State<PlayerStatsSheet> {
       _Highlights(insights: s, nameOf: widget.nameOf),
       const SizedBox(height: 16),
       Text(
+        'المراكز',
+        style: heading,
+        textDirection: TextDirection.rtl,
+        textAlign: TextAlign.left,
+      ),
+      const SizedBox(height: 8),
+      Wrap(
+        key: const ValueKey('player-placements'),
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final (place, label) in const [
+            (1, 'الأول'),
+            (2, 'التاني'),
+            (3, 'التالت'),
+            (4, 'الرابع'),
+          ])
+            _Number(
+              key: ValueKey('placement-$place'),
+              label: label,
+              value: '${s.placementCount(place)}',
+            ),
+        ],
+      ),
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          _Number(
+            key: const ValueKey('player-average-rank'),
+            label: 'متوسط المركز',
+            value: s.averageRank == null
+                ? '—'
+                : s.averageRank!.toStringAsFixed(1),
+          ),
+          _Number(
+            key: const ValueKey('player-last-places'),
+            label: 'آخر واحد',
+            value: '${s.lastPlaces}',
+          ),
+          _Number(
+            key: const ValueKey('player-losses'),
+            label: 'خسارة',
+            value: '${s.losses}',
+          ),
+          _Number(
+            key: const ValueKey('player-withdrawals'),
+            label: 'انسحاب',
+            value: '${s.withdrawals}',
+          ),
+        ],
+      ),
+      const SizedBox(height: 16),
+      Text(
         'في الماتشات',
         style: heading,
         textDirection: TextDirection.rtl,
@@ -171,10 +226,10 @@ class _PlayerStatsSheetState extends State<PlayerStatsSheet> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            _Number(label: 'أكل', value: s.captures),
-            _Number(label: 'اتاكل', value: s.timesCaptured),
-            _Number(label: 'ستات', value: s.sixes),
-            _Number(label: 'رميات', value: s.rolls),
+            _Number(label: 'أكل', value: '${s.captures}'),
+            _Number(label: 'اتاكل', value: '${s.timesCaptured}'),
+            _Number(label: 'ستات', value: '${s.sixes}'),
+            _Number(label: 'رميات', value: '${s.rolls}'),
           ],
         ),
         if (s.matchesWithCounts < s.matches) ...[
@@ -267,16 +322,16 @@ class _PlayerStatsSheetState extends State<PlayerStatsSheet> {
 
 class _Number extends StatelessWidget {
   final String label;
-  final int value;
+  final String value;
 
-  const _Number({required this.label, required this.value});
+  const _Number({super.key, required this.label, required this.value});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
-      width: 74,
-      padding: const EdgeInsets.symmetric(vertical: 10),
+      constraints: const BoxConstraints(minWidth: 74),
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(12),
@@ -284,7 +339,7 @@ class _Number extends StatelessWidget {
       child: Column(
         children: [
           Text(
-            '$value',
+            value,
             style: theme.textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.w800,
             ),
@@ -361,6 +416,7 @@ class _Highlights extends StatelessWidget {
     final s = insights;
     final nemesis = s.nemesis;
     final streak = s.streak;
+    final last = s.lastMatch;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -389,6 +445,16 @@ class _Highlights extends StatelessWidget {
               ? 'أطول سلسلة مكسب: ${matchesLabel(streak.best)} ورا بعض'
               : null,
         ),
+        if (last != null) ...[
+          const SizedBox(height: 8),
+          _Highlight(
+            key: const ValueKey('player-last-match'),
+            icon: Icons.history_rounded,
+            color: const Color(0xFF2E8BC0),
+            title: 'آخر مباراة: ${last.tournamentName}',
+            detail: lastMatchDetail(last),
+          ),
+        ],
         if (nemesis != null) ...[
           const SizedBox(height: 8),
           _Highlight(
@@ -404,6 +470,14 @@ class _Highlights extends StatelessWidget {
       ],
     );
   }
+}
+
+/// "المركز 2 من 4 · 3 نقاط".
+String lastMatchDetail(LastMatchSummary last) {
+  final place = last.rank == null
+      ? 'المركز مش متسجل'
+      : 'المركز ${last.rank} من ${last.playersCount}';
+  return '$place · ${pointsLabel(last.points)}';
 }
 
 class _Highlight extends StatelessWidget {

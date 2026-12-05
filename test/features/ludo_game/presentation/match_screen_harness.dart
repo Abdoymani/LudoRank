@@ -20,7 +20,7 @@ import 'package:ludo_rank/features/ludo_game/presentation/geometry/ludo_board_ge
 import 'package:ludo_rank/features/ludo_game/presentation/pages/match_game_page.dart';
 import 'package:ludo_rank/features/ludo_game/presentation/widgets/match_ui/ludo_match_board.dart';
 import 'package:ludo_rank/features/match_players/domain/entities/match_player.dart';
-import 'package:ludo_rank/features/matches/domain/Use-cases/cancel_match.dart';
+import 'package:ludo_rank/features/matches/domain/use_cases/cancel_match.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
 import 'package:ludo_rank/features/matches/domain/services/match_game_session.dart';

@@ -50,7 +50,7 @@ A player can:
 
 - Be created.
 - Be edited.
-- Be archived.
+- Be archived (hidden from lists and pickers; kept in standings, history and stats). See docs/04.
 - Participate in multiple tournaments.
 - Participate in multiple matches.
 
@@ -81,7 +81,9 @@ Tournament Status:
 - Ready
 - Running
 - Finished
-- Archived
+- Cancelled
+
+(There is no "Archived" tournament status; see docs/04.)
 
 Only Draft tournaments can be edited freely.
 
@@ -118,9 +120,8 @@ A match has:
 
 Match Status:
 
-- Waiting
-- Ready
-- Running
+- Pending (created, not started)
+- Playing
 - Finished
 - Cancelled
 
@@ -151,7 +152,7 @@ The application supports:
 - 3 Players
 - 4 Players
 
-The number of players is fixed before the tournament starts.
+The number of players is chosen for each match (2–4), not for the tournament (decision 08).
 
 ---
 
@@ -229,17 +230,16 @@ Suggested priority:
 
 # 14. Withdrawal Rules
 
-A player may withdraw before or during a tournament.
+A player may withdraw from a match while it is played (decision 08, 2026-12-02).
 
 If a player withdraws during a match:
 
-- The player receives the last available position.
-- The player receives the points of the last position.
-- The player is marked as Withdrawn.
+- The player receives the last available position (the first to withdraw is last).
+- The player receives the normal points of that position.
+- The player is marked as Withdrawn; their tokens leave the board and their turns are skipped.
+- If only computer players are left, the match ends at once and they are ranked by progress.
 
-Previous finished matches remain unchanged.
-
-Future matches will follow the tournament withdrawal policy.
+A withdrawal affects that match only: the player stays in the tournament. Previous finished matches remain unchanged. Withdrawing from a whole tournament is not implemented.
 
 ---
 
@@ -276,7 +276,7 @@ The system calculates:
 - Wins
 - Losses
 - Total Points
-- Average Points
+- Average Placement (points differ with the number of players)
 - Win Rate
 - First Places
 - Last Places
@@ -309,7 +309,7 @@ The Tournament Engine is responsible for:
 
 - Tournament Creation
 - Player Assignment
-- Match Generation
+- Match Setup (the organiser picks the players; the least-played are suggested first; no automatic schedule)
 - Ranking
 - Statistics
 - Leaderboard

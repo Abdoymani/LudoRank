@@ -1,9 +1,9 @@
 import 'package:drift/drift.dart';
 
 import 'package:ludo_rank/core/database/database.dart';
+import 'package:ludo_rank/features/players/data/data_sources/local/bot_player_sql.dart';
 import 'package:ludo_rank/core/database/tables/players_table.dart';
 import 'package:ludo_rank/features/players/data/data_sources/local/bot_filters.dart';
-import 'package:ludo_rank/features/players/domain/bot_players.dart';
 import 'package:ludo_rank/features/players/domain/services/player_name_normalizer.dart';
 
 part 'player_dao.g.dart';
@@ -26,7 +26,7 @@ class PlayerDao extends DatabaseAccessor<AppDatabase> with _$PlayerDaoMixin {
       'SUM(CASE WHEN mp.rank = 1 THEN 1 ELSE 0 END) AS wins, '
       'SUM(mp.points) AS points '
       'FROM match_players mp JOIN matches m ON m.id = mp.match_id '
-      'WHERE ${BotPlayers.recordMatchSql} '
+      'WHERE ${BotPlayerSql.recordMatch} '
       'GROUP BY mp.player_id',
     ).get();
     return {
@@ -70,10 +70,6 @@ class PlayerDao extends DatabaseAccessor<AppDatabase> with _$PlayerDaoMixin {
 
   Future<bool> updatePlayer(PlayersCompanion player) {
     return update(players).replace(player);
-  }
-
-  Future<int> deletePlayer(String id) {
-    return (delete(players)..where((tbl) => tbl.id.equals(id))).go();
   }
 
   //

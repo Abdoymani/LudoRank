@@ -3,6 +3,8 @@ import 'package:drift/drift.dart';
 import 'package:ludo_rank/core/database/database.dart';
 import 'package:ludo_rank/core/database/database.dart' as db;
 import 'package:ludo_rank/core/database/tables/matches_table.dart';
+import 'package:ludo_rank/core/database/status_values.dart';
+import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
 
 part 'match_dao.g.dart';
 
@@ -65,10 +67,14 @@ class MatchDao extends DatabaseAccessor<AppDatabase> with _$MatchDaoMixin {
   Future<int> deleteMatch(String id) {
     return transaction(() async {
       final match = await getMatchById(id);
-      if (match != null && match.status == 'finished') {
+      if (match != null && match.status == MatchStatus.finished.dbValue) {
         throw StateError('لا يمكن حذف مباراة منتهية.');
       }
 
+      await customStatement(
+        'DELETE FROM match_player_stats WHERE match_id = ?',
+        [id],
+      );
       await customStatement('DELETE FROM match_players WHERE match_id = ?', [
         id,
       ]);

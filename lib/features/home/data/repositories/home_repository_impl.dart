@@ -7,6 +7,7 @@ import 'package:ludo_rank/features/matches/data/models/match_model.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
 import 'package:ludo_rank/features/tournaments/data/models/tournament_model.dart';
 import 'package:ludo_rank/features/tournaments/domain/entities/tournament.dart';
+import 'package:ludo_rank/core/database/status_values.dart';
 
 class HomeRepositoryImpl implements HomeRepository {
   final HomeDao dao;
@@ -50,7 +51,7 @@ class HomeRepositoryImpl implements HomeRepository {
 
   Future<MatchOverview?> _resumableMatch() async {
     final rows = await dao.getMatchesWithTournament(
-      status: MatchStatus.playing.name,
+      status: MatchStatus.playing.dbValue,
       limit: 1,
     );
     return rows.isEmpty ? null : _overview(rows.single);

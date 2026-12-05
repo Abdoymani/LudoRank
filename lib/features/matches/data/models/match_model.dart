@@ -5,6 +5,7 @@ import 'package:ludo_rank/core/database/database.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/match_record.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
+import 'package:ludo_rank/core/database/status_values.dart';
 
 class MatchModel extends Match {
   const MatchModel({
@@ -41,9 +42,8 @@ class MatchModel extends Match {
   /// Unknown stored values become [MatchStatus.unknown] instead of
   /// crashing the whole list.
   static MatchStatus parseStatus(String value) {
-    for (final status in MatchStatus.values) {
-      if (status != MatchStatus.unknown && status.name == value) return status;
-    }
+    final status = MatchStatusDb.parse(value);
+    if (status != MatchStatus.unknown) return status;
     debugPrint('Unknown match status "$value"; shown as unknown.');
     return MatchStatus.unknown;
   }
@@ -74,7 +74,7 @@ class MatchModel extends Match {
       tournamentId: Value(tournamentId),
       matchNumber: Value(matchNumber),
       playersCount: Value(playersCount),
-      status: Value(status.name),
+      status: Value(status.dbValue),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
       gameMode: Value(gameModeId),

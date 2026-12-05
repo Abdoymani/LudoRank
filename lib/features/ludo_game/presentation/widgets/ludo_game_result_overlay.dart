@@ -159,10 +159,21 @@ class _LudoGameResultOverlayState extends State<LudoGameResultOverlay>
     final gamePlayers = widget.gamePlayers;
 
     // Ranked by how far their pieces got, not by reaching the goal.
-    final byProgress = <String>{
-      if (widget.endedByLimit && gameResult != null)
+    final withdrew = <String>{
+      if (gameResult != null)
         for (final result in gameResult.players)
-          if (!result.finished) result.playerId,
+          if (result.withdrawn) result.playerId,
+    };
+    // Several players left unfinished without withdrawing: the length
+    // limit, or only computer players left after the last person withdrew.
+    final unranked = [
+      if (gameResult != null)
+        for (final result in gameResult.players)
+          if (!result.finished && !result.withdrawn) result.playerId,
+    ];
+    final byProgress = <String>{
+      if (widget.endedByLimit || (withdrew.isNotEmpty && unranked.length > 1))
+        ...unranked,
     };
 
     final sortedPlayers = [...players]
@@ -275,6 +286,7 @@ class _LudoGameResultOverlayState extends State<LudoGameResultOverlay>
                           playerNames: playerNames,
                           playerColors: playerColors,
                           byProgress: byProgress,
+                          withdrew: withdrew,
                           reveal: _reveal,
                         )
                       else if (gameResult != null)
@@ -284,6 +296,7 @@ class _LudoGameResultOverlayState extends State<LudoGameResultOverlay>
                           playerNames: playerNames,
                           playerColors: playerColors,
                           byProgress: byProgress,
+                          withdrew: withdrew,
                           reveal: _reveal,
                         ),
 
@@ -363,6 +376,7 @@ class _ResultsList extends StatelessWidget {
   final Map<String, String> playerNames;
   final Map<String, Color> playerColors;
   final Set<String> byProgress;
+  final Set<String> withdrew;
   final _RankReveal reveal;
 
   const _ResultsList({
@@ -370,6 +384,7 @@ class _ResultsList extends StatelessWidget {
     required this.playerNames,
     required this.playerColors,
     required this.byProgress,
+    this.withdrew = const {},
     required this.reveal,
   });
 
@@ -389,6 +404,9 @@ class _ResultsList extends StatelessWidget {
                     'اللاعب ${players[index].seat}',
                 color: playerColors[players[index].playerId],
                 byProgress: byProgress.contains(players[index].playerId),
+                withdrew:
+                    players[index].withdrawn ||
+                    withdrew.contains(players[index].playerId),
               ),
             ),
           ),
@@ -406,12 +424,14 @@ class _ResultRow extends StatelessWidget {
   final String displayName;
   final Color? color;
   final bool byProgress;
+  final bool withdrew;
 
   const _ResultRow({
     required this.player,
     required this.displayName,
     required this.color,
     this.byProgress = false,
+    this.withdrew = false,
   });
 
   @override
@@ -460,6 +480,11 @@ class _ResultRow extends StatelessWidget {
             ByProgressBadge(color: playerColor),
             const SizedBox(width: 6),
           ],
+          if (withdrew) ...[
+            const SizedBox(width: 6),
+            WithdrewBadge(color: playerColor),
+            const SizedBox(width: 6),
+          ],
 
           Text(
             pointsLabel(player.points),
@@ -486,6 +511,7 @@ class _EngineResultsList extends StatelessWidget {
   final Map<String, String> playerNames;
   final Map<String, Color> playerColors;
   final Set<String> byProgress;
+  final Set<String> withdrew;
   final _RankReveal reveal;
 
   const _EngineResultsList({
@@ -494,6 +520,7 @@ class _EngineResultsList extends StatelessWidget {
     required this.playerNames,
     required this.playerColors,
     required this.byProgress,
+    this.withdrew = const {},
     required this.reveal,
   });
 
@@ -516,6 +543,7 @@ class _EngineResultsList extends StatelessWidget {
                     _fallbackName(results[index].playerId),
                 color: playerColors[results[index].playerId],
                 byProgress: byProgress.contains(results[index].playerId),
+                withdrew: withdrew.contains(results[index].playerId),
               ),
             ),
           ),
@@ -543,12 +571,14 @@ class _EngineResultRow extends StatelessWidget {
   final String displayName;
   final Color? color;
   final bool byProgress;
+  final bool withdrew;
 
   const _EngineResultRow({
     required this.rank,
     required this.displayName,
     required this.color,
     this.byProgress = false,
+    this.withdrew = false,
   });
 
   @override
@@ -595,6 +625,11 @@ class _EngineResultRow extends StatelessWidget {
           if (byProgress) ...[
             const SizedBox(width: 6),
             ByProgressBadge(color: playerColor),
+            const SizedBox(width: 6),
+          ],
+          if (withdrew) ...[
+            const SizedBox(width: 6),
+            WithdrewBadge(color: playerColor),
             const SizedBox(width: 6),
           ],
         ],

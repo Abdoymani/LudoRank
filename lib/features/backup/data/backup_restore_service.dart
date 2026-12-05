@@ -9,6 +9,8 @@ import 'package:sqlite3/sqlite3.dart' as sqlite;
 
 import 'package:ludo_rank/core/database/database.dart';
 import 'package:ludo_rank/features/backup/data/data_export_service.dart';
+import 'package:ludo_rank/core/database/status_values.dart';
+import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
 
 /// Why a backup file cannot be restored. Each reason has its own Arabic
 /// message (see [RestoreFailure.message]).
@@ -383,7 +385,10 @@ class BackupRestoreService {
         db.matchPlayers,
         [
           for (final json in list('matchPlayers'))
-            MatchPlayer.fromJson(json, serializer: serializer),
+            MatchPlayer.fromJson(
+              _withDefaults(json, MatchPlayerJsonDefaults.values),
+              serializer: serializer,
+            ),
         ],
       ));
       // Exports before schema 9 have no per-player match stats.
@@ -480,7 +485,7 @@ class BackupRestoreService {
         (SELECT COUNT(*) FROM players) AS players,
         (SELECT COUNT(*) FROM tournaments) AS tournaments,
         (SELECT COUNT(*) FROM matches) AS matches,
-        (SELECT COUNT(*) FROM matches WHERE status = 'finished') AS finished
+        (SELECT COUNT(*) FROM matches WHERE status = '${MatchStatus.finished.dbValue}') AS finished
     ''').getSingle();
     return BackupCounts(
       players: row.read<int>('players'),
@@ -757,5 +762,13 @@ abstract final class MatchJsonDefaults {
     'startingSeat': 1,
     // Exports before schema 11 had no finals.
     'isFinal': false,
+  };
+}
+
+/// Values for match player fields that older exports do not have.
+abstract final class MatchPlayerJsonDefaults {
+  static const Map<String, Object?> values = {
+    // Exports before schema 12: nobody had withdrawn.
+    'withdrawn': false,
   };
 }

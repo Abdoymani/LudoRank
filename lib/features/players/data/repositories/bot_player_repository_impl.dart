@@ -2,15 +2,16 @@ import 'package:drift/drift.dart';
 
 import 'package:ludo_rank/core/database/database.dart';
 import 'package:ludo_rank/features/players/domain/bot_players.dart';
+import 'package:ludo_rank/features/players/domain/repositories/bot_player_repository.dart';
 import 'package:ludo_rank/features/players/domain/services/player_name_normalizer.dart';
 
 /// Creates the computer players' rows the first time a match needs them.
-class BotPlayerStore {
+class BotPlayerRepositoryImpl implements BotPlayerRepository {
   final AppDatabase _db;
 
-  BotPlayerStore(this._db);
+  BotPlayerRepositoryImpl(this._db);
 
-  /// Makes sure computer players 1..[count] exist.
+  @override
   Future<void> ensure(int count) async {
     for (final number in BotPlayers.numbers.take(count)) {
       final id = BotPlayers.idOf(number);

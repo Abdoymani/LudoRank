@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:ludo_rank/core/audio/game_sound.dart';
 import 'package:ludo_rank/core/audio/ui_sounds.dart';
 import 'package:ludo_rank/core/settings/app_settings.dart';
+import 'package:ludo_rank/features/backup/presentation/weekly_backup_platform.dart';
 import 'package:ludo_rank/features/backup/data/backup_restore_service.dart';
 import 'package:ludo_rank/features/backup/data/data_export_service.dart';
 import 'package:ludo_rank/shared/widgets/app_ui.dart';
@@ -580,36 +581,39 @@ class _BackupSheetState extends State<BackupSheet> {
                 onTap: _busy ? null : () => _restore(file: safety),
               ),
             ],
-            const SizedBox(height: 14),
-            Text(
-              'نسخ أسبوعية على الموبايل',
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.bold,
+            // Phones only; on a computer, still offer copies made before.
+            if (weeklyBackupSupported || _weekly.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              Text(
+                'نسخ أسبوعية على الموبايل',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+                textDirection: TextDirection.rtl,
+                textAlign: TextAlign.left,
               ),
-              textDirection: TextDirection.rtl,
-              textAlign: TextAlign.left,
-            ),
-            Text(
-              'التطبيق بيحفظ نسخة لوحده كل أسبوع وبيحتفظ بآخر '
-              '${BackupRestoreService.keepWeeklyBackups}. دي على الموبايل '
-              'نفسه، فلو التطبيق اتمسح بتتمسح معاه: اعمل نسخة برّه كمان.',
-              style: theme.textTheme.bodySmall,
-              textDirection: textDirectionOf(
+              Text(
                 'التطبيق بيحفظ نسخة لوحده كل أسبوع وبيحتفظ بآخر '
                 '${BackupRestoreService.keepWeeklyBackups}. دي على الموبايل '
                 'نفسه، فلو التطبيق اتمسح بتتمسح معاه: اعمل نسخة برّه كمان.',
+                style: theme.textTheme.bodySmall,
+                textDirection: textDirectionOf(
+                  'التطبيق بيحفظ نسخة لوحده كل أسبوع وبيحتفظ بآخر '
+                  '${BackupRestoreService.keepWeeklyBackups}. دي على الموبايل '
+                  'نفسه، فلو التطبيق اتمسح بتتمسح معاه: اعمل نسخة برّه كمان.',
+                ),
+                textAlign: TextAlign.left,
               ),
-              textAlign: TextAlign.left,
-            ),
-            for (final (index, file) in _weekly.indexed) ...[
-              const SizedBox(height: 8),
-              _SheetAction(
-                key: ValueKey('backup-weekly-$index'),
-                icon: Icons.event_repeat_rounded,
-                title: 'رجّع النسخة الأسبوعية',
-                subtitle: _weeklyLabel(file),
-                onTap: _busy ? null : () => _restore(file: file),
-              ),
+              for (final (index, file) in _weekly.indexed) ...[
+                const SizedBox(height: 8),
+                _SheetAction(
+                  key: ValueKey('backup-weekly-$index'),
+                  icon: Icons.event_repeat_rounded,
+                  title: 'رجّع النسخة الأسبوعية',
+                  subtitle: _weeklyLabel(file),
+                  onTap: _busy ? null : () => _restore(file: file),
+                ),
+              ],
             ],
           ],
         ),

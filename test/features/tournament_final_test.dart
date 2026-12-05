@@ -6,14 +6,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
 import 'package:ludo_rank/core/errors/user_message.dart';
 import 'package:ludo_rank/features/match_players/domain/entities/match_player.dart';
-import 'package:ludo_rank/features/matches/domain/Use-cases/create_match.dart';
+import 'package:ludo_rank/features/matches/domain/use_cases/create_match.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
 import 'package:ludo_rank/features/matches/domain/services/match_game_service.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/turn_state.dart';
 import 'package:ludo_rank/features/tournaments/domain/repositories/tournament_repository.dart';
 import 'package:ludo_rank/features/matches/presentation/pages/create_match_page.dart';
-import 'package:ludo_rank/features/players/data/bot_player_store.dart';
+import 'package:ludo_rank/features/players/domain/repositories/bot_player_repository.dart';
 import 'package:ludo_rank/features/tournaments/domain/entities/tournament.dart';
 import 'package:ludo_rank/features/tournaments/domain/services/honours_service.dart';
 import 'package:ludo_rank/features/tournaments/domain/services/tournament_standings_calculator.dart';
@@ -140,7 +140,7 @@ void main() {
 
   test('one final per tournament, and no computer in it', () async {
     await seed();
-    await sl<BotPlayerStore>().ensure(1);
+    await sl<BotPlayerRepository>().ensure(1);
 
     await expectLater(
       createMatch(players: [ali, 'bot-1'], isFinal: true),

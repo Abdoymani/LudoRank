@@ -18,7 +18,7 @@
    git checkout -b fix/tournament-tiebreak
    ```
    أمثلة: `fix/...` للإصلاح، و`feat/...` لميزة جديدة، و`docs/...` للتوثيق.
-3. **اشتغل وشغّل الاختبارات** قبل الـ commit: `flutter test` و`flutter analyze`.
+3. **اشتغل وشغّل الاختبارات** قبل الـ commit: `dart format lib test` و`flutter analyze` و`flutter test` (الـ CI بيفشل لو التنسيق مش مظبوط).
 4. **commit برسالة بتشرح** اتعمل إيه وليه.
 5. **ارفع وافتح Pull Request** على `main`، واكتب فيه اتعمل إيه وجربته إزاي.
 6. **التاني يراجع** ويجرّب، وبعدها merge.
@@ -33,8 +33,12 @@
   1. ترفع `schemaVersion` في `database.dart`.
   2. تكتب migration في `onUpgrade`.
   3. تشغّل `dart run build_runner build --delete-conflicting-outputs`.
-  4. تكتب اختبار migration (شوف `test/core/database/schema_v5_test.dart` لأبسط مثال).
+  4. تكتب اختبار migration (شوف `test/core/database/schema_v5_test.dart` لأبسط مثال، و`database_migration_test.dart` للترقية من أول نسخة).
   ولو ما عملتش كده، الموبايلات اللي عليها النسخة القديمة هتقع.
+  - **كل خطوة لازم تنفع تتعاد:** الترقية كلها جوه transaction، بس لو اتقطعت لازم تنفع تتعاد من الأول من غير غلط (استخدم `_addColumnIfMissing` و`_hasColumn`).
+  - **قيم الـ migrations القديمة ما تتغيرش:** النصوص زي `'finished'` جوه خطوات الترقية القديمة متكتبة بإيدها عن قصد. في الكود العادي استخدم `MatchStatus.x.dbValue` و`TournamentStatus.x.dbValue` (`core/database/status_values.dart`)، واختبار `status_values_test.dart` بيمنع إن القيم المتخزنة تتغير.
+  - **خلي بالك من خطوة 5→6:** بتعيد بناء الجداول من **التعريف الحالي**. لو شلت عمود أو غيّرت اسمه أو ضفت عمود `NOT NULL` من غير قيمة افتراضية، الترقية من نسخة أقدم من 6 ممكن تفشل. جرّب الترقية من v4 قبل أي تغيير زي ده.
+- **الطبقات:** ملفات `domain` ما تستوردش `drift` ولا `flutter` ولا أي حاجة من `data`. اللي محتاج قاعدة البيانات يبقى واجهة في `domain` وتنفيذها في `data`، ويتسجل في `injection_container.dart`. ولو حاجة في `core` هتتستورد من `domain` لازم تبقى Dart صافي (زي `core/errors/user_facing_error.dart`). اختبار `test/architecture/domain_layer_test.dart` بيتأكد من ده. الشاشات تستورد من `domain`، ما عدا النسخ الاحتياطي، وشاشة البداية اللي بتفتح قاعدة البيانات بدري، وحفظ قاعدة البيانات لما التطبيق يروح الخلفية في شاشة اللعب (ودول مقصودين).
 - **قواعد اللعبة:** أي تغيير لازم يتكتب في [08_Decisions.md](08_Decisions.md) ويكون عليه اختبار.
 - **ما ترفعش** ملفات `build/` ولا مفاتيح التوقيع (`key.properties`، `*.jks`).
 

@@ -52,12 +52,16 @@ class GamePlayerResult extends Equatable {
   /// هل اللاعب أنهى اللعبة فعليًا؟
   final bool finished;
 
+  /// The player withdrew from the match (always the last places).
+  final bool withdrawn;
+
   const GamePlayerResult({
     required this.playerId,
     required this.rank,
     required this.finished,
+    this.withdrawn = false,
   });
 
   @override
-  List<Object?> get props => [playerId, rank, finished];
+  List<Object?> get props => [playerId, rank, finished, withdrawn];
 }

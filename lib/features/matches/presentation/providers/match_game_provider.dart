@@ -1,4 +1,7 @@
 import 'package:ludo_rank/core/errors/user_message.dart';
+import 'package:ludo_rank/features/matches/presentation/providers/roll_events.dart';
+
+export 'package:ludo_rank/features/matches/presentation/providers/roll_events.dart';
 import 'dart:async';
 import 'dart:math';
 
@@ -193,12 +196,14 @@ class MatchGameProvider extends ChangeNotifier {
       if (turnState?.isRolling == true) {
         unawaited(rollDice(byBot: true));
       } else if (turnState?.isPlaying == true && availableMoves.isNotEmpty) {
-        final MoveOption move;
+        MoveOption move;
         try {
           move = bot.chooseMove(session.state);
         } catch (e) {
-          debugPrint('Bot move failed: $e');
-          return;
+          // Never leave the match stuck on the computer's turn: play the
+          // first legal move instead.
+          debugPrint('Bot move failed, playing the first legal move: $e');
+          move = availableMoves.first;
         }
         _pendingAutoMove = move;
         notifyListeners();
@@ -333,6 +338,33 @@ class MatchGameProvider extends ChangeNotifier {
 
   List<LudoPlayer> get players {
     return _session?.state.players ?? const <LudoPlayer>[];
+  }
+
+  List<LudoPlayer>? _boardSource;
+  List<String> _boardWithdrawn = const [];
+  List<LudoPlayer> _boardPlayers = const [];
+
+  /// [players] as the board draws them: a player who withdrew has no
+  /// tokens on it. The same list comes back until the board changes, so
+  /// the board does not rebuild for nothing.
+  List<LudoPlayer> get boardPlayers {
+    final state = _session?.state;
+    if (state == null) return const <LudoPlayer>[];
+    final withdrawn = state.withdrawnPlayerIds;
+    if (withdrawn.isEmpty) return state.players;
+    if (identical(_boardSource, state.players) &&
+        _boardWithdrawn.length == withdrawn.length) {
+      return _boardPlayers;
+    }
+    _boardSource = state.players;
+    _boardWithdrawn = withdrawn;
+    _boardPlayers = List.unmodifiable([
+      for (final player in state.players)
+        withdrawn.contains(player.playerId)
+            ? player.copyWith(tokens: const [])
+            : player,
+    ]);
+    return _boardPlayers;
   }
 
   LudoPlayer? get currentPlayer {
@@ -1137,6 +1169,91 @@ class MatchGameProvider extends ChangeNotifier {
   }
 
   // ============================================================
+  // WITHDRAWAL
+  // ============================================================
+
+  /// People (not computer players) who may withdraw now: still playing,
+  /// neither finished nor already withdrawn.
+  List<LudoPlayer> get withdrawablePlayers {
+    final session = _session;
+    if (session == null || session.isFinished) return const [];
+    return [
+      for (final player in session.state.players)
+        if (!BotPlayers.isBot(player.playerId) &&
+            session.engine.canWithdraw(player.playerId))
+          player,
+    ];
+  }
+
+  /// [playerId] withdraws from this match (decision 08, 2026-12-02): last
+  /// place with that place's normal points, tokens off the board, turns
+  /// skipped. Saved like a move; when it ends the match (enough players
+  /// finished, or only computer players left) the result is saved.
+  ///
+  /// Returns false when it could not be done now (an animation or a save
+  /// is running, or the player cannot withdraw).
+  Future<bool> withdrawPlayer(String playerId) async {
+    if (isSnapshotSaveBlocked ||
+        isLoading ||
+        isGameFinished ||
+        isInputLocked ||
+        _isAutoMoveExecuting) {
+      return false;
+    }
+
+    final currentSession = _session;
+    if (currentSession == null ||
+        !currentSession.engine.canWithdraw(playerId)) {
+      return false;
+    }
+
+    try {
+      _error = null;
+      final wasTheirTurn = currentSession.currentPlayerId == playerId;
+      currentSession.engine.withdraw(playerId);
+
+      // Another player's choices and offered move stay as they were.
+      if (wasTheirTurn || currentSession.isFinished) {
+        _selectedTokenId = null;
+        _selectedRollSequence = null;
+        _pendingAutoMove = null;
+      }
+
+      if (currentSession.isFinished) {
+        notifyListeners();
+        if (_matchStatus != MatchStatus.finished) {
+          await _completeFinishedMatch();
+        }
+        return true;
+      }
+
+      _isSavingSnapshot = true;
+      _snapshotSaveFailed = false;
+      notifyListeners();
+
+      try {
+        await _trackSave(service.saveSnapshot(session: currentSession));
+        _isSavingSnapshot = false;
+        _snapshotSaveFailed = false;
+      } catch (e) {
+        _isSavingSnapshot = false;
+        _snapshotSaveFailed = true;
+        _error = userMessage(
+          e,
+          'حصلت مشكلة في حفظ الانسحاب. دوس "إعادة المحاولة".',
+        );
+      }
+
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _error = userMessage(e, 'اللاعب ده ما ينفعش ينسحب دلوقتي.');
+      notifyListeners();
+      return false;
+    }
+  }
+
+  // ============================================================
   // HANDLE ROLL TAP
   // ============================================================
   Future<void> handleAvailableRollTap(int sequence) async {
@@ -1427,56 +1544,4 @@ class MatchGameProvider extends ChangeNotifier {
       notifyListeners();
     });
   }
-}
-
-/// A roll whose die is tumbling on the roller's card.
-@immutable
-class DiceRollAnimation {
-  /// Changes with every roll, so the card restarts its animation.
-  final int id;
-
-  /// Who rolled: their card keeps showing while the die tumbles, even if
-  /// the roll passed the turn.
-  final String playerId;
-
-  /// The value the die stops on.
-  final int value;
-
-  /// The roller's turn before this roll (what their card shows meanwhile).
-  final TurnState turnStateBefore;
-
-  final Duration duration;
-
-  const DiceRollAnimation({
-    required this.id,
-    required this.playerId,
-    required this.value,
-    required this.turnStateBefore,
-    required this.duration,
-  });
-
-  @override
-  bool operator ==(Object other) =>
-      other is DiceRollAnimation && other.id == id;
-
-  @override
-  int get hashCode => id.hashCode;
-}
-
-/// A roll that ended the turn without a move, shown briefly to the players.
-@immutable
-class RollNotice {
-  final String playerId;
-  final String playerName;
-  final int value;
-
-  /// True when this was the third six (the whole turn is cancelled).
-  final bool turnCancelled;
-
-  const RollNotice({
-    required this.playerId,
-    required this.playerName,
-    required this.value,
-    required this.turnCancelled,
-  });
 }

@@ -15,6 +15,9 @@ class MatchPlayer extends Equatable {
 
   final bool finished;
 
+  /// The player withdrew from this match (last place, normal points).
+  final bool withdrawn;
+
   const MatchPlayer({
     required this.id,
     required this.matchId,
@@ -23,6 +26,7 @@ class MatchPlayer extends Equatable {
     this.rank,
     required this.points,
     required this.finished,
+    this.withdrawn = false,
   });
 
   MatchPlayer copyWith({
@@ -33,6 +37,7 @@ class MatchPlayer extends Equatable {
     int? rank,
     int? points,
     bool? finished,
+    bool? withdrawn,
   }) {
     return MatchPlayer(
       id: id ?? this.id,
@@ -42,6 +47,7 @@ class MatchPlayer extends Equatable {
       rank: rank ?? this.rank,
       points: points ?? this.points,
       finished: finished ?? this.finished,
+      withdrawn: withdrawn ?? this.withdrawn,
     );
   }
 
@@ -54,5 +60,6 @@ class MatchPlayer extends Equatable {
     rank,
     points,
     finished,
+    withdrawn,
   ];
 }

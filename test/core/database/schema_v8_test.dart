@@ -149,7 +149,53 @@ void main() {
       final match = await db.select(db.matches).getSingle();
       expect(match.isFinal, isFalse);
       final version = await db.customSelect('PRAGMA user_version').getSingle();
-      expect(version.read<int>('user_version'), 11);
+      expect(version.read<int>('user_version'), db.schemaVersion);
+    },
+  );
+
+  test(
+    'schema 11 -> 12 adds tournament notes and withdrawal; nobody withdrew',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('ludorank_v12_');
+      addTearDown(() => dir.delete(recursive: true));
+      final path = '${dir.path}/app.db';
+
+      final fresh = AppDatabase.forTesting(NativeDatabase(File(path)));
+      await fresh.customSelect('SELECT 1').get();
+      await fresh.close();
+      final raw = sqlite.sqlite3.open(path);
+      raw.execute('ALTER TABLE tournaments DROP COLUMN notes');
+      raw.execute('ALTER TABLE match_players DROP COLUMN withdrawn');
+      raw.execute(
+        "INSERT INTO tournaments (id, name, status, created_at, updated_at) "
+        "VALUES ('t1', 'كأس', 'running', 0, 0)",
+      );
+      raw.execute(
+        "INSERT INTO players (id, name, normalized_name, created_at, "
+        "updated_at) VALUES ('p1', 'علي', 'علي', 0, 0)",
+      );
+      raw.execute(
+        "INSERT INTO matches (id, tournament_id, match_number, status, "
+        "created_at, updated_at, players_count) "
+        "VALUES ('m1', 't1', 1, 'finished', 0, 0, 2)",
+      );
+      raw.execute(
+        "INSERT INTO match_players (id, match_id, player_id, seat, rank, "
+        "points, finished) VALUES ('mp1', 'm1', 'p1', 1, 1, 2, 1)",
+      );
+      raw.execute('PRAGMA user_version = 11');
+      raw.close();
+
+      final db = AppDatabase.forTesting(NativeDatabase(File(path)));
+      addTearDown(db.close);
+
+      final tournament = await db.select(db.tournaments).getSingle();
+      expect(tournament.notes, isNull);
+      final row = await db.select(db.matchPlayers).getSingle();
+      expect(row.withdrawn, isFalse);
+      expect(row.points, 2);
+      final version = await db.customSelect('PRAGMA user_version').getSingle();
+      expect(version.read<int>('user_version'), 12);
     },
   );
 }

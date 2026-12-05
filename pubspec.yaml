@@ -44,6 +44,12 @@ dependencies:
   shared_preferences: ^2.5.3
 
   equatable: ^2.0.7
+  # Annotations such as @visibleForTesting in pure-Dart domain code
+  # (already shipped with Flutter, so it adds nothing to the app).
+  meta: ^1.17.0
+  # Counting what the user sees as one character (already shipped with
+  # Flutter, so it adds nothing to the app).
+  characters: ^1.4.0
 
   audioplayers: ^6.1.0
 
@@ -67,12 +73,13 @@ dev_dependencies:
 
 flutter_launcher_icons:
   android: true
-  ios: true
+  ios: false
 
   image_path: "assets/icons/LudoRank_icon_1024_optimized.png"
 
-  adaptive_icon_foreground: "assets/icons/app_icon.png"
-  adaptive_icon_background: "assets/icons/app_icon.png"
+  # Android 8+: the art inside the safe zone, on the icon's own navy.
+  adaptive_icon_foreground: "assets/icons/app_icon_foreground.png"
+  adaptive_icon_background: "#011847"
 
 
   # The "flutter_lints" package below contains a set of recommended lints to
