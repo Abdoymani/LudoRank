@@ -46,8 +46,12 @@ dart format --output=none --set-exit-if-changed lib test   # لازم يعدّي
 
 ```bash
 flutter run                     # موبايل متوصّل بـ USB أو محاكي
-flutter build apk --release     # APK في build/app/outputs/flutter-apk/
+flutter build apk --release --split-per-abi   # APK لكل معالج في build/app/outputs/flutter-apk/
+flutter build appbundle --release            # AAB لو هيترفع على المتجر
 ```
+
+- **التوقيع:** لو فيه `android/key.properties` (مش في الريبو) النسخة بتتوقّع بالمفتاح الحقيقي، وإلا بمفتاح debug مع تحذير. الـ CI على `iso-abdo/LudoRank` بس اللي عنده المفتاح، فأي APK هيتوزع ييجي من هناك.
+- **رقم النسخة:** الـ CI بيبني بـ `--build-number=${{ github.run_number }}`. النسخة المبنية على جهازك رقمها 1، فما تتسطبش فوق نسخة من الـ CI.
 
 > ⚠️ **لو عندك بيانات قديمة على الموبايل:** نزّل الـ APK الجديد **فوق** القديم من غير ما تمسحه، عشان تتأكد إن الـ migration بتنقل البيانات صح.
 > لو البيانات مهمة، جرّب الأول على موبايل تاني أو على نسخة منها.

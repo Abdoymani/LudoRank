@@ -50,7 +50,7 @@ A player can:
 
 - Be created.
 - Be edited.
-- Be archived.
+- Be archived (hidden from lists and pickers; kept in standings, history and stats). See docs/04.
 - Participate in multiple tournaments.
 - Participate in multiple matches.
 
@@ -229,17 +229,16 @@ Suggested priority:
 
 # 14. Withdrawal Rules
 
-A player may withdraw before or during a tournament.
+A player may withdraw from a match while it is played (decision 08, 2026-12-02).
 
 If a player withdraws during a match:
 
-- The player receives the last available position.
-- The player receives the points of the last position.
-- The player is marked as Withdrawn.
+- The player receives the last available position (the first to withdraw is last).
+- The player receives the normal points of that position.
+- The player is marked as Withdrawn; their tokens leave the board and their turns are skipped.
+- If only computer players are left, the match ends at once and they are ranked by progress.
 
-Previous finished matches remain unchanged.
-
-Future matches will follow the tournament withdrawal policy.
+A withdrawal affects that match only: the player stays in the tournament. Previous finished matches remain unchanged. Withdrawing from a whole tournament is not implemented.
 
 ---
 
