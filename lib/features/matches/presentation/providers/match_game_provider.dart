@@ -1209,11 +1209,15 @@ class MatchGameProvider extends ChangeNotifier {
 
     try {
       _error = null;
+      final wasTheirTurn = currentSession.currentPlayerId == playerId;
       currentSession.engine.withdraw(playerId);
 
-      _selectedTokenId = null;
-      _selectedRollSequence = null;
-      _pendingAutoMove = null;
+      // Another player's choices and offered move stay as they were.
+      if (wasTheirTurn || currentSession.isFinished) {
+        _selectedTokenId = null;
+        _selectedRollSequence = null;
+        _pendingAutoMove = null;
+      }
 
       if (currentSession.isFinished) {
         notifyListeners();

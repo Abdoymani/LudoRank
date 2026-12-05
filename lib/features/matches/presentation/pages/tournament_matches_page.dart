@@ -209,7 +209,11 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
               rank: r.rank,
               points: r.points,
               color: r.color,
-              byProgress: summary?.rankedByProgress(r.playerId) ?? false,
+              byProgress:
+                  summary?.rankedByProgress(r.playerId, [
+                    for (final x in results) x.playerId,
+                  ]) ??
+                  false,
               withdrew:
                   summary?.withdrawnPlayerIds.contains(r.playerId) ?? false,
             ),
@@ -966,7 +970,9 @@ class _MatchCard extends StatelessWidget {
                       ),
                       textAlign: TextAlign.left,
                     ),
-                    if (summary?.rankedByProgress(result.playerId) ??
+                    if (summary?.rankedByProgress(result.playerId, [
+                          for (final x in results) x.playerId,
+                        ]) ??
                         false) ...[
                       const SizedBox(height: 3),
                       const ByProgressBadge(),

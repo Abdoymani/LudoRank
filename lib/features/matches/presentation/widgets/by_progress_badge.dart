@@ -17,7 +17,7 @@ class ByProgressBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final ink = color ?? Theme.of(context).colorScheme.tertiary;
     return Tooltip(
-      message: 'المباراة خلصت بالحد قبل ما يوصل، فمركزه حسب تقدّم قطعه.',
+      message: 'المباراة خلصت قبل ما يوصل، فمركزه حسب تقدّم قطعه.',
       child: Container(
         key: const ValueKey('by-progress-badge'),
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),

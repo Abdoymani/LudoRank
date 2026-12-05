@@ -305,4 +305,77 @@ void main() {
     expect(json.contains('withdrawnPlayerIds'), isFalse);
     expect(LudoGameStateJsonCodec.decode(json).withdrawnPlayerIds, isEmpty);
   });
+
+  group('saved states that cannot happen are refused', () {
+    _Game started() {
+      final game = _newGame(['a', 'b', 'c'], seed: 3);
+      for (var i = 0; i < 12; i++) {
+        game.step();
+      }
+      return game;
+    }
+
+    void expectRefused(_Game game, LudoGameState state) {
+      expect(
+        () => const MatchGameStateValidator().validate(
+          match: game.match,
+          matchPlayers: game.matchPlayers,
+          state: state,
+        ),
+        throwsA(anything),
+      );
+    }
+
+    test('the current player withdrawn', () {
+      final game = started();
+      final current = game.state.currentPlayer.playerId;
+      expectRefused(game, game.state.copyWith(withdrawnPlayerIds: [current]));
+    });
+
+    test('an unknown or repeated withdrawn player', () {
+      final game = started();
+      final other = game.state.players
+          .firstWhere((p) => p.playerId != game.state.currentPlayer.playerId)
+          .playerId;
+      expectRefused(game, game.state.copyWith(withdrawnPlayerIds: ['ghost']));
+      final clean = game.state.players.firstWhere((p) => p.playerId == other);
+      final home = clean.copyWith(
+        tokens: [
+          for (final t in clean.tokens)
+            t.copyWith(
+              position: const Position(row: 0, column: 0),
+              positionInPath: -1,
+              state: LudoTokenState.initial,
+            ),
+        ],
+      );
+      final players = [
+        for (final p in game.state.players) p.playerId == other ? home : p,
+      ];
+      expectRefused(
+        game,
+        game.state.copyWith(
+          players: players,
+          withdrawnPlayerIds: [other, other],
+        ),
+      );
+    });
+
+    test('a withdrawn player with a token on the board', () {
+      final game = _newGame(['a', 'b', 'c'], seed: 9);
+      var guard = 0;
+      String? onBoard;
+      while (onBoard == null) {
+        expect(++guard, lessThan(5000));
+        game.step();
+        for (final p in game.state.players) {
+          if (p.playerId != game.state.currentPlayer.playerId &&
+              p.tokens.any((t) => !t.isInitial && !t.isFinished)) {
+            onBoard = p.playerId;
+          }
+        }
+      }
+      expectRefused(game, game.state.copyWith(withdrawnPlayerIds: [onBoard]));
+    });
+  });
 }

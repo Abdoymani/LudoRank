@@ -494,4 +494,41 @@ void main() {
     expect(rows['p1']!.withdrawn || rows['p3']!.withdrawn, isFalse);
     expect({rows['p1']!.rank, rows['p3']!.rank}, {1, 2});
   });
+
+  test(
+    'a result with a withdrawn player above the others is refused',
+    () async {
+      matches.crash = false;
+      final session = await service.startMatch(
+        matchId: 'm1',
+        playerNames: names,
+        random: Random(5),
+      );
+      session.engine.withdraw('p2');
+      playToEnd(session);
+      final good = session.result;
+      final bad = GameResult(
+        isFinished: true,
+        players: [
+          for (final r in good.players)
+            r.playerId == 'p2'
+                ? GamePlayerResult(
+                    playerId: 'p2',
+                    rank: 1,
+                    finished: false,
+                    withdrawn: true,
+                  )
+                : GamePlayerResult(
+                    playerId: r.playerId,
+                    rank: r.rank + 1,
+                    finished: r.finished,
+                  ),
+        ],
+      );
+      await expectLater(
+        service.completeMatchFromResult(session: session, result: bad),
+        throwsStateError,
+      );
+    },
+  );
 }
