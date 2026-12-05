@@ -10,7 +10,7 @@ import 'package:ludo_rank/core/settings/app_settings.dart';
 
 import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
 import 'package:ludo_rank/features/ludo_game/presentation/pages/match_game_page.dart';
-import 'package:ludo_rank/features/matches/domain/Use-cases/cancel_match.dart';
+import 'package:ludo_rank/features/matches/domain/use_cases/cancel_match.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
 import 'package:ludo_rank/features/matches/presentation/providers/match_game_provider.dart';
@@ -226,5 +226,55 @@ void main() {
     await tester.pump(MatchGameProvider.rollNoticeDuration);
     await tester.pump();
     expect(find.text('مفيش حركة متاحة'), findsNothing);
+  });
+
+  testWidgets('a person withdraws from the leave sheet: last place, and '
+      'with two players the match ends', (tester) async {
+    final session = createSession(
+      match: (await matchRepository.getById('match-1'))!,
+      engine: LudoGameEngine(initialState: createStartedState()),
+    );
+    service.resumeSession = session;
+    service.completeMatchResult = const [];
+    await pumpGame(tester);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('leave-withdraw')));
+    await tester.pumpAndSettle();
+
+    // Two people can withdraw: pick one.
+    expect(find.text('مين هينسحب؟'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('withdraw-player-1')));
+    await tester.pumpAndSettle();
+    final name = session.state.getPlayerById('player-1')!.name;
+    expect(find.text('انسحاب $name؟'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('confirm-withdraw')));
+    await tester.pumpAndSettle();
+
+    expect(session.state.isWithdrawn('player-1'), isTrue);
+    expect(session.isFinished, isTrue);
+    final result = session.result;
+    expect(result.getPlayerResult('player-1')!.rank, 2);
+    expect(result.getPlayerResult('player-1')!.withdrawn, isTrue);
+    expect(result.getPlayerResult('player-2')!.rank, 1);
+    expect(service.completeMatchCallCount, 1);
+  });
+
+  testWidgets('backing out of the withdrawal changes nothing', (tester) async {
+    final session = service.resumeSession!;
+    await pumpGame(tester);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('leave-withdraw')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('withdraw-player-2')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('رجوع').last);
+    await tester.pumpAndSettle();
+
+    expect(session.state.withdrawnPlayerIds, isEmpty);
+    expect(find.byType(MatchGamePage), findsOneWidget);
   });
 }

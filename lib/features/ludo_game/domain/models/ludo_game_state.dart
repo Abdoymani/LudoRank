@@ -58,6 +58,11 @@ class LudoGameState extends Equatable {
   /// finish were ranked by progress.
   final bool endedByLimit;
 
+  /// Players who withdrew from this match, in the order they left. They
+  /// take the last places (the first to leave is last), their tokens are
+  /// off the board and their turns are skipped.
+  final List<String> withdrawnPlayerIds;
+
   const LudoGameState({
     required this.players,
     required this.currentPlayerIndex,
@@ -70,6 +75,7 @@ class LudoGameState extends Equatable {
     this.limit = MatchLimit.none,
     this.record = MatchRecord.empty,
     this.endedByLimit = false,
+    this.withdrawnPlayerIds = const [],
   });
 
   /// الحالة الأولية للعبة.
@@ -190,6 +196,17 @@ class LudoGameState extends Equatable {
     return finishedPlayerIds.length < players.length;
   }
 
+  /// Whether [playerId] withdrew from the match.
+  bool isWithdrawn(String playerId) => withdrawnPlayerIds.contains(playerId);
+
+  /// Whether [playerId] no longer plays: finished or withdrew.
+  bool isOut(String playerId) =>
+      finishedPlayerIds.contains(playerId) || isWithdrawn(playerId);
+
+  /// Players still in the match (finished ones included): everyone who
+  /// did not withdraw.
+  int get activePlayersCount => players.length - withdrawnPlayerIds.length;
+
   /// هل اللاعب الحالي أنهى اللعبة؟
   bool get currentPlayerFinished {
     return finishedPlayerIds.contains(currentPlayer.playerId);
@@ -231,6 +248,7 @@ class LudoGameState extends Equatable {
     MatchLimit? limit,
     MatchRecord? record,
     bool? endedByLimit,
+    List<String>? withdrawnPlayerIds,
   }) {
     return LudoGameState(
       // Unchanged players keep the same list, so a change elsewhere (the
@@ -248,6 +266,10 @@ class LudoGameState extends Equatable {
       limit: limit ?? this.limit,
       record: record ?? this.record,
       endedByLimit: endedByLimit ?? this.endedByLimit,
+      // Unchanged: the same list (copyWith runs on every move).
+      withdrawnPlayerIds: withdrawnPlayerIds == null
+          ? this.withdrawnPlayerIds
+          : List.unmodifiable(withdrawnPlayerIds),
     );
   }
 
@@ -264,5 +286,6 @@ class LudoGameState extends Equatable {
     limit,
     record,
     endedByLimit,
+    withdrawnPlayerIds,
   ];
 }

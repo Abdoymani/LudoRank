@@ -2,8 +2,9 @@ import 'dart:math';
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ludo_rank/features/matches/domain/services/match_points_calculator.dart';
 import 'package:ludo_rank/core/database/database.dart' as db;
-import 'package:ludo_rank/core/transactions/transaction_runner.dart';
+import 'package:ludo_rank/core/database/drift_transaction_runner.dart';
 import 'package:ludo_rank/features/ludo_game/domain/entities/ludo_token.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/available_rolls.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/dice_roll.dart';
@@ -14,7 +15,7 @@ import 'package:ludo_rank/features/match_players/domain/entities/match_player.da
 import 'package:ludo_rank/features/matches/data/repositories/match_game_state_repository_impl.dart';
 import 'package:ludo_rank/features/matches/data/repositories/match_record_repository_impl.dart';
 import 'package:ludo_rank/features/matches/data/repositories/match_repository_impl.dart';
-import 'package:ludo_rank/features/matches/domain/Use-cases/create_match.dart';
+import 'package:ludo_rank/features/matches/domain/use_cases/create_match.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
 import 'package:ludo_rank/features/matches/domain/services/match_game_service.dart';
@@ -463,4 +464,71 @@ void main() {
       );
     });
   });
+
+  test('a withdrawal survives a resume and is saved with last-place '
+      'points', () async {
+    final session = await service.startMatch(
+      matchId: 'm1',
+      playerNames: names,
+      random: Random(5),
+    );
+    matches.crash = false;
+    session.engine.withdraw('p2');
+    await service.saveSnapshot(session: session);
+
+    final resumed = await service.resumeMatch(matchId: 'm1');
+    expect(resumed.state.isWithdrawn('p2'), isTrue);
+    playToEnd(resumed);
+    await service.completeMatch(resumed);
+
+    final rows = {
+      for (final r in await matchPlayers.getMatchPlayers('m1')) r.playerId: r,
+    };
+    expect(rows['p2']!.withdrawn, isTrue);
+    expect(rows['p2']!.rank, 3);
+    expect(rows['p2']!.finished, isFalse);
+    expect(
+      rows['p2']!.points,
+      const MatchPointsCalculator().calculate(playersCount: 3, rank: 3),
+    );
+    expect(rows['p1']!.withdrawn || rows['p3']!.withdrawn, isFalse);
+    expect({rows['p1']!.rank, rows['p3']!.rank}, {1, 2});
+  });
+
+  test(
+    'a result with a withdrawn player above the others is refused',
+    () async {
+      matches.crash = false;
+      final session = await service.startMatch(
+        matchId: 'm1',
+        playerNames: names,
+        random: Random(5),
+      );
+      session.engine.withdraw('p2');
+      playToEnd(session);
+      final good = session.result;
+      final bad = GameResult(
+        isFinished: true,
+        players: [
+          for (final r in good.players)
+            r.playerId == 'p2'
+                ? GamePlayerResult(
+                    playerId: 'p2',
+                    rank: 1,
+                    finished: false,
+                    withdrawn: true,
+                  )
+                : GamePlayerResult(
+                    playerId: r.playerId,
+                    rank: r.rank + 1,
+                    finished: r.finished,
+                  ),
+        ],
+      );
+      await expectLater(
+        service.completeMatchFromResult(session: session, result: bad),
+        throwsStateError,
+      );
+    },
+  );
 }

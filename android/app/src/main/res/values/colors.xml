@@ -2,4 +2,7 @@
 <resources>
     <!-- The splash screen's navy: shown before Flutter draws its first frame. -->
     <color name="launch_background">#06183A</color>
+    <!-- Adaptive launcher icon background (Android 8+): the navy at the
+         edge of the icon's own plate, so the two meet without a seam. -->
+    <color name="ic_launcher_background">#011847</color>
 </resources>

@@ -1,6 +1,7 @@
 import 'package:ludo_rank/features/matches/domain/entities/match.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
 import 'package:ludo_rank/features/match_players/domain/entities/match_player.dart';
+import 'package:ludo_rank/features/players/domain/bot_players.dart';
 
 /// What put a player above the next one when both have the same points.
 enum TieBreaker {
@@ -51,6 +52,11 @@ class TournamentStanding {
 /// head-to-head among the players still level (how often each one placed
 /// above the others in the finished matches they played together).
 /// Players level on all of these share the position.
+///
+/// A match with a computer player gives its points and counts in
+/// [TournamentStanding.matchesPlayed], but is left out of every
+/// tie-breaker (wins, best placement, head-to-head), as decided on
+/// 2026-12-02.
 class TournamentStandingsCalculator {
   const TournamentStandingsCalculator();
 
@@ -82,6 +88,12 @@ class TournamentStandingsCalculator {
         .map((match) => match.id)
         .toSet();
 
+    // Matches with a computer player: points only, no tie-breakers.
+    final botMatchIds = {
+      for (final result in matchPlayers)
+        if (BotPlayers.isBot(result.playerId)) result.matchId,
+    };
+
     // يمنع احتساب نفس سجل اللاعب مرتين داخل المباراة نفسها.
     final processedEntries = <String>{};
 
@@ -98,6 +110,8 @@ class TournamentStandingsCalculator {
       points[result.playerId] = points[result.playerId]! + result.points;
 
       matchesPlayed[result.playerId] = matchesPlayed[result.playerId]! + 1;
+
+      if (botMatchIds.contains(result.matchId)) continue;
 
       final rank = result.rank;
 

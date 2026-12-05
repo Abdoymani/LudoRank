@@ -8,6 +8,7 @@ import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
 import 'package:ludo_rank/features/backup/data/data_export_service.dart';
 import 'package:ludo_rank/core/settings/app_settings.dart';
 import 'package:ludo_rank/features/backup/data/backup_restore_service.dart';
+import 'package:ludo_rank/features/backup/presentation/weekly_backup_platform.dart';
 import 'package:ludo_rank/features/backup/presentation/widgets/backup_sheet.dart';
 import 'package:ludo_rank/features/home/domain/entities/dashboard_summary.dart';
 import 'package:ludo_rank/features/home/presentation/match_resumer.dart';
@@ -43,8 +44,10 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
-  /// Saves the weekly copy on the device when one is due.
+  /// Saves the weekly copy on the phone when one is due (phones only, see
+  /// [weeklyBackupSupported]).
   Future<void> _weeklyBackup() async {
+    if (!weeklyBackupSupported) return;
     if (!sl.isRegistered<BackupRestoreService>()) return;
     try {
       final file = await sl<BackupRestoreService>().weeklyBackupIfDue();

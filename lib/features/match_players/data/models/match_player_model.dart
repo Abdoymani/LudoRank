@@ -12,6 +12,7 @@ class MatchPlayerModel extends MatchPlayer {
     required super.rank,
     required super.points,
     required super.finished,
+    super.withdrawn,
   });
 
   factory MatchPlayerModel.fromDrift(db.MatchPlayer row) {
@@ -23,6 +24,7 @@ class MatchPlayerModel extends MatchPlayer {
       rank: row.rank,
       points: row.points,
       finished: row.finished,
+      withdrawn: row.withdrawn,
     );
   }
 
@@ -35,6 +37,7 @@ class MatchPlayerModel extends MatchPlayer {
       rank: entity.rank,
       points: entity.points,
       finished: entity.finished,
+      withdrawn: entity.withdrawn,
     );
   }
 
@@ -47,6 +50,7 @@ class MatchPlayerModel extends MatchPlayer {
       rank: Value(rank),
       points: Value(points),
       finished: Value(finished),
+      withdrawn: Value(withdrawn),
     );
   }
 }

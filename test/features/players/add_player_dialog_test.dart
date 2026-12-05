@@ -27,9 +27,6 @@ class _Repository implements PlayerRepository {
   Future<void> updatePlayer(Player player) async {}
 
   @override
-  Future<void> deletePlayer(String id) async {}
-
-  @override
   Future<Map<String, PlayerStats>> getPlayerStats() async => const {};
 }
 

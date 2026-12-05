@@ -1,4 +1,4 @@
-import 'package:ludo_rank/core/errors/user_message.dart';
+import 'package:ludo_rank/core/errors/user_facing_error.dart';
 import 'package:ludo_rank/core/transactions/transaction_runner.dart';
 
 import '../entities/match.dart';

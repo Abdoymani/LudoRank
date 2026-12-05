@@ -154,6 +154,17 @@ void main() {
 
       expect(find.byKey(const ValueKey('player-stats-sheet')), findsOneWidget);
       expect(find.text('3 مباريات · 2 فوز · نسبة الفوز 67%'), findsOneWidget);
+      // The sheet is long now (places, last match): scroll to the rivals.
+      await tester.scrollUntilVisible(
+        find.byKey(ValueKey('h2h-$mona')),
+        100,
+        scrollable: find
+            .descendant(
+              of: find.byKey(const ValueKey('player-stats-sheet')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
       expect(find.byKey(ValueKey('h2h-$mona')), findsOneWidget);
       expect(find.text('1 - 1'), findsOneWidget);
     });

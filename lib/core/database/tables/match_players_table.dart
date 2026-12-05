@@ -34,6 +34,11 @@ class MatchPlayers extends Table {
   /// هل اللاعب أنهى المباراة؟
   BoolColumn get finished => boolean().withDefault(const Constant(false))();
 
+  /// The player left this match before it ended (schema 12): last place
+  /// with that place's normal points. Only this match; they stay in the
+  /// tournament.
+  BoolColumn get withdrawn => boolean().withDefault(const Constant(false))();
+
   @override
   Set<Column> get primaryKey => {id};
 }

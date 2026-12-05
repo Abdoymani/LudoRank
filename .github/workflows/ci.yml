@@ -18,12 +18,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Pinned: Flutter 3.50+ needs Gradle 9.3.1, and android/ is still on
-      # Gradle 8.14 / AGP 8.11. Bump this together with the Gradle upgrade.
+      # Pinned to the version android/ is built for (AGP 9.3.1, Gradle 9.5.0,
+      # Kotlin 2.4.20). Bump it together with those.
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.47.9
+          flutter-version: 3.50.1
           cache: true
 
       - run: flutter --version
@@ -52,12 +52,12 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # Pinned: Flutter 3.50+ needs Gradle 9.3.1, and android/ is still on
-      # Gradle 8.14 / AGP 8.11. Bump this together with the Gradle upgrade.
+      # Pinned to the version android/ is built for (AGP 9.3.1, Gradle 9.5.0,
+      # Kotlin 2.4.20). Bump it together with those.
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.47.9
+          flutter-version: 3.50.1
           cache: true
 
       - run: flutter pub get
@@ -97,7 +97,9 @@ jobs:
       # test the game with this one. It is signed with the release key (see
       # the step above and android/app/build.gradle.kts).
       # One APK per CPU type: almost every phone takes the arm64 one.
-      - run: flutter build apk --release --split-per-abi
+      # versionCode = the run number, so every CI build installs over the
+      # last one. The version people see (1.0.0) stays in pubspec.yaml.
+      - run: flutter build apk --release --split-per-abi --build-number=${{ github.run_number }}
 
       # Prints the signing certificate: its SHA-256 must match the one from
       # `keytool -list -v` on the upload keystore.

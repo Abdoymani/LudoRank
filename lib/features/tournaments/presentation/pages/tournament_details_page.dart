@@ -15,6 +15,7 @@ import 'package:ludo_rank/features/matches/presentation/pages/create_match_page.
 import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
 import 'package:ludo_rank/features/matches/presentation/pages/tournament_matches_page.dart';
 import 'package:ludo_rank/features/players/presentation/providers/player_provider.dart';
+import 'package:ludo_rank/features/players/presentation/widgets/archived_label.dart';
 import 'package:ludo_rank/features/tournament_players/domain/entities/tournament_player.dart';
 import 'package:ludo_rank/features/tournament_players/presentation/pages/select_players_page.dart';
 import 'package:ludo_rank/features/tournament_players/presentation/providers/tournament_player_provider.dart';
@@ -26,7 +27,9 @@ import 'package:ludo_rank/features/tournaments/presentation/widgets/share_result
 import 'package:ludo_rank/features/tournaments/presentation/widgets/tournament_card.dart';
 import 'package:ludo_rank/shared/widgets/app_scaffold.dart';
 
-enum _TournamentAction { rename, editModes, cancel, delete }
+part 'tournament_details_dialogs.dart';
+
+enum _TournamentAction { rename, editModes, notes, cancel, delete }
 
 class TournamentDetailsPage extends StatefulWidget {
   final String tournamentId;
@@ -134,6 +137,8 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
         await _rename();
       case _TournamentAction.editModes:
         await _editModes();
+      case _TournamentAction.notes:
+        await _editNotes();
       case _TournamentAction.cancel:
         await _cancelTournament();
       case _TournamentAction.delete:
@@ -167,6 +172,21 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
     final saved = await _manage(
       () => management.updateGameModes(widget.tournamentId, modes),
       failure: 'حصلت مشكلة في حفظ الأنماط، جرّب تاني.',
+    );
+    if (saved) playUiSound(GameSound.uiSuccess);
+  }
+
+  Future<void> _editNotes() async {
+    final current = tournamentProvider.currentTournament;
+    if (current == null || current.status == TournamentStatus.unknown) return;
+    final notes = await showDialog<String>(
+      context: context,
+      builder: (_) => _TournamentNotesDialog(initialNotes: current.notes),
+    );
+    if (notes == null || Tournament.cleanNotes(notes) == current.notes) return;
+    final saved = await _manage(
+      () => management.updateNotes(widget.tournamentId, notes),
+      failure: 'حصلت مشكلة في حفظ الملاحظات، جرّب تاني.',
     );
     if (saved) playUiSound(GameSound.uiSuccess);
   }
@@ -298,7 +318,7 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
                   context,
                   tournamentName: tournament.name,
                   finished: tournament.status == TournamentStatus.finished,
-                  completedMatches: snapshot.completedMatches,
+                  completedMatches: snapshot.rankedMatches,
                   standings: snapshot.standings,
                   nameOf: playerProvider.getPlayerName,
                   finalWinnerId: snapshot.finalWinnerId,
@@ -352,6 +372,15 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
               ? 'تعديل الأنماط'
               : 'تعديل الأنماط (قبل أول مباراة)',
           enabled: allowed.canEditModes,
+        ),
+        item(
+          _TournamentAction.notes,
+          Icons.sticky_note_2_outlined,
+          tournamentProvider.currentTournament?.notes == null
+              ? 'إضافة ملاحظات'
+              : 'تعديل الملاحظات',
+          // Notes stay editable after the tournament ends or is cancelled.
+          enabled: allowed.canRename,
         ),
         item(
           _TournamentAction.cancel,
@@ -844,6 +873,10 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
                     GameModesGuideButton(highlight: tournament.gameModes),
                   ],
                 ),
+                if (tournament.notes != null) ...[
+                  const SizedBox(height: 10),
+                  _NotesCard(notes: tournament.notes!, onTap: _editNotes),
+                ],
               ],
               if (total > 0) ...[
                 const SizedBox(height: 10),
@@ -1195,7 +1228,8 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
                   const SizedBox(height: 4),
                   Text(
                     'الترتيب بمجموع النقط. لو النقط متساوية: عدد المكسب، '
-                    'وبعدين أحسن مركز، وبعدين المواجهة المباشرة.',
+                    'وبعدين أحسن مركز، وبعدين المواجهة المباشرة. '
+                    'مباريات الكمبيوتر بتدّي نقط بس.',
                     style: Theme.of(context).textTheme.bodySmall,
                     textDirection: TextDirection.rtl,
                     textAlign: TextAlign.left,
@@ -1218,7 +1252,8 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
 
   Widget _buildParticipantsSection() {
     return ListenableBuilder(
-      listenable: tournamentPlayerProvider,
+      // Names and the archived label come from the players.
+      listenable: Listenable.merge([tournamentPlayerProvider, playerProvider]),
       builder: (context, _) {
         final players = tournamentPlayerProvider.players;
 
@@ -1288,6 +1323,16 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
                           ),
                           textAlign: TextAlign.left,
                         ),
+                        subtitle:
+                            playerProvider
+                                    .getPlayerById(player.playerId)
+                                    ?.isActive ==
+                                false
+                            ? const Align(
+                                alignment: Alignment.centerLeft,
+                                child: ArchivedLabel(),
+                              )
+                            : null,
                         trailing: _canRemove(player)
                             ? IconButton(
                                 key: ValueKey('remove-${player.playerId}'),
@@ -1342,132 +1387,3 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
     );
   }
 }
-
-class _RenameTournamentDialog extends StatefulWidget {
-  final String initialName;
-
-  const _RenameTournamentDialog({required this.initialName});
-
-  @override
-  State<_RenameTournamentDialog> createState() =>
-      _RenameTournamentDialogState();
-}
-
-class _RenameTournamentDialogState extends State<_RenameTournamentDialog> {
-  final _formKey = GlobalKey<FormState>();
-  late final _controller = TextEditingController(text: widget.initialName);
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _save() {
-    if (!_formKey.currentState!.validate()) return;
-    Navigator.pop(context, _controller.text.trim());
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text(
-        'تغيير اسم البطولة',
-        textDirection: TextDirection.rtl,
-        textAlign: TextAlign.left,
-      ),
-      content: Form(
-        key: _formKey,
-        child: ListenableBuilder(
-          listenable: _controller,
-          builder: (context, _) => TextFormField(
-            textDirection: inputDirectionOf(_controller.text),
-            textAlign: TextAlign.left,
-            controller: _controller,
-            autofocus: true,
-            maxLength: Tournament.maxNameLength,
-            decoration: const InputDecoration(labelText: 'اسم البطولة'),
-            onFieldSubmitted: (_) => _save(),
-            validator: (value) => value == null || value.trim().isEmpty
-                ? 'اكتب اسم البطولة'
-                : null,
-          ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text(
-            'إلغاء',
-            textDirection: TextDirection.rtl,
-            textAlign: TextAlign.left,
-          ),
-        ),
-        FilledButton(
-          onPressed: _save,
-          child: const Text(
-            'حفظ',
-            textDirection: TextDirection.rtl,
-            textAlign: TextAlign.left,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _EditModesDialog extends StatefulWidget {
-  final Set<GameMode> initial;
-
-  const _EditModesDialog({required this.initial});
-
-  @override
-  State<_EditModesDialog> createState() => _EditModesDialogState();
-}
-
-class _EditModesDialogState extends State<_EditModesDialog> {
-  late Set<GameMode> _modes = widget.initial;
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text(
-        'أنماط البطولة',
-        textDirection: TextDirection.rtl,
-        textAlign: TextAlign.left,
-      ),
-      content: SingleChildScrollView(
-        child: GameModesPicker(
-          selected: _modes,
-          onChanged: (modes) => setState(() => _modes = modes),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text(
-            'إلغاء',
-            textDirection: TextDirection.rtl,
-            textAlign: TextAlign.left,
-          ),
-        ),
-        FilledButton(
-          key: const ValueKey('save-modes'),
-          onPressed: () => Navigator.pop(context, _modes),
-          child: const Text(
-            'حفظ',
-            textDirection: TextDirection.rtl,
-            textAlign: TextAlign.left,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// "اتقدّم بالمكسب": why a player is above the next one on equal points.
-String tieBreakerLabel(TieBreaker by) => switch (by) {
-  TieBreaker.wins => 'اتقدّم بالمكسب',
-  TieBreaker.bestRank => 'اتقدّم بأحسن مركز',
-  TieBreaker.headToHead => 'اتقدّم بالمواجهة المباشرة',
-};

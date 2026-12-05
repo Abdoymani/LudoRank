@@ -1,6 +1,8 @@
 import 'dart:math';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:meta/meta.dart' show visibleForTesting;
+
+import 'package:ludo_rank/features/players/domain/bot_players.dart';
 
 import '../constants/ludo_paths.dart';
 import '../constants/safe_cells.dart';
@@ -1285,12 +1287,15 @@ class LudoGameEngine {
   /// 2 لاعبين -> 1
   /// 3 لاعبين -> 2
   /// 4 لاعبين -> 3
+  ///
+  /// Players who withdrew do not count: with one of four gone, two
+  /// finishers end the match.
   int get _requiredFinishedPlayers {
     if (_state.players.length <= 1) {
       return 1;
     }
 
-    return _state.players.length - 1;
+    return _state.activePlayersCount - 1;
   }
 
   /// هل وصلت المباراة إلى العدد المطلوب من اللاعبين
@@ -1384,7 +1389,7 @@ class LudoGameEngine {
 
       final nextPlayer = _state.players[nextIndex];
 
-      if (_state.finishedPlayerIds.contains(nextPlayer.playerId)) {
+      if (_state.isOut(nextPlayer.playerId)) {
         continue;
       }
 
@@ -1424,6 +1429,89 @@ class LudoGameEngine {
 
     _lastMoveWasCapture = false;
 
+    return _state;
+  }
+
+  // ============================================================
+  // WITHDRAWAL
+  // ============================================================
+
+  /// Whether [playerId] may still withdraw: the match is running and they
+  /// neither finished nor withdrew already.
+  bool canWithdraw(String playerId) =>
+      _state.isStarted &&
+      !_state.isFinished &&
+      _state.getPlayerById(playerId) != null &&
+      !_state.isOut(playerId);
+
+  /// [playerId] leaves this match (decision 08, 2026-12-02): they take
+  /// the last place still free (the first to leave is last) with that
+  /// place's normal points, their tokens leave the board, and their turns
+  /// are skipped. When their turn was on, it passes to the next player.
+  ///
+  /// The match ends at once when the players still in it are enough to
+  /// end it (everyone but one finished), or when only computer players
+  /// are left: those are then ranked by progress, like at the length
+  /// limit.
+  LudoGameState withdraw(String playerId) {
+    _ensureGameStarted();
+    if (!canWithdraw(playerId)) {
+      throw StateError('اللاعب ده ما ينفعش ينسحب دلوقتي.');
+    }
+
+    final index = _state.players.indexWhere((p) => p.playerId == playerId);
+    final player = _state.players[index];
+    final players = [..._state.players];
+    players[index] = player.copyWith(
+      tokens: [
+        for (final token in player.tokens)
+          token.isFinished || token.isInitial
+              ? token
+              : token.copyWith(
+                  position: const Position(row: 0, column: 0),
+                  positionInPath: -1,
+                  state: LudoTokenState.initial,
+                  homeEntryPending: false,
+                ),
+      ],
+    );
+    _state = _state.copyWith(
+      players: players,
+      withdrawnPlayerIds: [..._state.withdrawnPlayerIds, playerId],
+    );
+    _record(
+      (r) => r.addEvent(
+        MatchEvent(
+          type: MatchEventType.withdrew,
+          turn: r.turns,
+          playerId: playerId,
+        ),
+      ),
+    );
+
+    final stillPlaying = _state.players
+        .where((p) => !_state.isOut(p.playerId))
+        .toList();
+    final onlyComputersLeft =
+        stillPlaying.isNotEmpty &&
+        stillPlaying.every((p) => BotPlayers.isBot(p.playerId));
+
+    if (_matchEndReached || onlyComputersLeft) {
+      _state = _state.copyWith(
+        isFinished: true,
+        turnState: _state.turnState.copyWith(
+          availableRolls: const AvailableRolls(),
+          phase: TurnPhase.completed,
+        ),
+      );
+      _lastMoveWasCapture = false;
+      _lastMoveEarnedHomeBonus = false;
+      return _state;
+    }
+
+    if (_state.currentPlayer.playerId == playerId) {
+      return _cancelTurnAndMoveNext();
+    }
     return _state;
   }
 
@@ -1630,9 +1718,15 @@ class LudoGameEngine {
       var nextRank = results.length + 1;
 
       final remaining = _state.players
-          .where((player) => !rankedPlayerIds.contains(player.playerId))
+          .where(
+            (player) =>
+                !rankedPlayerIds.contains(player.playerId) &&
+                !_state.isWithdrawn(player.playerId),
+          )
           .toList();
-      if (_state.endedByLimit) {
+      // Several players left unfinished (the length limit, or only
+      // computer players left after a withdrawal): ranked by progress.
+      if (remaining.length > 1) {
         remaining.sort((a, b) {
           final pa = progressOf(a);
           final pb = progressOf(b);
@@ -1657,6 +1751,19 @@ class LudoGameEngine {
         );
 
         rankedPlayerIds.add(player.playerId);
+        nextRank++;
+      }
+
+      // Withdrawn players last: the latest to leave above the earlier.
+      for (final playerId in _state.withdrawnPlayerIds.reversed) {
+        results.add(
+          GamePlayerResult(
+            playerId: playerId,
+            rank: nextRank,
+            finished: false,
+            withdrawn: true,
+          ),
+        );
         nextRank++;
       }
     }

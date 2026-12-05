@@ -55,9 +55,19 @@ class _SelectPlayersPageState extends State<SelectPlayersPage> {
       return const AppLoading();
     }
 
-    final availablePlayers = provider.players
+    // Archived players are not offered (they stay in the tournaments
+    // they already joined).
+    final availablePlayers = provider.activePlayers
         .where((player) => !widget.excludedPlayerIds.contains(player.id))
         .toList();
+
+    if (provider.players.isNotEmpty && provider.activePlayers.isEmpty) {
+      return const AppEmptyState(
+        icon: Icons.archive_outlined,
+        title: "كل اللاعبين في الأرشيف",
+        subtitle: "رجّع لاعب من الأرشيف في صفحة اللاعبين، أو ضيف لاعب جديد",
+      );
+    }
 
     if (provider.players.isNotEmpty && availablePlayers.isEmpty) {
       return const AppEmptyState(

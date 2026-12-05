@@ -9,7 +9,9 @@
 | [01_Project_Blueprint.md](01_Project_Blueprint.md) | الرؤية العامة وقواعد العمل الأصلية (Business Rules v1.0) |
 | [02_Business_Rules.md](02_Business_Rules.md) | قواعد إدارة البطولات والنقاط |
 | [03_Game_Rules.md](03_Game_Rules.md) | **قواعد اللعبة زي ما المحرك بيطبقها فعلاً** |
-| 04 / 05 / 06 | فاضيين لسه (سير البطولة، محرك النقاط، نموذج البيانات) |
+| [04_Tournament_Workflow.md](04_Tournament_Workflow.md) | سير البطولة: الحالات والخطوات والنهائي والانسحاب |
+| [05_Scoring_Engine.md](05_Scoring_Engine.md) | النقط وكسر التعادل بمثال والبطل |
+| [06_Domain_Model.md](06_Domain_Model.md) | الطبقات والجداول وتاريخ الـ schema |
 | [07_Audit_Findings.md](07_Audit_Findings.md) | ملخص الفحص الشامل للمشروع (نوفمبر 2026) واللي اتصلح منه |
 | [08_Decisions.md](08_Decisions.md) | **القرارات المتفق عليها** وما تتغيرش من غير اتفاق |
 | [09_Changelog.md](09_Changelog.md) | سجل كل تعديل: اتعمل إيه وليه |

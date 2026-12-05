@@ -31,10 +31,31 @@ class MatchSummary {
         event.playerId!,
   ];
 
+  /// Players who withdrew, in the order they left.
+  List<String> get withdrawnPlayerIds => [
+    for (final event in events)
+      if (event.type == MatchEventType.withdrew && event.playerId != null)
+        event.playerId!,
+  ];
+
   /// True when [playerId]'s rank came from how far their pieces got: the
-  /// match ended at its limit before they finished.
-  bool rankedByProgress(String playerId) =>
-      endedByLimit && !finishedPlayerIds.contains(playerId);
+  /// match ended at its limit before they finished, or the last person
+  /// withdrew and left only computer players, who are then ranked by
+  /// progress. [playerIds] is everyone in the match (needed for the
+  /// second case: several players left unfinished).
+  bool rankedByProgress(String playerId, Iterable<String> playerIds) {
+    final finished = finishedPlayerIds;
+    final withdrawn = withdrawnPlayerIds;
+    if (finished.contains(playerId) || withdrawn.contains(playerId)) {
+      return false;
+    }
+    if (endedByLimit) return true;
+    if (withdrawn.isEmpty) return false;
+    final unranked = playerIds.where(
+      (id) => !finished.contains(id) && !withdrawn.contains(id),
+    );
+    return unranked.length > 1;
+  }
 
   /// The JSON stored in matches.summary_json (no tallies: those have
   /// their own table).

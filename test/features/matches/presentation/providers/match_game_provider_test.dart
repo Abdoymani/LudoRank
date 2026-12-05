@@ -1363,11 +1363,6 @@ class FakeMatchRepository implements MatchRepository {
   Future<void> update(Match match) async {
     _matches[match.id] = match;
   }
-
-  @override
-  Future<void> delete(String id) async {
-    _matches.remove(id);
-  }
 }
 
 // =====================================================================

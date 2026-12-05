@@ -2,6 +2,7 @@ import 'package:ludo_rank/core/ui/keep_screen_on.dart';
 import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 import 'package:ludo_rank/core/errors/user_message.dart';
 import 'package:flutter/material.dart';
+import 'package:ludo_rank/features/matches/presentation/widgets/cancel_match_dialog.dart';
 import 'package:ludo_rank/features/matches/presentation/widgets/by_progress_badge.dart';
 import 'package:provider/provider.dart';
 import 'package:ludo_rank/shared/widgets/sound_toggle_button.dart';
@@ -29,7 +30,7 @@ import 'dart:math' as math;
 
 import 'package:ludo_rank/features/ludo_game/presentation/widgets/match_ui/match_die_face.dart';
 import 'package:ludo_rank/features/ludo_game/presentation/widgets/match_ui/match_seat_layout.dart';
-import 'package:ludo_rank/features/matches/domain/Use-cases/cancel_match.dart';
+import 'package:ludo_rank/features/matches/domain/use_cases/cancel_match.dart';
 
 class MatchGamePage extends StatefulWidget {
   /// Database match ID.
@@ -129,8 +130,10 @@ class _MatchGamePageState extends State<MatchGamePage> {
     final choice = await showModalBottomSheet<_LeaveChoice>(
       context: context,
       showDragHandle: true,
-      builder: (sheetContext) =>
-          _LeaveMatchSheet(saveFailed: provider.hasSnapshotSaveError),
+      builder: (sheetContext) => _LeaveMatchSheet(
+        saveFailed: provider.hasSnapshotSaveError,
+        canWithdraw: provider.withdrawablePlayers.isNotEmpty,
+      ),
     );
 
     if (!mounted) return;
@@ -144,44 +147,98 @@ class _MatchGamePageState extends State<MatchGamePage> {
       return;
     }
 
+    if (choice == _LeaveChoice.withdraw) {
+      await _withdraw();
+      if (mounted) provider.setClockRunning(true);
+      return;
+    }
+
+    final confirmed = await confirmCancelMatch(
+      context,
+      title: 'إلغاء المباراة نهائيًا؟',
+    );
+
+    if (confirmed && mounted) await _leave(cancel: true);
+  }
+
+  /// A person leaves this match only: last place with that place's
+  /// normal points (decision 08, 2026-12-02).
+  Future<void> _withdraw() async {
+    final players = provider.withdrawablePlayers;
+    if (players.isEmpty) return;
+
+    final String? playerId = players.length == 1
+        ? players.single.playerId
+        : await showDialog<String>(
+            context: context,
+            builder: (dialogContext) => SimpleDialog(
+              title: const Text(
+                'مين هينسحب؟',
+                textDirection: TextDirection.rtl,
+                textAlign: TextAlign.left,
+              ),
+              children: [
+                for (final player in players)
+                  SimpleDialogOption(
+                    key: ValueKey('withdraw-${player.playerId}'),
+                    onPressed: () =>
+                        Navigator.pop(dialogContext, player.playerId),
+                    child: Text(
+                      player.name,
+                      textDirection: textDirectionOf(player.name),
+                      textAlign: TextAlign.left,
+                    ),
+                  ),
+              ],
+            ),
+          );
+    if (playerId == null || !mounted) return;
+
+    final name = players.firstWhere((p) => p.playerId == playerId).name;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text(
-          'إلغاء المباراة نهائيًا؟',
+        title: Text(
+          'انسحاب $name؟',
           textDirection: TextDirection.rtl,
           textAlign: TextAlign.left,
         ),
         content: const Text(
-          'المباراة دي مش هتتحسب في ترتيب البطولة، ومش هتقدر تكمّلها بعد ما تتلغي.',
+          'هياخد آخر مركز ونقطه العادية، وقطعه هتتشال من اللوحة، '
+          'والدور هيعدّيه. ده للمباراة دي بس، وهيفضل في البطولة. '
+          'لو ما فضلش غير الكمبيوتر، المباراة هتخلص على طول.',
           textDirection: TextDirection.rtl,
           textAlign: TextAlign.left,
         ),
-        actions: <Widget>[
+        actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text(
-              'رجوع',
-              textDirection: TextDirection.rtl,
-              textAlign: TextAlign.left,
-            ),
+            child: const Text('رجوع'),
           ),
           FilledButton(
+            key: const ValueKey('confirm-withdraw'),
             style: FilledButton.styleFrom(
               backgroundColor: Theme.of(dialogContext).colorScheme.error,
             ),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text(
-              'إلغاء المباراة',
-              textDirection: TextDirection.rtl,
-              textAlign: TextAlign.left,
-            ),
+            child: const Text('انسحاب'),
           ),
         ],
       ),
     );
+    if (confirmed != true || !mounted) return;
 
-    if (confirmed == true && mounted) await _leave(cancel: true);
+    final done = await provider.withdrawPlayer(playerId);
+    if (!mounted || done) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(
+        content: Text(
+          provider.error ?? 'استنى الحركة تخلص وجرّب تاني.',
+          textDirection: TextDirection.rtl,
+          textAlign: TextAlign.left,
+        ),
+      ),
+    );
   }
 
   Future<void> _leave({required bool cancel}) async {
@@ -217,11 +274,11 @@ class _MatchGamePageState extends State<MatchGamePage> {
           SnackBar(
             content: Text(
               cancel
-                  ? userMessage(e, 'حصلت مشكلة في إلغاء المباراة، جرّب تاني.')
+                  ? userMessage(e, cancelMatchFailedMessage)
                   : userMessage(e, 'حصلت مشكلة في إيقاف المباراة، جرّب تاني.'),
               textDirection: textDirectionOf(
                 cancel
-                    ? userMessage(e, 'حصلت مشكلة في إلغاء المباراة، جرّب تاني.')
+                    ? userMessage(e, cancelMatchFailedMessage)
                     : userMessage(
                         e,
                         'حصلت مشكلة في إيقاف المباراة، جرّب تاني.',
@@ -782,7 +839,12 @@ class _PlayerSlot extends StatelessWidget {
       final dice = p.diceRoll;
       final shownCurrent = dice?.playerId ?? p.currentPlayerId;
       final isCurrent = player.playerId == shownCurrent;
-      if (!isCurrent) return _CardData.waiting(player);
+      if (!isCurrent) {
+        return _CardData.waiting(
+          player,
+          withdrawn: p.state?.isWithdrawn(player.playerId) ?? false,
+        );
+      }
 
       if (dice != null) {
         return _CardData(
@@ -822,6 +884,7 @@ class _PlayerSlot extends StatelessWidget {
             textDirection: TextDirection.rtl,
             child: LudoMatchPlayerSection(
               isBot: provider.isBotPlayer(card.player.playerId),
+              withdrawn: card.withdrawn,
               player: card.player,
               isCurrent: card.isCurrent,
               turnState: card.turnState,
@@ -859,6 +922,7 @@ class _CardData {
   final bool canRoll;
   final int? selectedRollSequence;
   final DiceRollAnimation? dice;
+  final bool withdrawn;
 
   const _CardData({
     required this.player,
@@ -868,9 +932,9 @@ class _CardData {
     required this.canRoll,
     required this.selectedRollSequence,
     this.dice,
-  });
+  }) : withdrawn = false;
 
-  const _CardData.waiting(this.player)
+  const _CardData.waiting(this.player, {this.withdrawn = false})
     : isCurrent = false,
       turnState = null,
       availableRolls = const AvailableRolls(),
@@ -887,7 +951,8 @@ class _CardData {
       other.availableRolls == availableRolls &&
       other.canRoll == canRoll &&
       other.selectedRollSequence == selectedRollSequence &&
-      other.dice == dice;
+      other.dice == dice &&
+      other.withdrawn == withdrawn;
 
   @override
   int get hashCode => Object.hash(
@@ -898,6 +963,7 @@ class _CardData {
     canRoll,
     selectedRollSequence,
     dice,
+    withdrawn,
   );
 }
 
@@ -913,7 +979,7 @@ class _BoardSlot extends StatelessWidget {
     final provider = context.read<MatchGameProvider>();
     final board = context.select<MatchGameProvider, _BoardData>(
       (p) => (
-        players: p.players,
+        players: p.boardPlayers,
         rules: p.rules,
         currentPlayerId: p.currentPlayerId,
         moves: p.availableMoves,
@@ -1006,12 +1072,15 @@ class _ErrorBanner extends StatelessWidget {
   }
 }
 
-enum _LeaveChoice { stay, pause, cancel }
+enum _LeaveChoice { stay, pause, withdraw, cancel }
 
 class _LeaveMatchSheet extends StatelessWidget {
   final bool saveFailed;
 
-  const _LeaveMatchSheet({required this.saveFailed});
+  /// A person can still withdraw from this match.
+  final bool canWithdraw;
+
+  const _LeaveMatchSheet({required this.saveFailed, this.canWithdraw = false});
 
   @override
   Widget build(BuildContext context) {
@@ -1061,6 +1130,19 @@ class _LeaveMatchSheet extends StatelessWidget {
                 textAlign: TextAlign.left,
               ),
             ),
+            if (canWithdraw) ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                key: const ValueKey('leave-withdraw'),
+                onPressed: () => Navigator.pop(context, _LeaveChoice.withdraw),
+                icon: const Icon(Icons.logout_rounded),
+                label: const Text(
+                  'انسحاب لاعب من المباراة دي',
+                  textDirection: TextDirection.rtl,
+                  textAlign: TextAlign.left,
+                ),
+              ),
+            ],
             const SizedBox(height: 8),
             TextButton.icon(
               style: TextButton.styleFrom(foregroundColor: scheme.error),

@@ -172,7 +172,7 @@ class LudoBot {
     var count = 0;
     for (final player in players) {
       if (player.playerId == me) continue;
-      if (finishOrder.contains(player.playerId)) continue;
+      if (state.isOut(player.playerId)) continue;
       final value = valueOf(player);
       others += value;
       strongest = math.max(strongest, value);
@@ -197,7 +197,7 @@ class LudoBot {
   /// [headsUpWeights] when only two players are still playing, else
   /// [weights].
   BotWeights weightsFor(LudoGameState state) {
-    final playing = state.players.length - state.finishedPlayerIds.length;
+    final playing = state.players.where((p) => !state.isOut(p.playerId)).length;
     return playing <= 2 ? headsUpWeights : weights;
   }
 
@@ -421,7 +421,7 @@ class _Threats {
     var miss = 1.0;
     for (final enemy in state.players) {
       if (enemy.playerId == owner.playerId) continue;
-      if (state.finishedPlayerIds.contains(enemy.playerId)) continue;
+      if (state.isOut(enemy.playerId)) continue;
       // A piece on the enemy's start can be hit by a piece coming out.
       final enemyPath = LudoPaths.forColor(enemy.color);
       if (token.position == enemyPath.startingPosition &&

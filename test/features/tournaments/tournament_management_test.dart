@@ -207,18 +207,75 @@ void main() {
       );
       expect(left.map((p) => p.playerId).toSet(), {ali, mona, hadi});
 
-      // Ali only has a cancelled match: it goes with him.
+      // Ali only has a cancelled match: only his own row goes. The match
+      // stays in the history with Mona's row.
       await service().deletePlayer(ali);
       expect(await sl<PlayerRepository>().getPlayerById(ali), isNull);
-      expect(await sl<MatchRepository>().getTournamentMatches(id), isEmpty);
-      final players = await app.database
-          .customSelect('SELECT COUNT(*) AS n FROM match_players')
-          .getSingle();
-      expect(players.data['n'], 0);
+      final matches = await sl<MatchRepository>().getTournamentMatches(id);
+      expect(matches, hasLength(1));
+      expect(matches.single.status, MatchStatus.cancelled);
+      final rows = await app.database
+          .customSelect('SELECT player_id FROM match_players')
+          .get();
+      expect(rows.map((r) => r.read<String>('player_id')), [mona]);
+      final broken = await app.database
+          .customSelect('PRAGMA foreign_key_check')
+          .get();
+      expect(broken, isEmpty);
 
       // A match that was not cancelled still protects the player.
       await app.addMatch(id, playerIds: [mona, hadi]);
       await expectLater(service().deletePlayer(hadi), refused('مباريات'));
+    });
+
+    test('a player in a finished tournament cannot be deleted', () async {
+      final ali = await app.addPlayer('علي');
+      final mona = await app.addPlayer('منى');
+      final sara = await app.addPlayer('سارة');
+      final id = await app.addTournament(
+        'كأس قديم',
+        status: TournamentStatus.finished,
+        createdAt: DateTime(2026),
+        playerIds: [ali, mona, sara],
+      );
+      // Sara is in the finished tournament but only in a cancelled match.
+      await app.addMatch(
+        id,
+        playerIds: [mona, sara],
+        status: MatchStatus.cancelled,
+      );
+
+      expect(await service().playersInFinishedTournaments(), {ali, mona, sara});
+      await expectLater(service().deletePlayer(sara), refused('أرشفه'));
+      await expectLater(service().deletePlayer(ali), refused('أرشفه'));
+      final left = await sl<TournamentPlayerRepository>().getTournamentPlayers(
+        id,
+      );
+      expect(left.map((p) => p.playerId).toSet(), {ali, mona, sara});
+      expect(await sl<PlayerRepository>().getPlayerById(sara), isNotNull);
+    });
+
+    test('a deleted player leaves their cancelled matches recounted', () async {
+      final ali = await app.addPlayer('علي');
+      final mona = await app.addPlayer('منى');
+      final sara = await app.addPlayer('سارة');
+      final id = await app.addTournament(
+        'كأس',
+        status: TournamentStatus.running,
+        createdAt: DateTime(2026),
+        playerIds: [ali, mona, sara],
+      );
+      await app.addMatch(
+        id,
+        playerIds: [ali, mona, sara],
+        status: MatchStatus.cancelled,
+      );
+
+      await service().deletePlayer(sara);
+      final match = await app.database
+          .customSelect('SELECT players_count AS n FROM matches')
+          .getSingle();
+      expect(match.read<int>('n'), 2);
     });
 
     test('cancelled matches never lock a tournament', () async {

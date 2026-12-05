@@ -13,7 +13,7 @@ import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
 import 'package:ludo_rank/features/ludo_game/domain/services/ludo_game_engine.dart';
 import 'package:ludo_rank/features/match_players/domain/entities/match_player.dart';
 import 'package:ludo_rank/features/match_players/domain/repositories/match_player_repository.dart';
-import 'package:ludo_rank/features/matches/domain/Use-cases/create_match.dart';
+import 'package:ludo_rank/features/matches/domain/use_cases/create_match.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
 import 'package:ludo_rank/features/matches/domain/repositories/match_repository.dart';
@@ -332,6 +332,26 @@ void main() {
           throwsArgumentError,
         );
       }
+    });
+
+    test('CreateMatch refuses a rounds limit and a time limit together', () {
+      expect(const MatchLimit(rounds: 30, minutes: 15).isSingle, isFalse);
+      expect(const MatchLimit(rounds: 30).isSingle, isTrue);
+      expect(MatchLimit.none.isSingle, isTrue);
+      final create = CreateMatch(
+        matchRepository: _NoMatchRepo(),
+        matchPlayerRepository: _NoMatchPlayerRepo(),
+      );
+      return expectLater(
+        create(
+          match: _match(
+            players: 2,
+            limit: const MatchLimit(rounds: 30, minutes: 15),
+          ),
+          players: _matchPlayers(2),
+        ),
+        throwsArgumentError,
+      );
     });
   });
 }

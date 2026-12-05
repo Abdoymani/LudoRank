@@ -369,6 +369,28 @@ void main() {
     expect(find.byType(SeatOrderDialog), findsOneWidget);
   });
 
+  testWidgets('a rematch of an old match with both limits keeps its rounds', (
+    tester,
+  ) async {
+    await seed();
+    final ids = names.keys.toList();
+    final old = await app.addMatch(
+      tournamentId,
+      playerIds: [ids[0], ids[1]],
+      status: MatchStatus.finished,
+    );
+    // Before one-limit-per-match, a match could hold rounds and minutes.
+    await app.database.customStatement(
+      'UPDATE matches SET limit_rounds = 12, limit_minutes = 30 WHERE id = ?',
+      [old],
+    );
+
+    final setup = (await MatchSetup.ofMatch(old))!;
+    expect(setup.limit.rounds, 12);
+    expect(setup.limit.minutes, isNull);
+    expect(setup.limit.isSingle, isTrue);
+  });
+
   testWidgets('a computer player fills a seat and stays out of the lists', (
     tester,
   ) async {

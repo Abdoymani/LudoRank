@@ -87,21 +87,6 @@ class MatchProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> deleteMatch(String id, String tournamentId) async {
-    try {
-      _isLoading = true;
-      notifyListeners();
-
-      await repository.delete(id);
-
-      await loadMatches(tournamentId);
-    } catch (e) {
-      _error = userMessage(e, 'حصلت مشكلة في تحميل البيانات، جرّب تاني.');
-      _isLoading = false;
-      notifyListeners();
-    }
-  }
-
   void clearError() {
     _error = null;
     notifyListeners();

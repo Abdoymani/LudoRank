@@ -17,7 +17,7 @@ class ByProgressBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final ink = color ?? Theme.of(context).colorScheme.tertiary;
     return Tooltip(
-      message: 'المباراة خلصت بالحد قبل ما يوصل، فمركزه حسب تقدّم قطعه.',
+      message: 'المباراة خلصت قبل ما يوصل، فمركزه حسب تقدّم قطعه.',
       child: Container(
         key: const ValueKey('by-progress-badge'),
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
@@ -30,6 +30,49 @@ class ByProgressBadge extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.trending_up_rounded, size: 12, color: ink),
+            const SizedBox(width: 3),
+            Text(
+              label,
+              textDirection: textDirectionOf(label),
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: ink,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Next to the rank of a player who withdrew from the match (last place,
+/// with that place's normal points).
+class WithdrewBadge extends StatelessWidget {
+  final Color? color;
+
+  const WithdrewBadge({super.key, this.color});
+
+  static const String label = 'انسحب';
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = color ?? Theme.of(context).colorScheme.error;
+    return Tooltip(
+      message: 'انسحب من المباراة، فأخد آخر مركز بنقطه العادية.',
+      child: Container(
+        key: const ValueKey('withdrew-badge'),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: ink.withValues(alpha: 0.7)),
+          color: ink.withValues(alpha: 0.12),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.logout_rounded, size: 12, color: ink),
             const SizedBox(width: 3),
             Text(
               label,

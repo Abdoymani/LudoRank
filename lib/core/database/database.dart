@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
-import 'package:flutter/foundation.dart';
 
 import 'package:ludo_rank/core/database/tables/match_player_stats_table.dart';
 import 'package:ludo_rank/core/database/tables/match_players_table.dart';
@@ -46,7 +45,7 @@ class AppDatabase extends _$AppDatabase {
   /// Constructor used by database migration tests.
   AppDatabase.forTesting(super.executor);
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   /// Writes every committed change from the WAL file into the main file
   /// and empties the WAL (see DatabaseCheckpointer).
@@ -131,8 +130,11 @@ class AppDatabase extends _$AppDatabase {
 
     // Migration 7 -> 8: tournaments.rounds is gone (it was asked for but
     // never used). Rebuilding the table from its definition drops it.
+    // _rebuildTable, not a bare alterTable: the definition now has columns
+    // added by later steps (notes, schema 12) that a v6/v7 table lacks, and
+    // a bare alterTable would try to copy them and fail.
     if (from < 8 && await _hasColumn('tournaments', 'rounds')) {
-      await m.alterTable(TableMigration(tournaments));
+      await _rebuildTable(m, tournaments);
     }
 
     // Migration 8 -> 9: match length limit, match log and per-player
@@ -155,6 +157,13 @@ class AppDatabase extends _$AppDatabase {
     // Migration 10 -> 11: the tournament final. No earlier match is one.
     if (from < 11) {
       await _addColumnIfMissing(m, matches, matches.isFinal);
+    }
+
+    // Migration 11 -> 12: tournament notes, and withdrawing from a match.
+    // Nobody withdrew before this version.
+    if (from < 12) {
+      await _addColumnIfMissing(m, tournaments, tournaments.notes);
+      await _addColumnIfMissing(m, matchPlayers, matchPlayers.withdrawn);
     }
   }
 
@@ -436,12 +445,7 @@ class AppDatabase extends _$AppDatabase {
 LazyDatabase _openConnection() {
   return LazyDatabase(() async {
     final dir = await getApplicationDocumentsDirectory();
-
-    debugPrint('Database Path = ${dir.path}');
-
     final file = File(p.join(dir.path, 'ludorank.db'));
-
-    debugPrint(file.path);
 
     // SQLite runs on its own isolate so saving the board after every roll
     // and move never blocks animation frames. WAL + synchronous=NORMAL keeps
