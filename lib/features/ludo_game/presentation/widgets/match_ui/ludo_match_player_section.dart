@@ -28,6 +28,9 @@ class LudoMatchPlayerSection extends StatelessWidget {
   /// A computer player: it rolls and moves on its own.
   final bool isBot;
 
+  /// The player withdrew from this match: their card stays, dimmed.
+  final bool withdrawn;
+
   const LudoMatchPlayerSection({
     super.key,
     required this.player,
@@ -41,6 +44,7 @@ class LudoMatchPlayerSection extends StatelessWidget {
     required this.selectedRollSequence,
     this.rollingDie,
     this.isBot = false,
+    this.withdrawn = false,
   });
 
   /// Smallest font on the match screen.
@@ -107,14 +111,16 @@ class LudoMatchPlayerSection extends StatelessWidget {
           ],
         ),
         child: Text(
-          player.name,
+          withdrawn ? '${player.name} · انسحب' : player.name,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: Colors.white70,
+          style: TextStyle(
+            color: withdrawn ? Colors.white38 : Colors.white70,
             fontSize: _nameFontSize,
             fontWeight: FontWeight.w700,
+            decoration: withdrawn ? TextDecoration.lineThrough : null,
+            decorationColor: Colors.white38,
           ),
         ),
       );

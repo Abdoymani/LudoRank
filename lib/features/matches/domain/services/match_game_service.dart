@@ -11,6 +11,7 @@ import 'package:ludo_rank/features/ludo_game/domain/services/ludo_game_engine.da
 import 'package:ludo_rank/features/ludo_game/domain/services/ludo_game_state_normalizer.dart';
 import 'package:ludo_rank/features/match_players/domain/entities/match_player.dart';
 import 'package:ludo_rank/features/match_players/domain/repositories/match_player_repository.dart';
+import 'package:ludo_rank/features/players/domain/bot_players.dart';
 
 import '../entities/match.dart';
 import '../entities/match_status.dart';
@@ -354,6 +355,7 @@ class MatchGameService {
           rank: playerResult.rank,
           points: points,
           finished: playerResult.finished,
+          withdrawn: playerResult.withdrawn,
         ),
       );
     }
@@ -570,28 +572,49 @@ class MatchGameService {
     }
 
     // ==========================================================
+    // WITHDRAWN PLAYERS
+    // ==========================================================
+    //
+    // They hold the last places, never finished.
+    final withdrawnPlayers = result.players
+        .where((player) => player.withdrawn)
+        .toList();
+    final activeCount = match.playersCount - withdrawnPlayers.length;
+    for (final player in withdrawnPlayers) {
+      if (player.finished || player.rank <= activeCount) {
+        throw StateError('اللاعب المنسحب لازم ياخد آخر مركز.');
+      }
+    }
+
+    // ==========================================================
     // FINISHERS
     // ==========================================================
     //
-    // Fast Mode:
+    // Every mode ends when all but one of the players still in the match
+    // finished:
     //
     // 2 players -> 1 finisher
     // 3 players -> 2 finishers
     // 4 players -> 3 finishers
     //
-    // أي:
-    //
-    // requiredFinishedPlayers = playersCount - 1
-    //
-    final requiredFinishedPlayers = match.playersCount - 1;
+    // (one withdrawal from four: 2 finishers).
+    final requiredFinishedPlayers = activeCount - 1;
 
     final finishedPlayers = result.players
         .where((player) => player.finished)
         .toList();
 
     final unfinishedPlayers = result.players
-        .where((player) => !player.finished)
+        .where((player) => !player.finished && !player.withdrawn)
         .toList();
+
+    void finishersFirst() {
+      for (final player in finishedPlayers) {
+        if (player.rank > finishedPlayers.length) {
+          throw StateError('اللاعب المنتهي لازم يكون قبل اللي ما خلصوش.');
+        }
+      }
+    }
 
     // The length limit ended the match: whoever finished holds the top
     // ranks, and everyone else follows, ranked by progress.
@@ -599,18 +622,23 @@ class MatchGameService {
       if (finishedPlayers.length >= requiredFinishedPlayers) {
         throw StateError('مباراة خلصت بالحد فيها عدد منتهين كامل.');
       }
-      for (final player in finishedPlayers) {
-        if (player.rank > finishedPlayers.length) {
-          throw StateError('اللاعب المنتهي لازم يكون قبل اللي ما خلصوش.');
-        }
-      }
+      finishersFirst();
+      return;
+    }
+
+    // The last person withdrew and only computer players were left: the
+    // match ended there, and they are ranked by progress.
+    if (withdrawnPlayers.isNotEmpty &&
+        unfinishedPlayers.length > 1 &&
+        unfinishedPlayers.every((p) => BotPlayers.isBot(p.playerId))) {
+      finishersFirst();
       return;
     }
 
     // يجب أن يكون لدينا بالضبط:
     //
-    // playersCount - 1 Finished
-    // 1 Unfinished
+    // activeCount - 1 Finished
+    // 1 Unfinished (and the withdrawn players after them)
     if (finishedPlayers.length != requiredFinishedPlayers) {
       throw StateError(
         'عدد اللاعبين Finished يجب أن يكون $requiredFinishedPlayers.',
@@ -625,34 +653,20 @@ class MatchGameService {
     // LAST PLAYER
     // ==========================================================
     //
-    // اللاعب الذي لم يصل Finish يحصل تلقائيًا
-    // على آخر Rank.
-    //
-    // مثال:
-    //
-    // 4 players:
-    // 1 -> Finished
-    // 2 -> Finished
-    // 3 -> Finished
-    // 4 -> Unfinished
-    //
-    // لذلك اللاعب الوحيد غير Finished
-    // يجب أن يكون Rank = playersCount.
+    // اللاعب الذي لم يصل Finish يحصل تلقائيًا على آخر Rank قبل
+    // المنسحبين.
     final lastPlayer = unfinishedPlayers.first;
 
-    if (lastPlayer.rank != match.playersCount) {
+    if (lastPlayer.rank != activeCount) {
       throw StateError(
         'اللاعب غير Finished يجب أن يحصل على '
-        'آخر Rank وهو ${match.playersCount}.',
+        'آخر Rank وهو $activeCount.',
       );
     }
 
     // ==========================================================
     // REAL FINISHERS RANK RANGE
     // ==========================================================
-    //
-    // كل من وصل Finish فعليًا يجب أن يكون
-    // بين Rank 1 و Rank playersCount - 1.
     for (final player in finishedPlayers) {
       if (player.rank < 1 || player.rank > requiredFinishedPlayers) {
         throw StateError(

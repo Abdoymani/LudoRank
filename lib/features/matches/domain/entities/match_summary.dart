@@ -31,6 +31,13 @@ class MatchSummary {
         event.playerId!,
   ];
 
+  /// Players who withdrew, in the order they left.
+  List<String> get withdrawnPlayerIds => [
+    for (final event in events)
+      if (event.type == MatchEventType.withdrew && event.playerId != null)
+        event.playerId!,
+  ];
+
   /// True when [playerId]'s rank came from how far their pieces got: the
   /// match ended at its limit before they finished.
   bool rankedByProgress(String playerId) =>

@@ -154,6 +154,9 @@ enum MatchEventType {
   /// Hunter: [MatchEvent.playerId] was captured and home lock
   /// [MatchEvent.lock] closed again.
   lockClosed,
+
+  /// [MatchEvent.playerId] withdrew from the match (last place).
+  withdrew,
 }
 
 /// One notable moment of a match (the match log keeps only these).

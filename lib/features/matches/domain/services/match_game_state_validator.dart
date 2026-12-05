@@ -6,6 +6,7 @@ import 'package:ludo_rank/features/ludo_game/domain/entities/ludo_token.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/ludo_game_state.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/turn_state.dart';
 import 'package:ludo_rank/features/match_players/domain/entities/match_player.dart';
+import 'package:ludo_rank/features/players/domain/bot_players.dart';
 
 import '../entities/match.dart';
 
@@ -392,22 +393,62 @@ class MatchGameStateValidator {
       }
     }
 
-    // Every mode ends when playersCount - 1 players have finished.
-    // Therefore an active match must have fewer finishers than that,
-    // and a finished one exactly that many.
+    // Withdrawn players: real, once each, never also finished, and with
+    // no token left on the board.
+    final withdrawnIds = <String>{};
+    for (final playerId in state.withdrawnPlayerIds) {
+      if (!playerIds.contains(playerId)) {
+        _fail('withdrawnPlayerIds يحتوي على لاعب غير موجود.');
+      }
+      if (!withdrawnIds.add(playerId)) {
+        _fail('withdrawnPlayerIds يحتوي على لاعب مكرر.');
+      }
+      if (finishedIds.contains(playerId)) {
+        _fail('اللاعب $playerId مسجل إنه خلص وانسحب مع بعض.');
+      }
+      final player = state.players.firstWhere(
+        (item) => item.playerId == playerId,
+      );
+      if (player.tokens.any((token) => !token.isFinished && !token.isInitial)) {
+        _fail('اللاعب $playerId انسحب لكن له قطعة على البورد.');
+      }
+    }
+
+    // Every mode ends when all but one of the players still in the match
+    // (everyone who did not withdraw) have finished. Therefore an active
+    // match must have fewer finishers than that, and a finished one
+    // exactly that many, unless the limit ended it or only computer
+    // players were left after a withdrawal.
+    final needed = state.players.length - withdrawnIds.length - 1;
+    final stillPlaying = state.players.where(
+      (p) =>
+          !finishedIds.contains(p.playerId) &&
+          !withdrawnIds.contains(p.playerId),
+    );
+    // (An active match may still have only computer players: the last
+    // person may have finished rather than withdrawn.)
+    final onlyComputersLeft =
+        withdrawnIds.isNotEmpty &&
+        stillPlaying.isNotEmpty &&
+        stillPlaying.every((p) => BotPlayers.isBot(p.playerId));
+
     if (finished && state.endedByLimit) {
       // The length limit ended it early: fewer finishers.
-      if (finishedIds.length >= state.players.length - 1) {
+      if (finishedIds.length >= needed) {
         _fail('مباراة خلصت بالحد وعدد المنتهين يكفي لنهايتها العادية.');
       }
       if (!state.limitReached) {
         _fail('المباراة مسجلة إنها خلصت بالحد والحد ما اتوصلش.');
       }
-    } else if (finished) {
-      if (finishedIds.length != state.players.length - 1) {
+    } else if (finished && onlyComputersLeft) {
+      if (finishedIds.length > needed) {
         _fail('عدد اللاعبين المنتهين لا يطابق نهاية المباراة.');
       }
-    } else if (finishedIds.length >= state.players.length - 1) {
+    } else if (finished) {
+      if (finishedIds.length != needed) {
+        _fail('عدد اللاعبين المنتهين لا يطابق نهاية المباراة.');
+      }
+    } else if (finishedIds.length >= needed) {
       _fail('عدد اللاعبين المنتهين يعني أن المباراة كان يجب أن تنتهي.');
     }
   }
@@ -425,6 +466,10 @@ class MatchGameStateValidator {
 
     if (state.finishedPlayerIds.contains(currentPlayer.playerId)) {
       _fail('اللاعب الحالي مسجل بالفعل كلاعب منتهٍ.');
+    }
+
+    if (state.isWithdrawn(currentPlayer.playerId)) {
+      _fail('اللاعب الحالي منسحب.');
     }
   }
 

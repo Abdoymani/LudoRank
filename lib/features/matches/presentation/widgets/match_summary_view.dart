@@ -23,6 +23,7 @@ String matchEventLabel(MatchEvent event, String Function(String?) name) {
     MatchEventType.lockClosed =>
       '${_lockName(event.lock)} بتاع ${name(event.playerId)} '
           'اتقفل تاني',
+    MatchEventType.withdrew => '${name(event.playerId)} انسحب',
   };
 }
 

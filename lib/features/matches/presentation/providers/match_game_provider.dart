@@ -340,6 +340,33 @@ class MatchGameProvider extends ChangeNotifier {
     return _session?.state.players ?? const <LudoPlayer>[];
   }
 
+  List<LudoPlayer>? _boardSource;
+  List<String> _boardWithdrawn = const [];
+  List<LudoPlayer> _boardPlayers = const [];
+
+  /// [players] as the board draws them: a player who withdrew has no
+  /// tokens on it. The same list comes back until the board changes, so
+  /// the board does not rebuild for nothing.
+  List<LudoPlayer> get boardPlayers {
+    final state = _session?.state;
+    if (state == null) return const <LudoPlayer>[];
+    final withdrawn = state.withdrawnPlayerIds;
+    if (withdrawn.isEmpty) return state.players;
+    if (identical(_boardSource, state.players) &&
+        _boardWithdrawn.length == withdrawn.length) {
+      return _boardPlayers;
+    }
+    _boardSource = state.players;
+    _boardWithdrawn = withdrawn;
+    _boardPlayers = List.unmodifiable([
+      for (final player in state.players)
+        withdrawn.contains(player.playerId)
+            ? player.copyWith(tokens: const [])
+            : player,
+    ]);
+    return _boardPlayers;
+  }
+
   LudoPlayer? get currentPlayer {
     return _session?.engine.currentPlayer;
   }
@@ -1138,6 +1165,87 @@ class MatchGameProvider extends ChangeNotifier {
     } catch (e) {
       _error = userMessage(e, 'حصلت مشكلة في الحركة، جرّب تاني.');
       notifyListeners();
+    }
+  }
+
+  // ============================================================
+  // WITHDRAWAL
+  // ============================================================
+
+  /// People (not computer players) who may withdraw now: still playing,
+  /// neither finished nor already withdrawn.
+  List<LudoPlayer> get withdrawablePlayers {
+    final session = _session;
+    if (session == null || session.isFinished) return const [];
+    return [
+      for (final player in session.state.players)
+        if (!BotPlayers.isBot(player.playerId) &&
+            session.engine.canWithdraw(player.playerId))
+          player,
+    ];
+  }
+
+  /// [playerId] withdraws from this match (decision 08, 2026-12-02): last
+  /// place with that place's normal points, tokens off the board, turns
+  /// skipped. Saved like a move; when it ends the match (enough players
+  /// finished, or only computer players left) the result is saved.
+  ///
+  /// Returns false when it could not be done now (an animation or a save
+  /// is running, or the player cannot withdraw).
+  Future<bool> withdrawPlayer(String playerId) async {
+    if (isSnapshotSaveBlocked ||
+        isLoading ||
+        isGameFinished ||
+        isInputLocked ||
+        _isAutoMoveExecuting) {
+      return false;
+    }
+
+    final currentSession = _session;
+    if (currentSession == null ||
+        !currentSession.engine.canWithdraw(playerId)) {
+      return false;
+    }
+
+    try {
+      _error = null;
+      currentSession.engine.withdraw(playerId);
+
+      _selectedTokenId = null;
+      _selectedRollSequence = null;
+      _pendingAutoMove = null;
+
+      if (currentSession.isFinished) {
+        notifyListeners();
+        if (_matchStatus != MatchStatus.finished) {
+          await _completeFinishedMatch();
+        }
+        return true;
+      }
+
+      _isSavingSnapshot = true;
+      _snapshotSaveFailed = false;
+      notifyListeners();
+
+      try {
+        await _trackSave(service.saveSnapshot(session: currentSession));
+        _isSavingSnapshot = false;
+        _snapshotSaveFailed = false;
+      } catch (e) {
+        _isSavingSnapshot = false;
+        _snapshotSaveFailed = true;
+        _error = userMessage(
+          e,
+          'حصلت مشكلة في حفظ الانسحاب. دوس "إعادة المحاولة".',
+        );
+      }
+
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _error = userMessage(e, 'اللاعب ده ما ينفعش ينسحب دلوقتي.');
+      notifyListeners();
+      return false;
     }
   }
 

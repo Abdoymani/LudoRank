@@ -210,6 +210,8 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
               points: r.points,
               color: r.color,
               byProgress: summary?.rankedByProgress(r.playerId) ?? false,
+              withdrew:
+                  summary?.withdrawnPlayerIds.contains(r.playerId) ?? false,
             ),
         ],
         length: summary == null || summary.turns == 0
@@ -968,6 +970,11 @@ class _MatchCard extends StatelessWidget {
                         false) ...[
                       const SizedBox(height: 3),
                       const ByProgressBadge(),
+                    ],
+                    if (summary?.withdrawnPlayerIds.contains(result.playerId) ??
+                        false) ...[
+                      const SizedBox(height: 3),
+                      const WithdrewBadge(),
                     ],
                     const SizedBox(height: 4),
                     Text(

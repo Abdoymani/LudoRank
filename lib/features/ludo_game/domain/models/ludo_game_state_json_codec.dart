@@ -75,6 +75,9 @@ class LudoGameStateJsonCodec {
       if (!state.limit.isNone) 'limit': state.limit.toJson(),
       'record': state.record.toJson(),
       if (state.endedByLimit) 'endedByLimit': true,
+      // Added later inside format 2 (schema 12); absent = nobody left.
+      if (state.withdrawnPlayerIds.isNotEmpty)
+        'withdrawnPlayerIds': state.withdrawnPlayerIds,
     };
   }
 
@@ -121,6 +124,11 @@ class LudoGameStateJsonCodec {
       endedByLimit: json['endedByLimit'] == null
           ? false
           : _asBool(json['endedByLimit'], 'endedByLimit'),
+      withdrawnPlayerIds: json['withdrawnPlayerIds'] == null
+          ? const []
+          : _asList(json['withdrawnPlayerIds'], 'withdrawnPlayerIds')
+                .map((item) => _asString(item, 'withdrawnPlayerIds[]'))
+                .toList(growable: false),
     );
   }
 

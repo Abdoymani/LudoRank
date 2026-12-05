@@ -14,12 +14,16 @@ class MatchShareRow {
   /// Ranked by how far their pieces got (the match ended at its limit).
   final bool byProgress;
 
+  /// Withdrew from the match (last place).
+  final bool withdrew;
+
   const MatchShareRow({
     required this.name,
     required this.rank,
     required this.points,
     required this.color,
     this.byProgress = false,
+    this.withdrew = false,
   });
 }
 
@@ -69,7 +73,8 @@ String matchShareText(MatchShareData data) {
     };
     lines.add(
       '$medal ${row.name}: ${pointsLabel(row.points)}'
-      '${row.byProgress ? ' (${ByProgressBadge.label})' : ''}',
+      '${row.byProgress ? ' (${ByProgressBadge.label})' : ''}'
+      '${row.withdrew ? ' (${WithdrewBadge.label})' : ''}',
     );
   }
   if (data.length != null) lines.add('المدة: ${data.length}');
@@ -191,6 +196,13 @@ class MatchShareCard extends StatelessWidget {
                       if (row.byProgress) ...[
                         const Text(
                           ByProgressBadge.label,
+                          style: TextStyle(color: _muted, fontSize: 11),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      if (row.withdrew) ...[
+                        const Text(
+                          WithdrewBadge.label,
                           style: TextStyle(color: _muted, fontSize: 11),
                         ),
                         const SizedBox(width: 8),

@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ludo_rank/features/matches/domain/services/match_points_calculator.dart';
 import 'package:ludo_rank/core/database/database.dart' as db;
 import 'package:ludo_rank/core/database/drift_transaction_runner.dart';
 import 'package:ludo_rank/features/ludo_game/domain/entities/ludo_token.dart';
@@ -462,5 +463,35 @@ void main() {
         throwsStateError,
       );
     });
+  });
+
+  test('a withdrawal survives a resume and is saved with last-place '
+      'points', () async {
+    final session = await service.startMatch(
+      matchId: 'm1',
+      playerNames: names,
+      random: Random(5),
+    );
+    matches.crash = false;
+    session.engine.withdraw('p2');
+    await service.saveSnapshot(session: session);
+
+    final resumed = await service.resumeMatch(matchId: 'm1');
+    expect(resumed.state.isWithdrawn('p2'), isTrue);
+    playToEnd(resumed);
+    await service.completeMatch(resumed);
+
+    final rows = {
+      for (final r in await matchPlayers.getMatchPlayers('m1')) r.playerId: r,
+    };
+    expect(rows['p2']!.withdrawn, isTrue);
+    expect(rows['p2']!.rank, 3);
+    expect(rows['p2']!.finished, isFalse);
+    expect(
+      rows['p2']!.points,
+      const MatchPointsCalculator().calculate(playersCount: 3, rank: 3),
+    );
+    expect(rows['p1']!.withdrawn || rows['p3']!.withdrawn, isFalse);
+    expect({rows['p1']!.rank, rows['p3']!.rank}, {1, 2});
   });
 }
