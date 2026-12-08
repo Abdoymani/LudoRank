@@ -328,14 +328,19 @@ class TournamentManagementServiceImpl implements TournamentManagementService {
             .write(const MatchesCompanion(gameStateJson: Value(null)));
       }
       // A cancelled match with nobody left has nothing to show: it goes.
-      // (Also sweeps such matches left by older versions.)
+      // (Also sweeps such matches left by older versions, outside finished
+      // tournaments: those never change.)
       final empty = await _db
           .customSelect(
             'SELECT m.id AS id FROM matches m '
-            'WHERE m.status = ? AND NOT EXISTS '
+            'JOIN tournaments t ON t.id = m.tournament_id '
+            'WHERE m.status = ? AND t.status != ? AND NOT EXISTS '
             '(SELECT 1 FROM match_players mp WHERE mp.match_id = m.id)',
-            variables: [Variable.withString(MatchStatus.cancelled.dbValue)],
-            readsFrom: {_db.matches, _db.matchPlayers},
+            variables: [
+              Variable.withString(MatchStatus.cancelled.dbValue),
+              Variable.withString(TournamentStatus.finished.dbValue),
+            ],
+            readsFrom: {_db.matches, _db.matchPlayers, _db.tournaments},
           )
           .get();
       await _deleteMatches([for (final row in empty) row.read<String>('id')]);

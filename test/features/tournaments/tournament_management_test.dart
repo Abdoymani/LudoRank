@@ -366,6 +366,34 @@ void main() {
       expect(await sl<MatchRepository>().getTournamentMatches(id), isEmpty);
     });
 
+    test('the sweep leaves finished tournaments alone', () async {
+      final ali = await app.addPlayer('علي');
+      final mona = await app.addPlayer('منى');
+      final id = await app.addTournament(
+        'خلصت',
+        status: TournamentStatus.running,
+        createdAt: DateTime(2026),
+        playerIds: [ali],
+      );
+      final matchId = await app.addMatch(
+        id,
+        playerIds: [ali],
+        status: MatchStatus.cancelled,
+      );
+      await app.database.customStatement(
+        "DELETE FROM match_players WHERE match_id = '$matchId'",
+      );
+      await app.database.customStatement(
+        "UPDATE tournaments SET status = 'finished' WHERE id = '$id'",
+      );
+
+      await service().deletePlayer(mona);
+      expect(
+        await sl<MatchRepository>().getTournamentMatches(id),
+        hasLength(1),
+      );
+    });
+
     test('cancelled matches never lock a tournament', () async {
       final ali = await app.addPlayer('علي');
       final mona = await app.addPlayer('منى');

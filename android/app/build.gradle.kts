@@ -1,4 +1,5 @@
 import java.io.FileInputStream
+import java.io.InputStreamReader
 import java.util.Properties
 
 plugins {
@@ -14,7 +15,10 @@ plugins {
 val keystorePropertiesFile = rootProject.file("key.properties")
 val keystoreProperties = Properties()
 if (keystorePropertiesFile.exists()) {
-    FileInputStream(keystorePropertiesFile).use { keystoreProperties.load(it) }
+    // UTF-8, so a password with non-ASCII letters reads back as written.
+    InputStreamReader(FileInputStream(keystorePropertiesFile), Charsets.UTF_8).use {
+        keystoreProperties.load(it)
+    }
 } else if (gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }) {
     // `flutter build` runs Gradle with -q, which hides logger.warn: QUIET
     // is the one level that is always shown.

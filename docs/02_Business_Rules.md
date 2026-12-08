@@ -40,6 +40,7 @@ Each tournament includes:
 | Status | Description |
 | :--- | :--- |
 | Draft | A new tournament |
+| Ready | Set up and waiting for its first match (edited like Draft) |
 | Running | Currently active tournament |
 | Finished | Completed tournament |
 | Cancelled | Terminated tournament |
@@ -56,7 +57,7 @@ Matches are created manually by the Tournament Manager.
 ### Validation Rules
 Before saving a match, the system verifies:
 * The correct number of players is selected.
-* All players belong to the tournament.
+* All players belong to the tournament (computer players are the exception: they can fill a seat in any match).
 * No duplicate players within the same match.
 
 ## 8. Scoring System
@@ -70,6 +71,7 @@ Before saving a match, the system verifies:
 ## 9. Leaderboard
 * Players are ranked based on their **total points**.
 * Ties in total points are broken by: more wins, then the better best placement, then head-to-head among the tied players (who placed above whom in the finished matches they played together). Players level on all of these share the rank. A match with a computer player gives its points but is left out of all three tie-breakers (decision 08, 2026-12-02).
+* The final's points are not added: its winner is the champion.
 
 ## 10. Statistics
 The system maintains metrics for total matches, total points (counted like the standings: with computer matches, without the final), count of placements (1st-4th), last places, losses, withdrawals, average placement, and last match performance (matches against the computer excluded).
