@@ -554,6 +554,7 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
                   loadingResult: _loadingResults.contains(match.id),
                   results: _finishedResults[match.id] ?? const [],
                   summary: _summaries[match.id],
+                  deletedPlayers: matchProvider.deletedPlayers(match.id),
                   onTap: () {
                     if (match.status == MatchStatus.finished) {
                       _toggleFinishedMatch(match);
@@ -666,6 +667,9 @@ class _MatchCard extends StatelessWidget {
   final bool loadingResult;
   final List<_FinishedPlayerResult> results;
   final MatchSummary? summary;
+
+  /// Set for a cancelled match whose players were deleted later.
+  final CancelledMatchRoster? deletedPlayers;
   final VoidCallback? onResume;
   final VoidCallback? onStart;
   final VoidCallback? onCancel;
@@ -680,12 +684,26 @@ class _MatchCard extends StatelessWidget {
     required this.loadingResult,
     required this.results,
     this.summary,
+    this.deletedPlayers,
     required this.onResume,
     required this.onStart,
     required this.onCancel,
     this.onShare,
     this.onRematch,
   });
+
+  /// The players of this cancelled match deleted since, if any.
+  CancelledMatchRoster? get _lostPlayers {
+    final roster = deletedPlayers;
+    return roster != null && roster.deleted > 0 ? roster : null;
+  }
+
+  /// "3 لاعبين", or "2 من 3 لاعبين" when some of them were deleted.
+  String _playersText() {
+    final roster = _lostPlayers;
+    if (roster == null) return playersLabel(match.playersCount);
+    return '${roster.present} من ${playersLabel(roster.original)}';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -755,8 +773,15 @@ class _MatchCard extends StatelessWidget {
                                 GameModeLabel(mode: match.gameMode),
                                 StatPill(
                                   icon: Icons.people_alt_rounded,
-                                  text: playersLabel(match.playersCount),
+                                  text: _playersText(),
                                 ),
+                                if (_lostPlayers case final lost?)
+                                  StatPill(
+                                    icon: Icons.person_off_outlined,
+                                    text: lost.deleted == 1
+                                        ? 'لاعب اتمسح'
+                                        : '${lost.deleted} لاعبين اتمسحوا',
+                                  ),
                               ],
                             ),
                           ],

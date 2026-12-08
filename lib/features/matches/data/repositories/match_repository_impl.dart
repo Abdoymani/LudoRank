@@ -22,6 +22,18 @@ class MatchRepositoryImpl implements MatchRepository {
   }
 
   @override
+  Future<Map<String, CancelledMatchRoster>> deletedPlayers(
+    String tournamentId,
+  ) async {
+    final rosters = await dao.cancelledRosters(tournamentId);
+    return {
+      for (final r in rosters)
+        if (r.present < r.original)
+          r.id: CancelledMatchRoster(original: r.original, present: r.present),
+    };
+  }
+
+  @override
   Future<Match?> getById(String id) async {
     final row = await dao.getMatchById(id);
 

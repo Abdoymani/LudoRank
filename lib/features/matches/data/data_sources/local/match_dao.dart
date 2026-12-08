@@ -89,6 +89,38 @@ class MatchDao extends DatabaseAccessor<AppDatabase> with _$MatchDaoMixin {
         .get();
   }
 
+  /// For each cancelled match of [tournamentId]: its player count, how
+  /// many players it still has, and its highest seat. Matches stored before
+  /// 2026-12-06 had their count lowered when a player was deleted; the
+  /// highest seat still shows how many there were (seats are 1..N), unless
+  /// the deleted player sat last.
+  Future<List<({String id, int original, int present})>> cancelledRosters(
+    String tournamentId,
+  ) async {
+    final rows = await customSelect(
+      'SELECT m.id AS id, m.players_count AS n, '
+      'COUNT(mp.id) AS present, COALESCE(MAX(mp.seat), 0) AS max_seat '
+      'FROM matches m LEFT JOIN match_players mp ON mp.match_id = m.id '
+      'WHERE m.tournament_id = ? AND m.status = ? '
+      'GROUP BY m.id',
+      variables: [
+        Variable.withString(tournamentId),
+        Variable.withString(MatchStatus.cancelled.dbValue),
+      ],
+      readsFrom: {matches, attachedDatabase.matchPlayers},
+    ).get();
+    return [
+      for (final row in rows)
+        (
+          id: row.read<String>('id'),
+          original: row.read<int>('n') > row.read<int>('max_seat')
+              ? row.read<int>('n')
+              : row.read<int>('max_seat'),
+          present: row.read<int>('present'),
+        ),
+    ];
+  }
+
   Future<List<db.MatchData>> getAllMatches() {
     return select(matches).get();
   }
