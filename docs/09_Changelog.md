@@ -4,6 +4,15 @@
 
 ---
 
+## 2026-12-08: إصلاحات مراجعة 6 ديسمبر — المرحلة 4 (الوثائق)
+
+وثائق بس، من غير كود. كل سطر اتقارن بالكود اللي بيطبّقه:
+- **01 §13:** الـ tie-breakers ما بقوش "Pending": الفوز ← أحسن مركز ← المواجهة المباشرة ← مركز مشترك، ومن غير مباريات الكمبيوتر، ونقط النهائي ما بتتجمعش. (`tournament_standings_calculator.dart`)
+- **01 (الحالات):** الاسم والملاحظات بيتغيروا في أي حالة، والأنماط وهي مفتوحة ومن غير مباريات، والمنتهية والملغية غير كده read-only (زي 04). (`TournamentPermissions.of`)
+- **01 §21:** مسح اللاعب مرفوض لو ليه مباراة محسوبة أو في بطولة خلصت، والتطبيق بيقترح الأرشفة. (`tournament_management_service_impl.dart`)
+- **02 §6:** إضافة لاعبين للبطولة وهي مفتوحة بس (Draft / Ready / Running). (`TournamentStatusTransitions.isOpen`)
+- **08:** "تعارضات معروفة" اتحدّث.
+
 ## 2026-12-08: إصلاحات مراجعة 6 ديسمبر — المرحلة 3 (البناء والإصدار)
 
 - **تحذير التوقيع:** build release من غير `android/key.properties` بيطبع "WARNING: … signed with the DEBUG key" (بـ `logger.quiet`، لأن `flutter build` بيشغّل Gradle بـ `-q` فـ `logger.warn` ما بيبانش)، ومع الـ release بس. (`android/app/build.gradle.kts`)

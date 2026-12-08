@@ -46,7 +46,7 @@ Each tournament includes:
 
 ## 6. Player Management
 ### Adding Players
-Players can be added at any time (before, during, or after matches).
+Players can be added while the tournament is open: Draft, Ready or Running (before or between matches). A Finished or Cancelled tournament takes no new players.
 ### Rules
 * Any number of players may be added.
 * **Constraint:** A player cannot be added more than once within the same tournament.
