@@ -602,10 +602,23 @@ class _MatchBoardPainter extends CustomPainter {
   }) {
     final center = geometry.cellCenter(cellPosition, side);
     final darkTone = Color.lerp(matchUiColorFor(color), Colors.black, .44)!;
-    final radius = cell * .065;
-    final gap = cell * .19;
-    final y = center.dy + cell * .40;
+    final radius = cell * .095;
+    final gap = cell * .25;
+    final y = center.dy + cell * .44;
     final firstX = center.dx - gap * (needed - 1) / 2;
+    // A cream pill behind the dots keeps them readable on the coloured
+    // lane and on the cell border.
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: Offset(center.dx, y),
+          width: gap * (needed - 1) + radius * 3.2,
+          height: radius * 3.2,
+        ),
+        Radius.circular(radius * 1.6),
+      ),
+      Paint()..color = const Color(0xFFFFF8E8),
+    );
     final stroke = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = math.max(.8, cell * .03).toDouble()
@@ -615,7 +628,7 @@ class _MatchBoardPainter extends CustomPainter {
       canvas.drawCircle(
         dot,
         radius,
-        Paint()..color = i < made ? darkTone : const Color(0xFFFFF8E8),
+        Paint()..color = i < made ? darkTone : Colors.white,
       );
       canvas.drawCircle(dot, radius, stroke);
     }

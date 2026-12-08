@@ -21,7 +21,7 @@ flutter test test/features/ludo_game/engine_regressions_test.dart
 | الملف | بيختبر إيه |
 | --- | --- |
 | `test/ludo_game_engine_test.dart` | قواعد اللعبة كلها |
-| `test/features/ludo_game/engine_regressions_test.dart` | باج خانة 51 + قاعدة الثلاث ستات |
+| `test/features/ludo_game/engine_regressions_test.dart` | باج خانة 51 + قاعدة الثلاث ستات (أمثلة 2026-12-08) |
 | `test/features/ludo_game/engine_simulation_test.dart` | 600 مباراة عشوائية كاملة **لكل نمط**، وبيتأكد من القواعد بعد كل حركة. لو وقع، الرسالة فيها النمط ورقم الـ seed عشان تعيد نفس المباراة |
 | `test/features/ludo_game/game_modes_engine_test.dart` | قواعد كل نمط: قفلين الصياد، نقص العدّاد، آخر قطعة برّه، نهاية الكلاسيك وسباق القطعتين |
 | `test/features/ludo_game/domain/game_rules_test.dart` | قيم الأنماط وحفظها في الـ snapshot، وقراية النسخة 1 القديمة |
