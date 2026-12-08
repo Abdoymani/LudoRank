@@ -17,6 +17,7 @@ import '../models/ludo_game_state.dart';
 import '../models/move_option.dart';
 import '../models/turn_state.dart';
 import '../rules/game_rules.dart';
+import '../rules/progress_ranking.dart';
 import 'ludo_move_tracer.dart';
 
 /// نتيجة حساب Destination داخل المسار.
@@ -1728,7 +1729,13 @@ class LudoGameEngine {
           .toList();
       // Several players left unfinished (the length limit, or only
       // computer players left after a withdrawal): ranked by progress.
-      if (remaining.length > 1) {
+      final byProgress = rankedByProgress(
+        playerIds: [for (final p in _state.players) p.playerId],
+        finished: rankedPlayerIds,
+        withdrawn: _state.withdrawnPlayerIds.toSet(),
+        endedByLimit: _state.endedByLimit,
+      );
+      if (byProgress.isNotEmpty) {
         remaining.sort((a, b) {
           final pa = progressOf(a);
           final pb = progressOf(b);

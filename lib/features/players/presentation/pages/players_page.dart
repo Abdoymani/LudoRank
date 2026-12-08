@@ -30,10 +30,6 @@ class PlayersPage extends StatefulWidget {
 }
 
 class _PlayersPageState extends State<PlayersPage> {
-  /// Players who cannot be deleted: they have a match that counts or are
-  /// in a finished tournament (archiving is offered instead).
-  Set<String>? _undeletableIds;
-
   /// Whether archived players are listed too.
   bool _showArchived = false;
 
@@ -46,17 +42,28 @@ class _PlayersPageState extends State<PlayersPage> {
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<PlayerProvider>().loadPlayers();
-      _loadUndeletable();
     });
   }
 
-  Future<void> _loadUndeletable() async {
+  /// Opens [player]'s edit dialog. It offers delete only to a player
+  /// who can be deleted (no match that counts, not in a finished
+  /// tournament), asked fresh for this player; otherwise archiving.
+  Future<void> _openPlayer(Player player) async {
+    bool? canDelete;
     try {
-      final ids = await _management.undeletablePlayers();
-      if (mounted) setState(() => _undeletableIds = ids);
+      canDelete = await _management.canDeletePlayer(player.id);
     } catch (e) {
-      debugPrint('Could not read who can be deleted: $e');
+      debugPrint('Could not read whether the player can be deleted: $e');
     }
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => AddPlayerDialog(
+        player: player,
+        onDelete: canDelete == true ? () => _deletePlayer(player) : null,
+        deleteBlocked: player.isActive && canDelete == false,
+      ),
+    );
   }
 
   Future<void> _deletePlayer(Player player) async {
@@ -207,20 +214,7 @@ class _PlayersPageState extends State<PlayersPage> {
         return Card(
           key: ValueKey(player.id),
           child: ListTile(
-            onTap: () => showDialog<void>(
-              context: context,
-              builder: (_) => AddPlayerDialog(
-                player: player,
-                onDelete:
-                    _undeletableIds == null ||
-                        _undeletableIds!.contains(player.id)
-                    ? null
-                    : () => _deletePlayer(player),
-                deleteBlocked:
-                    !archived &&
-                    (_undeletableIds?.contains(player.id) ?? false),
-              ),
-            ),
+            onTap: () => _openPlayer(player),
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 14,
               vertical: 6,
