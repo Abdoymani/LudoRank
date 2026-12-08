@@ -2,6 +2,8 @@ import 'package:drift/drift.dart';
 import 'package:ludo_rank/features/players/data/data_sources/local/bot_player_sql.dart';
 
 import 'package:ludo_rank/core/database/database.dart';
+import 'package:ludo_rank/core/database/status_values.dart';
+import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
 import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
 import 'package:ludo_rank/features/tournaments/domain/services/honours_service.dart';
 
@@ -25,14 +27,19 @@ class PlayerInsightsServiceImpl implements PlayerInsightsService {
       id,
       if (tournamentId != null) Variable<String>(tournamentId),
     ];
+    // The player's record matches (finished, no computer player), in one
+    // tournament or all: the rows most numbers below are read from.
+    const playerRows =
+        'FROM match_players mp JOIN matches m ON m.id = mp.match_id ';
+    final inRecord =
+        'mp.player_id = ? AND ${BotPlayerSql.recordMatch} $inTournament';
 
     final modeRows = await _db
         .customSelect(
           'SELECT m.game_mode AS mode, COUNT(*) AS matches, '
           'SUM(CASE WHEN mp.rank = 1 THEN 1 ELSE 0 END) AS wins '
-          'FROM match_players mp JOIN matches m ON m.id = mp.match_id '
-          'WHERE mp.player_id = ? AND ${BotPlayerSql.recordMatch} '
-          '$inTournament'
+          '$playerRows'
+          'WHERE $inRecord'
           'GROUP BY m.game_mode',
           variables: vars(),
           readsFrom: {_db.matchPlayers, _db.matches},
@@ -77,8 +84,7 @@ class PlayerInsightsServiceImpl implements PlayerInsightsService {
           'JOIN match_players op ON op.match_id = mp.match_id '
           'AND op.player_id != mp.player_id '
           'JOIN matches m ON m.id = mp.match_id '
-          'WHERE mp.player_id = ? AND ${BotPlayerSql.recordMatch} '
-          '$inTournament'
+          'WHERE $inRecord'
           'GROUP BY op.player_id ORDER BY matches DESC',
           variables: vars(),
           readsFrom: {_db.matchPlayers, _db.matches},
@@ -99,9 +105,8 @@ class PlayerInsightsServiceImpl implements PlayerInsightsService {
           'COALESCE(SUM(CASE WHEN mp.withdrawn = 1 THEN 1 ELSE 0 END), 0) '
           'AS withdrawals, '
           'AVG(mp.rank) AS average_rank '
-          'FROM match_players mp JOIN matches m ON m.id = mp.match_id '
-          'WHERE mp.player_id = ? AND ${BotPlayerSql.recordMatch} '
-          '$inTournament',
+          '$playerRows'
+          'WHERE $inRecord',
           variables: vars(),
           readsFrom: {_db.matchPlayers, _db.matches},
         )
@@ -113,20 +118,34 @@ class PlayerInsightsServiceImpl implements PlayerInsightsService {
           'm.players_count AS players, mp.points AS points '
           'FROM match_players mp JOIN matches m ON m.id = mp.match_id '
           'JOIN tournaments t ON t.id = m.tournament_id '
-          'WHERE mp.player_id = ? AND ${BotPlayerSql.recordMatch} '
-          '$inTournament'
+          'WHERE $inRecord'
           'ORDER BY m.updated_at DESC, m.match_number DESC LIMIT 1',
           variables: vars(),
           readsFrom: {_db.matchPlayers, _db.matches, _db.tournaments},
         )
         .getSingleOrNull();
 
+    // Like the standings: computer matches count, the final does not.
+    final points = await _db
+        .customSelect(
+          'SELECT COALESCE(SUM(mp.points), 0) AS total '
+          'FROM match_players mp JOIN matches m ON m.id = mp.match_id '
+          "WHERE mp.player_id = ? AND m.status = '${MatchStatus.finished.dbValue}' "
+          'AND m.is_final = 0 '
+          '$inTournament',
+          variables: vars(),
+          readsFrom: {_db.matchPlayers, _db.matches},
+        )
+        .getSingle();
+
     final played = await _db
         .customSelect(
           'SELECT t.id AS id, t.name AS name, MAX(m.updated_at) AS last '
           'FROM match_players mp JOIN matches m ON m.id = mp.match_id '
           'JOIN tournaments t ON t.id = m.tournament_id '
-          'WHERE mp.player_id = ? AND ${BotPlayerSql.recordMatch} '
+          // Any finished match, computer ones too: total points counts
+          // them, so their tournament must be in the filter.
+          "WHERE mp.player_id = ? AND m.status = '${MatchStatus.finished.dbValue}' "
           'GROUP BY t.id ORDER BY last DESC',
           variables: [id],
           readsFrom: {_db.matchPlayers, _db.matches, _db.tournaments},
@@ -167,6 +186,7 @@ class PlayerInsightsServiceImpl implements PlayerInsightsService {
       losses: places.read<int>('losses'),
       withdrawals: places.read<int>('withdrawals'),
       averageRank: places.read<double?>('average_rank'),
+      totalPoints: points.read<int>('total'),
       lastMatch: last == null
           ? null
           : LastMatchSummary(

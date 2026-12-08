@@ -51,7 +51,7 @@ class _HomePageState extends State<HomePage> {
     if (!sl.isRegistered<BackupRestoreService>()) return;
     try {
       final file = await sl<BackupRestoreService>().weeklyBackupIfDue();
-      if (file != null) debugPrint('Weekly backup saved: ${file.path}');
+      if (file != null) debugPrint('Weekly backup saved.');
     } catch (e) {
       debugPrint('Weekly backup failed: $e');
     }

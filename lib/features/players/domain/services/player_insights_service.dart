@@ -107,6 +107,14 @@ class PlayerInsights {
   /// The newest of these matches, null without matches.
   final LastMatchSummary? lastMatch;
 
+  /// Points from every finished match, like the standings count them
+  /// (decision 08, 2026-12-06): matches with a computer player included,
+  /// the final left out (its winner is the champion), cancelled
+  /// tournaments included. This differs from the numbers above, which skip
+  /// computer matches; with the tournament filter it equals the player's
+  /// points in that tournament's standings.
+  final int totalPoints;
+
   const PlayerInsights({
     required this.matches,
     required this.wins,
@@ -126,6 +134,7 @@ class PlayerInsights {
     this.withdrawals = 0,
     this.averageRank,
     this.lastMatch,
+    this.totalPoints = 0,
   });
 
   /// How many times the player finished in [rank] (1 to 4).

@@ -1,4 +1,5 @@
 import java.io.FileInputStream
+import java.io.InputStreamReader
 import java.util.Properties
 
 plugins {
@@ -9,11 +10,24 @@ plugins {
 
 // Release signing: read from android/key.properties (ignored by Git).
 // On CI the workflow writes that file from the repository secrets.
-// If it is missing, release builds fall back to the debug key.
+// If it is missing, release builds fall back to the debug key, with a
+// warning (decision 08, 2026-12-06): such an APK is for testing only.
 val keystorePropertiesFile = rootProject.file("key.properties")
 val keystoreProperties = Properties()
 if (keystorePropertiesFile.exists()) {
-    FileInputStream(keystorePropertiesFile).use { keystoreProperties.load(it) }
+    // UTF-8, so a password with non-ASCII letters reads back as written.
+    InputStreamReader(FileInputStream(keystorePropertiesFile), Charsets.UTF_8).use {
+        keystoreProperties.load(it)
+    }
+} else if (gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }) {
+    // `flutter build` runs Gradle with -q, which hides logger.warn: QUIET
+    // is the one level that is always shown.
+    logger.quiet(
+        "\nWARNING: android/key.properties is missing, so this release " +
+            "build is signed with the DEBUG key. Do not hand this APK out: " +
+            "it cannot be installed over the real app. Real release APKs " +
+            "come from the iso-abdo/LudoRank CI.\n",
+    )
 }
 
 android {

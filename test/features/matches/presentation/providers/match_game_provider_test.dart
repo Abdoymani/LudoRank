@@ -1333,6 +1333,11 @@ class FakeLudoGameEngine extends LudoGameEngine {
 class FakeMatchRepository implements MatchRepository {
   final Map<String, Match> _matches = {};
 
+  @override
+  Future<Map<String, CancelledMatchRoster>> deletedPlayers(
+    String tournamentId,
+  ) async => const {};
+
   void seed(Match match) {
     _matches[match.id] = match;
   }

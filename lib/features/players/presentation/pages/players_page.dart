@@ -30,10 +30,6 @@ class PlayersPage extends StatefulWidget {
 }
 
 class _PlayersPageState extends State<PlayersPage> {
-  /// Players who cannot be deleted: they have a match that counts or are
-  /// in a finished tournament (archiving is offered instead).
-  Set<String>? _playedIds;
-
   /// Whether archived players are listed too.
   bool _showArchived = false;
 
@@ -46,20 +42,28 @@ class _PlayersPageState extends State<PlayersPage> {
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<PlayerProvider>().loadPlayers();
-      _loadPlayed();
     });
   }
 
-  Future<void> _loadPlayed() async {
+  /// Opens [player]'s edit dialog. It offers delete only to a player
+  /// who can be deleted (no match that counts, not in a finished
+  /// tournament), asked fresh for this player; otherwise archiving.
+  Future<void> _openPlayer(Player player) async {
+    bool? canDelete;
     try {
-      final ids = {
-        ...await _management.playersInAnyMatch(),
-        ...await _management.playersInFinishedTournaments(),
-      };
-      if (mounted) setState(() => _playedIds = ids);
+      canDelete = await _management.canDeletePlayer(player.id);
     } catch (e) {
-      debugPrint('Could not read who played: $e');
+      debugPrint('Could not read whether the player can be deleted: $e');
     }
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => AddPlayerDialog(
+        player: player,
+        onDelete: canDelete == true ? () => _deletePlayer(player) : null,
+        deleteBlocked: player.isActive && canDelete == false,
+      ),
+    );
   }
 
   Future<void> _deletePlayer(Player player) async {
@@ -210,17 +214,7 @@ class _PlayersPageState extends State<PlayersPage> {
         return Card(
           key: ValueKey(player.id),
           child: ListTile(
-            onTap: () => showDialog<void>(
-              context: context,
-              builder: (_) => AddPlayerDialog(
-                player: player,
-                onDelete: _playedIds == null || _playedIds!.contains(player.id)
-                    ? null
-                    : () => _deletePlayer(player),
-                deleteBlocked:
-                    !archived && (_playedIds?.contains(player.id) ?? false),
-              ),
-            ),
+            onTap: () => _openPlayer(player),
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 14,
               vertical: 6,
@@ -249,7 +243,7 @@ class _PlayersPageState extends State<PlayersPage> {
             ),
             subtitle: Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: stats.matches == 0
+              child: stats.played == 0
                   ? Wrap(
                       spacing: 6,
                       runSpacing: 4,
@@ -269,14 +263,19 @@ class _PlayersPageState extends State<PlayersPage> {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         if (archived) const ArchivedLabel(),
-                        StatPill(
-                          icon: Icons.sports_esports_rounded,
-                          text: matchesLabel(stats.matches),
-                        ),
-                        StatPill(
-                          icon: Icons.emoji_events_outlined,
-                          text: '${stats.wins} فوز',
-                        ),
+                        // Matches and wins are their own record (no
+                        // computer matches); a player who only played the
+                        // computer still has points.
+                        if (stats.matches > 0) ...[
+                          StatPill(
+                            icon: Icons.sports_esports_rounded,
+                            text: matchesLabel(stats.matches),
+                          ),
+                          StatPill(
+                            icon: Icons.emoji_events_outlined,
+                            text: '${stats.wins} فوز',
+                          ),
+                        ],
                         StatPill(
                           icon: Icons.star_rounded,
                           text: pointsLabel(stats.points),
@@ -288,7 +287,7 @@ class _PlayersPageState extends State<PlayersPage> {
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (stats.matches > 0)
+                if (stats.played > 0)
                   IconButton(
                     key: ValueKey('player-stats-${player.id}'),
                     tooltip: 'إحصائيات',

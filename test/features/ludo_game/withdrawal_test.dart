@@ -285,6 +285,64 @@ void main() {
     expect(game.engine.isFinished, isFalse);
   });
 
+  test('a person who finished leaves the computers playing: every saved '
+      'state stays valid, and when the other person withdraws it ends', () {
+    var reached = 0;
+    for (var seed = 0; seed < 40; seed++) {
+      final game = _newGame(['p', 'b', 'bot-1', 'bot-2'], seed: seed);
+      var guard = 0;
+      // check() (every step) saves, reloads and validates the state.
+      while (!game.engine.isFinished &&
+          !game.state.finishedPlayerIds.contains('p')) {
+        expect(++guard, lessThan(100000));
+        game.step();
+      }
+      if (game.engine.isFinished || game.state.isOut('b')) continue;
+      reached++;
+      game.engine.withdraw('b');
+      game.check();
+      expect(game.engine.isFinished, isTrue, reason: 'seed $seed');
+      final result = game.engine.getResult();
+      expect(
+        result.getPlayerResult('p')!.rank,
+        game.state.finishedPlayerIds.indexOf('p') + 1,
+      );
+      expect(result.getPlayerResult('b')!.rank, 4);
+    }
+    expect(reached, greaterThan(0));
+  });
+
+  test('a match where a person withdrew still resumes from its save and '
+      'plays to the end', () {
+    final game = _newGame(['a', 'b', 'c'], seed: 5);
+    for (var i = 0; i < 10; i++) {
+      game.step();
+    }
+    final leaver = game.state.players
+        .firstWhere((p) => p.playerId != game.state.currentPlayer.playerId)
+        .playerId;
+    game.engine.withdraw(leaver);
+    game.check();
+    expect(game.engine.isFinished, isFalse);
+
+    final saved = LudoGameStateJsonCodec.encode(game.state);
+    final resumed = _Game(
+      LudoGameEngine(
+        initialState: LudoGameStateJsonCodec.decode(saved),
+        random: Random(11),
+      ),
+      game.match,
+      game.matchPlayers,
+      Random(12),
+    );
+    resumed.check();
+    resumed.playOut();
+    expect(
+      resumed.engine.getResult().getPlayerResult(leaver)!.withdrawn,
+      isTrue,
+    );
+  });
+
   test('only a running match, and only a player still in it', () {
     final notStarted = LudoGameEngine(
       initialState: LudoGameState.initial(
@@ -297,6 +355,14 @@ void main() {
     final game = _newGame(['a', 'b', 'c']);
     expect(game.engine.canWithdraw('nobody'), isFalse);
     expect(() => game.engine.withdraw('nobody'), throwsStateError);
+  });
+
+  test('a computer player can never withdraw', () {
+    final game = _newGame(['a', 'bot-1', 'bot-2'], seed: 4);
+    expect(game.engine.canWithdraw('bot-1'), isFalse);
+    expect(() => game.engine.withdraw('bot-1'), throwsStateError);
+    expect(game.engine.state.withdrawnPlayerIds, isEmpty);
+    expect(game.engine.canWithdraw('a'), isTrue);
   });
 
   test('snapshots without withdrawals keep their old shape', () {
@@ -359,6 +425,53 @@ void main() {
           withdrawnPlayerIds: [other, other],
         ),
       );
+    });
+
+    // Classic: at the start every token is at home, so only the
+    // withdrawal itself can make these states wrong (seat 1, a computer
+    // player, plays first).
+    _Game atStart(List<String> ids) => _newGame(ids, mode: GameMode.classic);
+
+    void expectRefusedFor(_Game game, LudoGameState state, String reason) {
+      expect(
+        () => const MatchGameStateValidator().validate(
+          match: game.match,
+          matchPlayers: game.matchPlayers,
+          state: state,
+        ),
+        throwsA(predicate((e) => e.toString().contains(reason))),
+      );
+    }
+
+    void expectValid(_Game game, LudoGameState state) {
+      const MatchGameStateValidator().validate(
+        match: game.match,
+        matchPlayers: game.matchPlayers,
+        state: state,
+      );
+    }
+
+    test('a computer player saved as withdrawn', () {
+      final game = atStart(['bot-1', 'a', 'bot-2']);
+      expectRefusedFor(
+        game,
+        game.state.copyWith(withdrawnPlayerIds: ['bot-2']),
+        'لاعب الكمبيوتر',
+      );
+    });
+
+    test('a running match where every person withdrew', () {
+      final game = atStart(['bot-1', 'a', 'bot-2']);
+      expectRefusedFor(
+        game,
+        game.state.copyWith(withdrawnPlayerIds: ['a']),
+        'كل اللاعبين البشر انسحبوا',
+      );
+    });
+
+    test('a running match where one of two people withdrew is fine', () {
+      final game = atStart(['bot-1', 'a', 'b']);
+      expectValid(game, game.state.copyWith(withdrawnPlayerIds: ['a']));
     });
 
     test('a withdrawn player with a token on the board', () {

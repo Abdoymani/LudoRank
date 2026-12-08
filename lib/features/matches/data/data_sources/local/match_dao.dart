@@ -58,35 +58,43 @@ class MatchDao extends DatabaseAccessor<AppDatabase> with _$MatchDaoMixin {
     return updatedRows > 0;
   }
 
-  /// يحذف المباراة ولاعبيها معًا (المفاتيح الأجنبية مفعلة).
-  ///
-  /// A finished match is part of the standings and is never deleted on
-  /// its own (deleting the whole tournament still removes it). This also
-  /// keeps match numbers unique: max + 1 can only reuse the number of a
-  /// deleted match that never counted.
-  Future<int> deleteMatch(String id) {
-    return transaction(() async {
-      final match = await getMatchById(id);
-      if (match != null && match.status == MatchStatus.finished.dbValue) {
-        throw StateError('لا يمكن حذف مباراة منتهية.');
-      }
-
-      await customStatement(
-        'DELETE FROM match_player_stats WHERE match_id = ?',
-        [id],
-      );
-      await customStatement('DELETE FROM match_players WHERE match_id = ?', [
-        id,
-      ]);
-      return (delete(matches)..where((tbl) => tbl.id.equals(id))).go();
-    });
-  }
-
   Future<List<db.MatchData>> getTournamentMatches(String tournamentId) {
     return (select(matches)
           ..where((tbl) => tbl.tournamentId.equals(tournamentId))
           ..orderBy([(tbl) => OrderingTerm.asc(tbl.matchNumber)]))
         .get();
+  }
+
+  /// For each cancelled match of [tournamentId]: its player count, how
+  /// many players it still has, and its highest seat. Matches stored before
+  /// 2026-12-06 had their count lowered when a player was deleted; the
+  /// highest seat still shows how many there were (seats are 1..N), unless
+  /// the deleted player sat last.
+  Future<List<({String id, int original, int present})>> cancelledRosters(
+    String tournamentId,
+  ) async {
+    final rows = await customSelect(
+      'SELECT m.id AS id, m.players_count AS n, '
+      'COUNT(mp.id) AS present, COALESCE(MAX(mp.seat), 0) AS max_seat '
+      'FROM matches m LEFT JOIN match_players mp ON mp.match_id = m.id '
+      'WHERE m.tournament_id = ? AND m.status = ? '
+      'GROUP BY m.id',
+      variables: [
+        Variable.withString(tournamentId),
+        Variable.withString(MatchStatus.cancelled.dbValue),
+      ],
+      readsFrom: {matches, attachedDatabase.matchPlayers},
+    ).get();
+    return [
+      for (final row in rows)
+        (
+          id: row.read<String>('id'),
+          original: row.read<int>('n') > row.read<int>('max_seat')
+              ? row.read<int>('n')
+              : row.read<int>('max_seat'),
+          present: row.read<int>('present'),
+        ),
+    ];
   }
 
   Future<List<db.MatchData>> getAllMatches() {

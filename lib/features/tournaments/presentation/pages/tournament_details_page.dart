@@ -236,7 +236,7 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
     final name = playerProvider.getPlayerName(participant.playerId);
     final confirmed = await _confirm(
       title: 'شيل $name من البطولة؟',
-      body: 'ملوش ولا مباراة في البطولة دي، فالترتيب مش هيتأثر.',
+      body: 'ملوش مباريات متحسبة في البطولة دي، فالترتيب مش هيتأثر.',
       action: 'شيل',
       key: 'confirm-remove-participant',
     );

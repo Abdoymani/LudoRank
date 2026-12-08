@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import 'package:ludo_rank/core/database/database.dart' hide MatchPlayer;
 import 'package:ludo_rank/features/match_players/domain/entities/match_player.dart';
 import 'package:ludo_rank/features/players/data/data_sources/local/bot_player_sql.dart';
+import 'package:ludo_rank/features/matches/data/models/match_model.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
 import 'package:ludo_rank/features/players/domain/bot_players.dart';
@@ -24,6 +25,13 @@ class HonoursServiceImpl implements HonoursService {
     this.calculator = const TournamentStandingsCalculator(),
   });
 
+  static final _finishedTournament = Variable.withString(
+    TournamentStatus.finished.dbValue,
+  );
+  static final _finishedMatch = Variable.withString(
+    MatchStatus.finished.dbValue,
+  );
+
   /// Every finished tournament with its champion(s), newest first.
   ///
   /// The champion is the winner of the tournament's final when it had
@@ -34,8 +42,9 @@ class HonoursServiceImpl implements HonoursService {
     final tournaments = await _db
         .customSelect(
           'SELECT id, name FROM tournaments '
-          "WHERE status = '${TournamentStatus.finished.dbValue}' "
+          'WHERE status = ? '
           'ORDER BY updated_at DESC',
+          variables: [_finishedTournament],
           readsFrom: {_db.tournaments},
         )
         .get();
@@ -45,8 +54,9 @@ class HonoursServiceImpl implements HonoursService {
         .customSelect(
           'SELECT tp.tournament_id AS t, tp.player_id AS p '
           'FROM tournament_players tp '
-          "JOIN tournaments t ON t.id = tp.tournament_id "
-          "WHERE t.status = '${TournamentStatus.finished.dbValue}'",
+          'JOIN tournaments t ON t.id = tp.tournament_id '
+          'WHERE t.status = ?',
+          variables: [_finishedTournament],
           readsFrom: {_db.tournamentPlayers, _db.tournaments},
         )
         .get();
@@ -66,15 +76,30 @@ class HonoursServiceImpl implements HonoursService {
           'FROM match_players mp '
           'JOIN matches m ON m.id = mp.match_id '
           'JOIN tournaments t ON t.id = m.tournament_id '
-          "WHERE m.status = '${MatchStatus.finished.dbValue}' "
-          "AND t.status = '${TournamentStatus.finished.dbValue}'",
+          'WHERE m.status = ? AND t.status = ?',
+          variables: [_finishedMatch, _finishedTournament],
           readsFrom: {_db.matchPlayers, _db.matches, _db.tournaments},
         )
         .get();
+
+    // The finished matches themselves, for the standings calculator.
+    final matchRows = await _db
+        .customSelect(
+          'SELECT m.* FROM matches m '
+          'JOIN tournaments t ON t.id = m.tournament_id '
+          'WHERE m.status = ? AND t.status = ?',
+          variables: [_finishedMatch, _finishedTournament],
+          readsFrom: {_db.matches, _db.tournaments},
+        )
+        .get();
+    final matchesOf = <String, List<Match>>{};
+    for (final row in matchRows) {
+      final match = MatchModel.fromDrift(_db.matches.map(row.data));
+      matchesOf.putIfAbsent(match.tournamentId, () => []).add(match);
+    }
+
     final resultsOf = <String, List<MatchPlayer>>{};
     final finalWinner = <String, String>{};
-    final matchesOf = <String, Map<String, Match>>{};
-    final epoch = DateTime.fromMillisecondsSinceEpoch(0);
     for (final row in results) {
       final tournamentId = row.read<String>('t');
       final matchId = row.read<String>('match_id');
@@ -91,34 +116,25 @@ class HonoursServiceImpl implements HonoursService {
               finished: true,
             ),
           );
-      final isFinal = row.read<bool>('is_final');
-      if (isFinal && row.read<int?>('rank') == 1) {
+      if (row.read<bool>('is_final') && row.read<int?>('rank') == 1) {
         finalWinner[tournamentId] = row.read<String>('player_id');
       }
-      matchesOf.putIfAbsent(tournamentId, () => {})[matchId] = Match(
-        isFinal: isFinal,
-        id: matchId,
-        tournamentId: tournamentId,
-        playersCount: 0,
-        status: MatchStatus.finished,
-        createdAt: epoch,
-        updatedAt: epoch,
-      );
     }
 
     return [
       for (final row in tournaments)
-        TournamentTitle(
-          tournamentId: row.read<String>('id'),
-          tournamentName: row.read<String>('name'),
-          finalWinnerId: finalWinner[row.read<String>('id')],
-          championIds: _champions(
-            finalWinnerId: finalWinner[row.read<String>('id')],
-            participants: membersOf[row.read<String>('id')] ?? const [],
-            matches: matchesOf[row.read<String>('id')]?.values.toList() ?? [],
-            results: resultsOf[row.read<String>('id')] ?? const [],
+        if (row.read<String>('id') case final id)
+          TournamentTitle(
+            tournamentId: id,
+            tournamentName: row.read<String>('name'),
+            finalWinnerId: finalWinner[id],
+            championIds: _champions(
+              finalWinnerId: finalWinner[id],
+              participants: membersOf[id] ?? const [],
+              matches: matchesOf[id] ?? const [],
+              results: resultsOf[id] ?? const [],
+            ),
           ),
-        ),
     ];
   }
 

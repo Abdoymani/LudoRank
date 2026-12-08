@@ -16,9 +16,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      # Pinned to the version android/ is built for (AGP 9.3.1, Gradle 9.5.0,
+      # Pinned to the version android/ is built for (AGP 9.3.3, Gradle 9.5.0,
       # Kotlin 2.4.20). Bump it together with those.
       - uses: subosito/flutter-action@v2
         with:
@@ -45,14 +45,31 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      # Caches ~/.gradle (dependencies + the Gradle wrapper) between runs.
+      # Without it every run downloads everything again from Maven Central and
+      # the Gradle Plugin Portal, and Maven Central answers shared GitHub
+      # runners with "429 Too Many Requests" when their traffic is too high
+      # (https://central.sonatype.org/faq/429-error/). Sonatype's advice is to
+      # cache, not to retry harder.
+      # The key changes only when what Gradle downloads can change: the Gradle
+      # files, the Flutter plugins (pubspec.lock) or the pinned Flutter
+      # version (this file). A cache saved by a run on main is shared with
+      # pull requests; a pull request's own cache stays with that PR.
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            android/*.gradle*
+            android/app/*.gradle*
+            android/gradle/wrapper/gradle-wrapper.properties
+            pubspec.lock
+            .github/workflows/ci.yml
 
-      # Pinned to the version android/ is built for (AGP 9.3.1, Gradle 9.5.0,
+      # Pinned to the version android/ is built for (AGP 9.3.3, Gradle 9.5.0,
       # Kotlin 2.4.20). Bump it together with those.
       - uses: subosito/flutter-action@v2
         with:
@@ -85,11 +102,30 @@ jobs:
             exit 1
           fi
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload-keystore.jks"
+          # key.properties is a Java .properties file (read as UTF-8 by
+          # build.gradle.kts): a backslash in a value starts an escape and
+          # leading whitespace is dropped, so both are escaped. (= : # !
+          # inside a value are read as they are.) A line break cannot be
+          # stored on one line: such a secret fails here instead of
+          # signing with a wrong password.
+          prop() {
+            case "$2" in
+              *$'\n'* | *$'\r'*)
+                echo "::error::Signing secret $1 contains a line break" >&2
+                exit 1
+                ;;
+            esac
+            local value=${2//\\/\\\\}
+            case "$value" in
+              [[:space:]]*) value="\\$value" ;;
+            esac
+            printf '%s=%s\n' "$1" "$value"
+          }
           {
-            printf 'storeFile=%s\n' "$RUNNER_TEMP/upload-keystore.jks"
-            printf 'storePassword=%s\n' "$KEYSTORE_PASSWORD"
-            printf 'keyAlias=%s\n' "$KEY_ALIAS"
-            printf 'keyPassword=%s\n' "$KEY_PASSWORD"
+            prop storeFile "$RUNNER_TEMP/upload-keystore.jks"
+            prop storePassword "$KEYSTORE_PASSWORD"
+            prop keyAlias "$KEY_ALIAS"
+            prop keyPassword "$KEY_PASSWORD"
           } > android/key.properties
 
       # A release build (compiled ahead of time). A debug APK is ~80 MB and
@@ -108,7 +144,7 @@ jobs:
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           "$APKSIGNER" verify --print-certs build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ludorank-release-apk
           path: build/app/outputs/flutter-apk/app-*-release.apk

@@ -17,7 +17,9 @@ class ByProgressBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final ink = color ?? Theme.of(context).colorScheme.tertiary;
     return Tooltip(
-      message: 'المباراة خلصت قبل ما يوصل، فمركزه حسب تقدّم قطعه.',
+      // The app is left-to-right: the closing mark keeps the full stop
+      // at the end of the Arabic line instead of its start.
+      message: 'المباراة خلصت قبل ما يوصل، فمركزه حسب تقدّم قطعه.\u200F',
       child: Container(
         key: const ValueKey('by-progress-badge'),
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
@@ -60,7 +62,7 @@ class WithdrewBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final ink = color ?? Theme.of(context).colorScheme.error;
     return Tooltip(
-      message: 'انسحب من المباراة، فأخد آخر مركز بنقطه العادية.',
+      message: 'انسحب من المباراة، فأخد آخر مركز بنقطه العادية.\u200F',
       child: Container(
         key: const ValueKey('withdrew-badge'),
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:ludo_rank/core/database/database.dart'
+    show MatchPlayerStatsCompanion;
 import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
 import 'package:ludo_rank/core/errors/user_message.dart';
 import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
@@ -200,6 +202,10 @@ void main() {
         status: MatchStatus.cancelled,
       );
 
+      // A cancelled match does not count.
+      for (final id in [ali, mona, sara, hadi]) {
+        expect(await service().canDeletePlayer(id), isTrue);
+      }
       await service().deletePlayer(sara);
       expect(await sl<PlayerRepository>().getPlayerById(sara), isNull);
       final left = await sl<TournamentPlayerRepository>().getTournamentPlayers(
@@ -225,6 +231,7 @@ void main() {
 
       // A match that was not cancelled still protects the player.
       await app.addMatch(id, playerIds: [mona, hadi]);
+      expect(await service().canDeletePlayer(hadi), isFalse);
       await expectLater(service().deletePlayer(hadi), refused('مباريات'));
     });
 
@@ -245,7 +252,9 @@ void main() {
         status: MatchStatus.cancelled,
       );
 
-      expect(await service().playersInFinishedTournaments(), {ali, mona, sara});
+      for (final id in [ali, mona, sara]) {
+        expect(await service().canDeletePlayer(id), isFalse);
+      }
       await expectLater(service().deletePlayer(sara), refused('أرشفه'));
       await expectLater(service().deletePlayer(ali), refused('أرشفه'));
       final left = await sl<TournamentPlayerRepository>().getTournamentPlayers(
@@ -255,7 +264,8 @@ void main() {
       expect(await sl<PlayerRepository>().getPlayerById(sara), isNotNull);
     });
 
-    test('a deleted player leaves their cancelled matches recounted', () async {
+    test('a deleted player leaves their cancelled match with its original '
+        'count and a "deleted" mark (decision 2026-12-06)', () async {
       final ali = await app.addPlayer('علي');
       final mona = await app.addPlayer('منى');
       final sara = await app.addPlayer('سارة');
@@ -265,17 +275,200 @@ void main() {
         createdAt: DateTime(2026),
         playerIds: [ali, mona, sara],
       );
-      await app.addMatch(
+      final matchId = await app.addMatch(
         id,
         playerIds: [ali, mona, sara],
         status: MatchStatus.cancelled,
       );
+      await app.database.customStatement(
+        "UPDATE matches SET game_state_json = '{}' WHERE id = '$matchId'",
+      );
 
-      await service().deletePlayer(sara);
+      await service().deletePlayer(mona);
       final match = await app.database
-          .customSelect('SELECT players_count AS n FROM matches')
+          .customSelect(
+            'SELECT players_count AS n, game_state_json AS s FROM matches',
+          )
           .getSingle();
-      expect(match.read<int>('n'), 2);
+      // The count stays 3: seats (and their colours) keep their meaning.
+      expect(match.read<int>('n'), 3);
+      expect(match.read<String?>('s'), isNull);
+      expect(await sl<MatchRepository>().deletedPlayers(id), {
+        matchId: const CancelledMatchRoster(original: 3, present: 2),
+      });
+    });
+
+    test('a cancelled match goes with its last player', () async {
+      final ali = await app.addPlayer('علي');
+      final mona = await app.addPlayer('منى');
+      final id = await app.addTournament(
+        'كأس',
+        status: TournamentStatus.running,
+        createdAt: DateTime(2026),
+        playerIds: [ali, mona],
+      );
+      await app.addMatch(
+        id,
+        playerIds: [ali, mona],
+        status: MatchStatus.cancelled,
+      );
+
+      await service().deletePlayer(ali);
+      expect(
+        await sl<MatchRepository>().getTournamentMatches(id),
+        hasLength(1),
+      );
+      await service().deletePlayer(mona);
+      expect(await sl<MatchRepository>().getTournamentMatches(id), isEmpty);
+      expect(await sl<MatchRepository>().deletedPlayers(id), isEmpty);
+    });
+
+    test('a match recounted by an older version still shows its deleted '
+        'player from the highest seat', () async {
+      final ali = await app.addPlayer('علي');
+      final mona = await app.addPlayer('منى');
+      final sara = await app.addPlayer('سارة');
+      final id = await app.addTournament(
+        'كأس',
+        status: TournamentStatus.running,
+        createdAt: DateTime(2026),
+        playerIds: [ali, mona, sara],
+      );
+      final matchId = await app.addMatch(
+        id,
+        playerIds: [ali, mona, sara],
+        status: MatchStatus.cancelled,
+      );
+      // What 2026-12-05 left behind: mona (seat 2) gone, count lowered.
+      await app.database.customStatement(
+        "DELETE FROM match_players WHERE player_id = '$mona'",
+      );
+      await app.database.customStatement(
+        "UPDATE matches SET players_count = 2 WHERE id = '$matchId'",
+      );
+
+      expect(await sl<MatchRepository>().deletedPlayers(id), {
+        matchId: const CancelledMatchRoster(original: 3, present: 2),
+      });
+    });
+
+    test('an empty cancelled match left by an older version is swept on the '
+        'next delete', () async {
+      final ali = await app.addPlayer('علي');
+      final mona = await app.addPlayer('منى');
+      final id = await app.addTournament(
+        'كأس',
+        status: TournamentStatus.running,
+        createdAt: DateTime(2026),
+        playerIds: [ali, mona],
+      );
+      final matchId = await app.addMatch(
+        id,
+        playerIds: [ali],
+        status: MatchStatus.cancelled,
+      );
+      await app.database.customStatement(
+        "DELETE FROM match_players WHERE match_id = '$matchId'",
+      );
+
+      await service().deletePlayer(mona);
+      expect(await sl<MatchRepository>().getTournamentMatches(id), isEmpty);
+    });
+
+    test('the sweep leaves finished tournaments alone', () async {
+      final ali = await app.addPlayer('علي');
+      final mona = await app.addPlayer('منى');
+      final id = await app.addTournament(
+        'خلصت',
+        status: TournamentStatus.running,
+        createdAt: DateTime(2026),
+        playerIds: [ali],
+      );
+      final matchId = await app.addMatch(
+        id,
+        playerIds: [ali],
+        status: MatchStatus.cancelled,
+      );
+      await app.database.customStatement(
+        "DELETE FROM match_players WHERE match_id = '$matchId'",
+      );
+      await app.database.customStatement(
+        "UPDATE tournaments SET status = 'finished' WHERE id = '$id'",
+      );
+
+      await service().deletePlayer(mona);
+      expect(
+        await sl<MatchRepository>().getTournamentMatches(id),
+        hasLength(1),
+      );
+    });
+
+    test(
+      'deleting players keeps the others in their seats (and colours)',
+      () async {
+        final ids = [
+          for (final n in ['علي', 'منى', 'سارة', 'هادي'])
+            await app.addPlayer(n),
+        ];
+        final id = await app.addTournament(
+          'كأس',
+          status: TournamentStatus.running,
+          createdAt: DateTime(2026),
+          playerIds: ids,
+        );
+        final match = await app.addMatch(
+          id,
+          playerIds: ids,
+          status: MatchStatus.cancelled,
+        );
+
+        // The last seat and a middle one.
+        await service().deletePlayer(ids[3]);
+        await service().deletePlayer(ids[1]);
+
+        final rows = await (app.database.select(
+          app.database.matchPlayers,
+        )..where((t) => t.matchId.equals(match))).get();
+        expect(
+          {for (final r in rows) r.playerId: r.seat},
+          {ids[0]: 1, ids[2]: 3},
+        );
+        final roster = (await sl<MatchRepository>().deletedPlayers(id))[match]!;
+        expect([roster.original, roster.present], [4, 2]);
+      },
+    );
+
+    test('deleting a tournament takes its cancelled matches with their '
+        'players and stats', () async {
+      final ali = await app.addPlayer('علي');
+      final mona = await app.addPlayer('منى');
+      final id = await app.addTournament(
+        'غلطة',
+        status: TournamentStatus.running,
+        createdAt: DateTime(2026),
+        playerIds: [ali, mona],
+      );
+      final match = await app.addMatch(
+        id,
+        playerIds: [ali, mona],
+        status: MatchStatus.cancelled,
+      );
+      await app.database
+          .into(app.database.matchPlayerStats)
+          .insert(
+            MatchPlayerStatsCompanion.insert(matchId: match, playerId: ali),
+          );
+
+      await service().delete(id);
+      expect(await app.database.select(app.database.matches).get(), isEmpty);
+      expect(
+        await app.database.select(app.database.matchPlayers).get(),
+        isEmpty,
+      );
+      expect(
+        await app.database.select(app.database.matchPlayerStats).get(),
+        isEmpty,
+      );
     });
 
     test('cancelled matches never lock a tournament', () async {

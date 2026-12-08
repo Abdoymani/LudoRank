@@ -10,6 +10,7 @@ import 'package:ludo_rank/features/match_players/domain/entities/match_player.da
 
 import 'package:ludo_rank/features/ludo_game/domain/entities/ludo_player.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/game_result.dart';
+import 'package:ludo_rank/features/ludo_game/domain/rules/progress_ranking.dart';
 import 'package:ludo_rank/features/ludo_game/presentation/widgets/match_ui/match_ui_colors.dart';
 import 'package:ludo_rank/features/matches/presentation/widgets/by_progress_badge.dart';
 import 'package:ludo_rank/shared/widgets/app_ui.dart';
@@ -158,23 +159,23 @@ class _LudoGameResultOverlayState extends State<LudoGameResultOverlay>
     final matchPlayers = widget.matchPlayers;
     final gamePlayers = widget.gamePlayers;
 
-    // Ranked by how far their pieces got, not by reaching the goal.
     final withdrew = <String>{
       if (gameResult != null)
         for (final result in gameResult.players)
           if (result.withdrawn) result.playerId,
     };
-    // Several players left unfinished without withdrawing: the length
-    // limit, or only computer players left after the last person withdrew.
-    final unranked = [
-      if (gameResult != null)
-        for (final result in gameResult.players)
-          if (!result.finished && !result.withdrawn) result.playerId,
-    ];
-    final byProgress = <String>{
-      if (widget.endedByLimit || (withdrew.isNotEmpty && unranked.length > 1))
-        ...unranked,
-    };
+    // Ranked by how far their pieces got, not by reaching the goal.
+    final byProgress = gameResult == null
+        ? const <String>{}
+        : rankedByProgress(
+            playerIds: [for (final r in gameResult.players) r.playerId],
+            finished: {
+              for (final r in gameResult.players)
+                if (r.finished) r.playerId,
+            },
+            withdrawn: withdrew,
+            endedByLimit: widget.endedByLimit,
+          );
 
     final sortedPlayers = [...players]
       ..sort((a, b) => (a.rank ?? 999).compareTo(b.rank ?? 999));
@@ -466,9 +467,11 @@ class _ResultRow extends StatelessWidget {
           Expanded(
             child: Text(
               displayName,
-              style: const TextStyle(
+              // The card follows the theme: white was invisible on the
+              // light card.
+              style: TextStyle(
                 fontWeight: FontWeight.w700,
-                color: Colors.white,
+                color: Theme.of(context).colorScheme.onSurface,
               ),
               overflow: TextOverflow.ellipsis,
               textDirection: textDirectionOf(displayName),
@@ -613,9 +616,11 @@ class _EngineResultRow extends StatelessWidget {
           Expanded(
             child: Text(
               displayName,
-              style: const TextStyle(
+              // The card follows the theme: white was invisible on the
+              // light card.
+              style: TextStyle(
                 fontWeight: FontWeight.w700,
-                color: Colors.white,
+                color: Theme.of(context).colorScheme.onSurface,
               ),
               overflow: TextOverflow.ellipsis,
               textDirection: textDirectionOf(displayName),

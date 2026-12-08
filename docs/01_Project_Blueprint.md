@@ -85,11 +85,13 @@ Tournament Status:
 
 (There is no "Archived" tournament status; see docs/04.)
 
-Only Draft tournaments can be edited freely.
+The name and notes can be changed in any status (see 04_Tournament_Workflow.md).
 
-Players can be added to Running tournaments (decision 2026-11-22, see 08_Decisions.md).
+Game modes can be changed while the tournament is open (Draft, Ready, Running) and has no match yet (cancelled matches do not count).
 
-Finished tournaments become read-only.
+Players can be added to Draft, Ready and Running tournaments (decision 2026-11-22, see 08_Decisions.md), never to Finished or Cancelled ones.
+
+Finished and Cancelled tournaments are otherwise read-only, except that one with no match (cancelled matches do not count) can still be deleted.
 
 ---
 
@@ -212,19 +214,16 @@ Ranking updates automatically after every finished match.
 
 # 13. Tie Rules
 
-If two or more players have the same number of points:
+If two or more players have the same number of points, they are separated by (decided 2026-11-29, see 08_Decisions.md):
 
-Tie-breaking rules will be applied.
+1. Total Wins (first places)
+2. Best Placement (2nd beats 3rd...)
+3. Head-to-Head Result (who placed above whom in the finished matches they played together)
+4. Shared Position (level on all of the above)
 
-(Currently Pending Final Decision)
+A match with a computer player gives its points but is left out of all three tie-breakers (decision 08, 2026-12-02).
 
-Suggested priority:
-
-1. Total Wins
-2. Head-to-Head Result
-3. Total Kills
-4. Least Last Places
-5. Shared Position
+The final's points are not added to the standings: its winner is the champion.
 
 ---
 
@@ -275,7 +274,7 @@ The system calculates:
 - Matches Played
 - Wins
 - Losses
-- Total Points
+- Total Points (counted like the standings: matches with a computer player included, the final left out, cancelled tournaments included; decision 08, 2026-12-06)
 - Average Placement (points differ with the number of players)
 - Win Rate
 - First Places
@@ -341,7 +340,7 @@ Every entity has a unique ID.
 
 Deleting a tournament does not delete players.
 
-Deleting a player is not allowed if historical matches exist.
+Deleting a player is not allowed if they are in any match that was not cancelled (pending, playing or finished), or if they are in a Finished tournament (decision 08, 2026-12-05). The app suggests archiving them instead: an archived player is hidden from the players list but stays in every result.
 
 Historical data must never be lost.
 
