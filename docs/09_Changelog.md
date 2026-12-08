@@ -16,7 +16,7 @@
 ## 2026-12-08: إصلاحات مراجعة 6 ديسمبر — المرحلة 3 (البناء والإصدار)
 
 - **تحذير التوقيع:** build release من غير `android/key.properties` بيطبع "WARNING: … signed with the DEBUG key" (بـ `logger.quiet`، لأن `flutter build` بيشغّل Gradle بـ `-q` فـ `logger.warn` ما بيبانش)، ومع الـ release بس. (`android/app/build.gradle.kts`)
-- **كلمات السر في الـ CI:** `key.properties` بيتكتب بدالة بتهرّب `\` والمسافة في الأول، فكلمة سر فيها `\` ما بقتش بتبوظ. (`.github/workflows/ci.yml`)
+- **كلمات السر في الـ CI:** `key.properties` بيتكتب بدالة بتهرّب `\` والمسافة أو التاب في الأول، وسر فيه سطر جديد بيوقف البناء برسالة. وGradle بيقرا الملف UTF-8، فكلمة سر فيها حروف مش إنجليزي بتتقري صح. (`.github/workflows/ci.yml`، `build.gradle.kts`)
 - **الأدوات:** AGP 9.3.1 → 9.3.3. الـ Actions: `checkout@v7`، `setup-java@v6`، `upload-artifact@v7` (Node 24). `subosito/flutter-action@v2` composite فمش محتاج.
 - **الأيقونة:** تحذير جنب `flutter_launcher_icons` في `pubspec.yaml`، وخطوات التغيير في 10.
 - **النسخة الأسبوعية:** الـ log ما بقاش بيكتب مسار الملف. (`home_page.dart`)

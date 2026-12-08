@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Pinned to the version android/ is built for (AGP 9.3.1, Gradle 9.5.0,
+      # Pinned to the version android/ is built for (AGP 9.3.3, Gradle 9.5.0,
       # Kotlin 2.4.20). Bump it together with those.
       - uses: subosito/flutter-action@v2
         with:
@@ -52,7 +52,7 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # Pinned to the version android/ is built for (AGP 9.3.1, Gradle 9.5.0,
+      # Pinned to the version android/ is built for (AGP 9.3.3, Gradle 9.5.0,
       # Kotlin 2.4.20). Bump it together with those.
       - uses: subosito/flutter-action@v2
         with:
@@ -85,12 +85,23 @@ jobs:
             exit 1
           fi
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload-keystore.jks"
-          # key.properties is a Java .properties file: a backslash in a
-          # value starts an escape and leading spaces are dropped, so both
-          # are escaped. (= and : inside a value are read as they are.)
+          # key.properties is a Java .properties file (read as UTF-8 by
+          # build.gradle.kts): a backslash in a value starts an escape and
+          # leading whitespace is dropped, so both are escaped. (= : # !
+          # inside a value are read as they are.) A line break cannot be
+          # stored on one line: such a secret fails here instead of
+          # signing with a wrong password.
           prop() {
+            case "$2" in
+              *$'\n'* | *$'\r'*)
+                echo "::error::Signing secret $1 contains a line break"
+                exit 1
+                ;;
+            esac
             local value=${2//\\/\\\\}
-            if [ "${value# }" != "$value" ]; then value="\\$value"; fi
+            case "$value" in
+              [[:space:]]*) value="\\$value" ;;
+            esac
             printf '%s=%s\n' "$1" "$value"
           }
           {
