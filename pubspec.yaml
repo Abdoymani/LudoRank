@@ -71,6 +71,11 @@ dev_dependencies:
   drift_dev: ^2.29.0
   flutter_launcher_icons: ^0.14.4
 
+# Launcher icon generator (decision 08, 2026-12-06: kept, with a warning).
+# WARNING: the icons in android/ are WebP (drawable-*/ic_launcher_foreground.webp).
+# Running `dart run flutter_launcher_icons` writes PNG files next to them, and
+# the build then fails with "Duplicate resources". After running it, convert
+# the new PNG files to WebP or delete them: see docs/10, "تغيير أيقونة التطبيق".
 flutter_launcher_icons:
   android: true
   ios: false
