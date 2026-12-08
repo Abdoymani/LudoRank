@@ -72,5 +72,5 @@ Before saving a match, the system verifies:
 * Ties in total points are broken by: more wins, then the better best placement, then head-to-head among the tied players (who placed above whom in the finished matches they played together). Players level on all of these share the rank. A match with a computer player gives its points but is left out of all three tie-breakers (decision 08, 2026-12-02).
 
 ## 10. Statistics
-The system maintains metrics for total matches, total points, count of placements (1st-4th), last places, losses, withdrawals, average placement, and last match performance (matches against the computer excluded).
+The system maintains metrics for total matches, total points (counted like the standings: with computer matches, without the final), count of placements (1st-4th), last places, losses, withdrawals, average placement, and last match performance (matches against the computer excluded).
 

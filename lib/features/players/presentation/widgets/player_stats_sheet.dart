@@ -183,6 +183,11 @@ class _PlayerStatsSheetState extends State<PlayerStatsSheet> {
         runSpacing: 8,
         children: [
           _Number(
+            key: const ValueKey('player-total-points'),
+            label: 'إجمالي النقط',
+            value: '${s.totalPoints}',
+          ),
+          _Number(
             key: const ValueKey('player-average-rank'),
             label: 'متوسط المركز',
             value: s.averageRank == null
