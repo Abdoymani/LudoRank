@@ -87,11 +87,11 @@ Tournament Status:
 
 The name and notes can be changed in any status (see 04_Tournament_Workflow.md).
 
-Game modes can be changed while the tournament is open (Draft, Ready, Running) and has no match yet.
+Game modes can be changed while the tournament is open (Draft, Ready, Running) and has no match yet (cancelled matches do not count).
 
 Players can be added to Draft, Ready and Running tournaments (decision 2026-11-22, see 08_Decisions.md), never to Finished or Cancelled ones.
 
-Finished and Cancelled tournaments are otherwise read-only.
+Finished and Cancelled tournaments are otherwise read-only, except that one with no match (cancelled matches do not count) can still be deleted.
 
 ---
 
@@ -340,7 +340,7 @@ Every entity has a unique ID.
 
 Deleting a tournament does not delete players.
 
-Deleting a player is not allowed if they have a match that counts (finished), or if they are in a Finished tournament (decision 08, 2026-12-05). The app suggests archiving them instead: an archived player is hidden from the players list but stays in every result.
+Deleting a player is not allowed if they are in any match that was not cancelled (pending, playing or finished), or if they are in a Finished tournament (decision 08, 2026-12-05). The app suggests archiving them instead: an archived player is hidden from the players list but stays in every result.
 
 Historical data must never be lost.
 
