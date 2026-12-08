@@ -1436,9 +1436,11 @@ class LudoGameEngine {
   // WITHDRAWAL
   // ============================================================
 
-  /// Whether [playerId] may still withdraw: the match is running and they
-  /// neither finished nor withdrew already.
+  /// Whether [playerId] may still withdraw: a person (computer players
+  /// never withdraw), the match is running and they neither finished nor
+  /// withdrew already.
   bool canWithdraw(String playerId) =>
+      !BotPlayers.isBot(playerId) &&
       _state.isStarted &&
       !_state.isFinished &&
       _state.getPlayerById(playerId) != null &&
