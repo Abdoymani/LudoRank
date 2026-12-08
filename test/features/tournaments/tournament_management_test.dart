@@ -246,6 +246,7 @@ void main() {
       );
 
       expect(await service().playersInFinishedTournaments(), {ali, mona, sara});
+      expect(await service().undeletablePlayers(), {ali, mona, sara});
       await expectLater(service().deletePlayer(sara), refused('أرشفه'));
       await expectLater(service().deletePlayer(ali), refused('أرشفه'));
       final left = await sl<TournamentPlayerRepository>().getTournamentPlayers(

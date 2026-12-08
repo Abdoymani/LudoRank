@@ -4,6 +4,15 @@
 
 ---
 
+## 2026-12-08: إصلاحات مراجعة 6 ديسمبر — المرحلة 5 (تنظيف من غير تغيير سلوك)
+
+- **قاعدة "اترتب بالتقدّم" في مكان واحد:** `rankedByProgress` في `ludo_game/domain/rules/progress_ranking.dart`، وشاشة النتيجة (`ludo_game_result_overlay.dart`) وسجل المباراة (`MatchSummary.rankedByProgress`) بيسألوها. المحرك هو اللي بيرتّب نفسه.
+- **مين ما ينفعش يتمسح:** `TournamentManagementService.undeletablePlayers()` هي القاعدة اللي صفحة اللاعبين بتسألها، و`deletePlayer` بيسأل عن اللاعب ده بس بدل ما يحمّل كل الـ ids. (`_playedIds` بقى `_undeletableIds`.)
+- **`player_insights_service_impl`:** شرط "مباريات سجل اللاعب" مكتوب مرة واحدة (`playerRows` و`inRecord`) في 4 استعلامات.
+- **`honours_service_impl`:** بيقرا المباريات الحقيقية بدل `Match` وهمية (`playersCount: 0` وتواريخ 1970)، وid البطولة بيتقري مرة، والحالات بتتبعت كـ `Variable`.
+- **`MatchDao.deleteMatch` اتشال** (محدش كان بيستخدمه). اختبار v4 بقى بيتأكد إن المفاتيح الأجنبية بتمنع مسح مباراة ليها لاعبين لوحدها.
+- اختبارات: `progress_ranking_test.dart`، و`undeletablePlayers` في `tournament_management_test.dart`.
+
 ## 2026-12-08: إصلاحات مراجعة 6 ديسمبر — المرحلة 4ب (إجمالي النقط)
 
 - **"إجمالي النقط"** اتضاف في قسم المراكز في إحصائيات اللاعب، ومع فلتر البطولة. بيتحسب زي جدول الترتيب (قرار 2026-12-06): المباريات المنتهية كلها ومنها اللي فيها كمبيوتر، من غير النهائي، والبطولات الملغية داخلة. فمع فلتر بطولة الرقم = نقطه في ترتيبها. (`PlayerInsights.totalPoints`، `player_insights_service_impl.dart`، `player_stats_sheet.dart`)

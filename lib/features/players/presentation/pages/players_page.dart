@@ -32,7 +32,7 @@ class PlayersPage extends StatefulWidget {
 class _PlayersPageState extends State<PlayersPage> {
   /// Players who cannot be deleted: they have a match that counts or are
   /// in a finished tournament (archiving is offered instead).
-  Set<String>? _playedIds;
+  Set<String>? _undeletableIds;
 
   /// Whether archived players are listed too.
   bool _showArchived = false;
@@ -46,19 +46,16 @@ class _PlayersPageState extends State<PlayersPage> {
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<PlayerProvider>().loadPlayers();
-      _loadPlayed();
+      _loadUndeletable();
     });
   }
 
-  Future<void> _loadPlayed() async {
+  Future<void> _loadUndeletable() async {
     try {
-      final ids = {
-        ...await _management.playersInAnyMatch(),
-        ...await _management.playersInFinishedTournaments(),
-      };
-      if (mounted) setState(() => _playedIds = ids);
+      final ids = await _management.undeletablePlayers();
+      if (mounted) setState(() => _undeletableIds = ids);
     } catch (e) {
-      debugPrint('Could not read who played: $e');
+      debugPrint('Could not read who can be deleted: $e');
     }
   }
 
@@ -214,11 +211,14 @@ class _PlayersPageState extends State<PlayersPage> {
               context: context,
               builder: (_) => AddPlayerDialog(
                 player: player,
-                onDelete: _playedIds == null || _playedIds!.contains(player.id)
+                onDelete:
+                    _undeletableIds == null ||
+                        _undeletableIds!.contains(player.id)
                     ? null
                     : () => _deletePlayer(player),
                 deleteBlocked:
-                    !archived && (_playedIds?.contains(player.id) ?? false),
+                    !archived &&
+                    (_undeletableIds?.contains(player.id) ?? false),
               ),
             ),
             contentPadding: const EdgeInsets.symmetric(
