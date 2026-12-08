@@ -48,26 +48,6 @@ class MatchProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> loadAllMatches() async {
-    try {
-      _isLoading = true;
-      _error = null;
-      notifyListeners();
-
-      final result = await repository.getAllMatches();
-
-      _matches
-        ..clear()
-        ..addAll(result);
-      _deletedPlayers.clear();
-    } catch (e) {
-      _error = userMessage(e, 'حصلت مشكلة في حفظ التغيير، جرّب تاني.');
-    } finally {
-      _isLoading = false;
-      notifyListeners();
-    }
-  }
-
   Future<void> createMatch(Match match) async {
     try {
       _isLoading = true;

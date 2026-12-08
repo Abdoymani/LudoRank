@@ -5,8 +5,8 @@
 ///
 /// [playerIds] is everyone in the match.
 ///
-/// The one place this rule is written: the result screen and the match log
-/// both ask it. ([LudoGameEngine.getResult] does the ranking itself.)
+/// The one place this rule is written: the engine's result, the result
+/// screen and the match log all ask it.
 Set<String> rankedByProgress({
   required Iterable<String> playerIds,
   required Set<String> finished,

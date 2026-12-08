@@ -69,10 +69,10 @@ class _AddPlayerDialogState extends State<AddPlayerDialog> {
         ),
         content: Text(
           '"${widget.player!.name}" هيتمسح من التطبيق ومن أي بطولة دخلها. '
-          'ملوش ولا مباراة، فمفيش نتايج هتتأثر.',
+          'ملوش مباريات متحسبة، فمفيش نتايج هتتأثر.',
           textDirection: textDirectionOf(
             '"${widget.player!.name}" هيتمسح من التطبيق ومن أي بطولة دخلها. '
-            'ملوش ولا مباراة، فمفيش نتايج هتتأثر.',
+            'ملوش مباريات متحسبة، فمفيش نتايج هتتأثر.',
           ),
           textAlign: TextAlign.left,
         ),

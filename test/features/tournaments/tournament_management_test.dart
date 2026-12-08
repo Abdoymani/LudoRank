@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:ludo_rank/core/database/database.dart'
+    show MatchPlayerStatsCompanion;
 import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
 import 'package:ludo_rank/core/errors/user_message.dart';
 import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
@@ -200,6 +202,10 @@ void main() {
         status: MatchStatus.cancelled,
       );
 
+      // A cancelled match does not count.
+      for (final id in [ali, mona, sara, hadi]) {
+        expect(await service().canDeletePlayer(id), isTrue);
+      }
       await service().deletePlayer(sara);
       expect(await sl<PlayerRepository>().getPlayerById(sara), isNull);
       final left = await sl<TournamentPlayerRepository>().getTournamentPlayers(
@@ -225,6 +231,7 @@ void main() {
 
       // A match that was not cancelled still protects the player.
       await app.addMatch(id, playerIds: [mona, hadi]);
+      expect(await service().canDeletePlayer(hadi), isFalse);
       await expectLater(service().deletePlayer(hadi), refused('مباريات'));
     });
 
@@ -245,8 +252,9 @@ void main() {
         status: MatchStatus.cancelled,
       );
 
-      expect(await service().playersInFinishedTournaments(), {ali, mona, sara});
-      expect(await service().undeletablePlayers(), {ali, mona, sara});
+      for (final id in [ali, mona, sara]) {
+        expect(await service().canDeletePlayer(id), isFalse);
+      }
       await expectLater(service().deletePlayer(sara), refused('أرشفه'));
       await expectLater(service().deletePlayer(ali), refused('أرشفه'));
       final left = await sl<TournamentPlayerRepository>().getTournamentPlayers(
@@ -392,6 +400,74 @@ void main() {
       expect(
         await sl<MatchRepository>().getTournamentMatches(id),
         hasLength(1),
+      );
+    });
+
+    test(
+      'deleting players keeps the others in their seats (and colours)',
+      () async {
+        final ids = [
+          for (final n in ['علي', 'منى', 'سارة', 'هادي'])
+            await app.addPlayer(n),
+        ];
+        final id = await app.addTournament(
+          'كأس',
+          status: TournamentStatus.running,
+          createdAt: DateTime(2026),
+          playerIds: ids,
+        );
+        final match = await app.addMatch(
+          id,
+          playerIds: ids,
+          status: MatchStatus.cancelled,
+        );
+
+        // The last seat and a middle one.
+        await service().deletePlayer(ids[3]);
+        await service().deletePlayer(ids[1]);
+
+        final rows = await (app.database.select(
+          app.database.matchPlayers,
+        )..where((t) => t.matchId.equals(match))).get();
+        expect(
+          {for (final r in rows) r.playerId: r.seat},
+          {ids[0]: 1, ids[2]: 3},
+        );
+        final roster = (await sl<MatchRepository>().deletedPlayers(id))[match]!;
+        expect([roster.original, roster.present], [4, 2]);
+      },
+    );
+
+    test('deleting a tournament takes its cancelled matches with their '
+        'players and stats', () async {
+      final ali = await app.addPlayer('علي');
+      final mona = await app.addPlayer('منى');
+      final id = await app.addTournament(
+        'غلطة',
+        status: TournamentStatus.running,
+        createdAt: DateTime(2026),
+        playerIds: [ali, mona],
+      );
+      final match = await app.addMatch(
+        id,
+        playerIds: [ali, mona],
+        status: MatchStatus.cancelled,
+      );
+      await app.database
+          .into(app.database.matchPlayerStats)
+          .insert(
+            MatchPlayerStatsCompanion.insert(matchId: match, playerId: ali),
+          );
+
+      await service().delete(id);
+      expect(await app.database.select(app.database.matches).get(), isEmpty);
+      expect(
+        await app.database.select(app.database.matchPlayers).get(),
+        isEmpty,
+      );
+      expect(
+        await app.database.select(app.database.matchPlayerStats).get(),
+        isEmpty,
       );
     });
 

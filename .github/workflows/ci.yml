@@ -111,7 +111,7 @@ jobs:
           prop() {
             case "$2" in
               *$'\n'* | *$'\r'*)
-                echo "::error::Signing secret $1 contains a line break"
+                echo "::error::Signing secret $1 contains a line break" >&2
                 exit 1
                 ;;
             esac

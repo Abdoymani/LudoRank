@@ -69,18 +69,10 @@ abstract interface class TournamentManagementService {
   /// Takes a player out of an open tournament they never played in.
   Future<void> removePlayer(String tournamentId, String playerId);
 
-  /// Players who appear in at least one match that was not cancelled:
-  /// they cannot be deleted.
-  Future<Set<String>> playersInAnyMatch();
-
-  /// Players in the player list of a finished tournament: deleting them
-  /// would change it, so they cannot be deleted (archive them instead).
-  Future<Set<String>> playersInFinishedTournaments();
-
-  /// Players who cannot be deleted: [playersInAnyMatch] and
-  /// [playersInFinishedTournaments] together. The one rule the players
-  /// list and [deletePlayer] both follow.
-  Future<Set<String>> undeletablePlayers();
+  /// Whether [playerId] can be deleted: they have no match that was not
+  /// cancelled and are not in a finished tournament (archive them
+  /// instead). The one rule the players list and [deletePlayer] follow.
+  Future<bool> canDeletePlayer(String playerId);
 
   /// Deletes a player who never played a match that counts and is not in a
   /// finished tournament, and takes them out of every tournament they

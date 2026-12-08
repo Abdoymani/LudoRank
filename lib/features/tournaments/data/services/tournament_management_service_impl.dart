@@ -254,55 +254,46 @@ class TournamentManagementServiceImpl implements TournamentManagementService {
     });
   }
 
-  /// Players who appear in at least one match that was not cancelled:
-  /// they cannot be deleted.
-  @override
-  Future<Set<String>> playersInAnyMatch() => _playersInAnyMatch();
-
-  /// [playersInAnyMatch], or only whether [only] is one of them.
-  Future<Set<String>> _playersInAnyMatch({String? only}) async {
-    final rows = await _db
+  /// Why [playerId] cannot be deleted (the message shown), or null when
+  /// they can: they have a match that was not cancelled, or they are in
+  /// the player list of a finished tournament (deleting them would change
+  /// it).
+  Future<String?> _whyUndeletable(String playerId) async {
+    final played = await _db
         .customSelect(
-          'SELECT DISTINCT mp.player_id AS id FROM match_players mp '
+          'SELECT 1 FROM match_players mp '
           'JOIN matches m ON m.id = mp.match_id '
-          'WHERE ${countedMatchSql()}'
-          '${only == null ? '' : ' AND mp.player_id = ?'}',
-          variables: [if (only != null) Variable.withString(only)],
+          'WHERE mp.player_id = ? AND ${countedMatchSql()} LIMIT 1',
+          variables: [Variable.withString(playerId)],
           readsFrom: {_db.matchPlayers, _db.matches},
         )
         .get();
-    return {for (final row in rows) row.read<String>('id')};
-  }
-
-  /// Players in the player list of a finished tournament: deleting them
-  /// would change it, so they cannot be deleted (archive them instead).
-  @override
-  Future<Set<String>> playersInFinishedTournaments() =>
-      _playersInFinishedTournaments();
-
-  /// [playersInFinishedTournaments], or only whether [only] is one of them.
-  Future<Set<String>> _playersInFinishedTournaments({String? only}) async {
-    final rows = await _db
+    if (played.isNotEmpty) {
+      return 'اللاعب ده ليه مباريات متسجلة، فمينفعش يتمسح عشان النتايج '
+          'ما تبوظش. لو مش عايزه يظهر، أرشفه.';
+    }
+    final inFinished = await _db
         .customSelect(
-          'SELECT DISTINCT tp.player_id AS id FROM tournament_players tp '
+          'SELECT 1 FROM tournament_players tp '
           'JOIN tournaments t ON t.id = tp.tournament_id '
-          'WHERE t.status = ?'
-          '${only == null ? '' : ' AND tp.player_id = ?'}',
+          'WHERE tp.player_id = ? AND t.status = ? LIMIT 1',
           variables: [
+            Variable.withString(playerId),
             Variable.withString(TournamentStatus.finished.dbValue),
-            if (only != null) Variable.withString(only),
           ],
           readsFrom: {_db.tournamentPlayers, _db.tournaments},
         )
         .get();
-    return {for (final row in rows) row.read<String>('id')};
+    if (inFinished.isNotEmpty) {
+      return 'اللاعب ده في بطولة خلصت، ومسحه هيغيّرها. لو مش عايزه يظهر، '
+          'أرشفه.';
+    }
+    return null;
   }
 
   @override
-  Future<Set<String>> undeletablePlayers() async => {
-    ...await _playersInAnyMatch(),
-    ...await _playersInFinishedTournaments(),
-  };
+  Future<bool> canDeletePlayer(String playerId) async =>
+      await _whyUndeletable(playerId) == null;
 
   /// Deletes a player who never played a match that counts and is not in a
   /// finished tournament, and takes them out of every tournament they
@@ -314,18 +305,8 @@ class TournamentManagementServiceImpl implements TournamentManagementService {
   @override
   Future<void> deletePlayer(String playerId) {
     return _db.transaction(() async {
-      if ((await _playersInAnyMatch(only: playerId)).isNotEmpty) {
-        throw UserFacingError(
-          'اللاعب ده ليه مباريات متسجلة، فمينفعش يتمسح عشان النتايج '
-          'ما تبوظش. لو مش عايزه يظهر، أرشفه.',
-        );
-      }
-      if ((await _playersInFinishedTournaments(only: playerId)).isNotEmpty) {
-        throw UserFacingError(
-          'اللاعب ده في بطولة خلصت، ومسحه هيغيّرها. لو مش عايزه يظهر، '
-          'أرشفه.',
-        );
-      }
+      final why = await _whyUndeletable(playerId);
+      if (why != null) throw UserFacingError(why);
       final matchRows =
           await (_db.selectOnly(_db.matchPlayers)
                 ..addColumns([_db.matchPlayers.matchId])
@@ -346,27 +327,32 @@ class TournamentManagementServiceImpl implements TournamentManagementService {
         await (_db.update(_db.matches)..where((m) => m.id.isIn(matchIds)))
             .write(const MatchesCompanion(gameStateJson: Value(null)));
       }
-      // A cancelled match with nobody left has nothing to show: it goes.
-      // (Also sweeps such matches left by older versions, outside finished
-      // tournaments: those never change.)
-      final empty = await _db
-          .customSelect(
-            'SELECT m.id AS id FROM matches m '
-            'JOIN tournaments t ON t.id = m.tournament_id '
-            'WHERE m.status = ? AND t.status != ? AND NOT EXISTS '
-            '(SELECT 1 FROM match_players mp WHERE mp.match_id = m.id)',
-            variables: [
-              Variable.withString(MatchStatus.cancelled.dbValue),
-              Variable.withString(TournamentStatus.finished.dbValue),
-            ],
-            readsFrom: {_db.matches, _db.matchPlayers, _db.tournaments},
-          )
-          .get();
-      await _deleteMatches([for (final row in empty) row.read<String>('id')]);
+      await _dropEmptyCancelledMatches();
       await (_db.delete(
         _db.tournamentPlayers,
       )..where((t) => t.playerId.equals(playerId))).go();
       await (_db.delete(_db.players)..where((t) => t.id.equals(playerId))).go();
     });
+  }
+
+  /// Deletes every cancelled match with nobody left in it: it has nothing
+  /// to show. Run after a player is deleted, so it takes the match whose
+  /// last player that was, and also any such match left by older versions
+  /// (outside finished tournaments: those never change).
+  Future<void> _dropEmptyCancelledMatches() async {
+    final empty = await _db
+        .customSelect(
+          'SELECT m.id AS id FROM matches m '
+          'JOIN tournaments t ON t.id = m.tournament_id '
+          'WHERE m.status = ? AND t.status != ? AND NOT EXISTS '
+          '(SELECT 1 FROM match_players mp WHERE mp.match_id = m.id)',
+          variables: [
+            Variable.withString(MatchStatus.cancelled.dbValue),
+            Variable.withString(TournamentStatus.finished.dbValue),
+          ],
+          readsFrom: {_db.matches, _db.matchPlayers, _db.tournaments},
+        )
+        .get();
+    await _deleteMatches([for (final row in empty) row.read<String>('id')]);
   }
 }
