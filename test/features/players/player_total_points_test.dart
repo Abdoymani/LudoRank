@@ -95,6 +95,69 @@ void main() {
     expect(all.totalPoints, 3 + 2 + 1);
   });
 
+  test('a player who only met the computer still has their points and '
+      'their tournament in the filter', () async {
+    final ali = await app.addPlayer('علي');
+    await sl<BotPlayerRepository>().ensure(1);
+    final cup = await app.addTournament(
+      'كأس',
+      status: TournamentStatus.running,
+      createdAt: DateTime(2026),
+      playerIds: [ali],
+    );
+    await app.addMatch(
+      cup,
+      playerIds: [ali, 'bot-1'],
+      status: MatchStatus.finished,
+    );
+
+    final all = await sl<PlayerInsightsService>().load(ali);
+    expect(all.matches, 0);
+    expect(all.totalPoints, 2);
+    expect(all.tournaments.map((t) => t.id), [cup]);
+  });
+
+  testWidgets('the sheet shows the total for a computer-only player', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PlayerStatsSheet(
+            player: Player(
+              id: 'p',
+              name: 'علي',
+              createdAt: DateTime(2026),
+              updatedAt: DateTime(2026),
+            ),
+            nameOf: (id) => id,
+            load: (_) async => const PlayerInsights(
+              matches: 0,
+              wins: 0,
+              matchesWithCounts: 0,
+              captures: 0,
+              timesCaptured: 0,
+              sixes: 0,
+              rolls: 0,
+              modes: [],
+              opponents: [],
+              totalPoints: 5,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('player-total-points')),
+        matching: find.text('5'),
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('the stats sheet shows the total', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

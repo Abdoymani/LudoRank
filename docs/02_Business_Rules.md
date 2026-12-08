@@ -74,5 +74,5 @@ Before saving a match, the system verifies:
 * The final's points are not added: its winner is the champion.
 
 ## 10. Statistics
-The system maintains metrics for total matches, total points (counted like the standings: with computer matches, without the final), count of placements (1st-4th), last places, losses, withdrawals, average placement, and last match performance (matches against the computer excluded).
+The system maintains metrics for total matches, count of placements (1st-4th), last places, losses, withdrawals, average placement, and last match performance (matches against the computer excluded), plus total points, counted like the standings (matches against the computer included, the final left out).
 

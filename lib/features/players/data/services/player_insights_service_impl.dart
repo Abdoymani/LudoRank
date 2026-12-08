@@ -141,7 +141,9 @@ class PlayerInsightsServiceImpl implements PlayerInsightsService {
           'SELECT t.id AS id, t.name AS name, MAX(m.updated_at) AS last '
           'FROM match_players mp JOIN matches m ON m.id = mp.match_id '
           'JOIN tournaments t ON t.id = m.tournament_id '
-          'WHERE mp.player_id = ? AND ${BotPlayerSql.recordMatch} '
+          // Any finished match, computer ones too: total points counts
+          // them, so their tournament must be in the filter.
+          "WHERE mp.player_id = ? AND m.status = '${MatchStatus.finished.dbValue}' "
           'GROUP BY t.id ORDER BY last DESC',
           variables: [id],
           readsFrom: {_db.matchPlayers, _db.matches, _db.tournaments},
