@@ -47,10 +47,27 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Caches ~/.gradle (dependencies + the Gradle wrapper) between runs.
+      # Without it every run downloads everything again from Maven Central and
+      # the Gradle Plugin Portal, and Maven Central answers shared GitHub
+      # runners with "429 Too Many Requests" when their traffic is too high
+      # (https://central.sonatype.org/faq/429-error/). Sonatype's advice is to
+      # cache, not to retry harder.
+      # The key changes only when what Gradle downloads can change: the Gradle
+      # files, the Flutter plugins (pubspec.lock) or the pinned Flutter
+      # version (this file). A cache saved by a run on main is shared with
+      # pull requests; a pull request's own cache stays with that PR.
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            android/*.gradle*
+            android/app/*.gradle*
+            android/gradle/wrapper/gradle-wrapper.properties
+            pubspec.lock
+            .github/workflows/ci.yml
 
       # Pinned to the version android/ is built for (AGP 9.3.3, Gradle 9.5.0,
       # Kotlin 2.4.20). Bump it together with those.

@@ -4,6 +4,12 @@
 
 ---
 
+## 2026-12-08: الـ CI بيحفظ تحميلات Gradle (cache)
+
+- **المشكلة:** بناء الـ APK على iso-abdo وقع لأن Maven Central رد بـ `429 Too Many Requests`. Sonatype بقت بتحدد الاستهلاك العالي من شبكة مشتركة زي أجهزة GitHub، ونصيحتها إن الحل هو الـ cache مش إعادة المحاولة (https://central.sonatype.org/faq/429-error/). وقبل كده كان كل run بيحمّل Gradle وكل الـ dependencies من الأول.
+- **الحل:** `actions/setup-java` بقى فيه `cache: gradle`، فـ `~/.gradle/caches` و`~/.gradle/wrapper` بيتحفظوا ما بين الـ runs. مفتاح الـ cache بيتغير لما ملفات Gradle أو `pubspec.lock` أو `ci.yml` (فيها نسخة Flutter) تتغير. الـ cache اللي بيتحفظ من run على main بيستخدمه أي PR.
+- أول run بعد التغيير لسه بيحمّل كل حاجة (لسه مفيش cache). الـ runs اللي بعده مش بتكلم Maven Central خالص طول ما المفتاح ما اتغيرش. (`.github/workflows/ci.yml`)
+
 ## 2026-12-08: إصلاحات مراجعة 6 ديسمبر — المرحلة 5 (تنظيف من غير تغيير سلوك)
 
 - **قاعدة "اترتب بالتقدّم" في مكان واحد:** `rankedByProgress` في `ludo_game/domain/rules/progress_ranking.dart`، وشاشة النتيجة (`ludo_game_result_overlay.dart`) وسجل المباراة (`MatchSummary.rankedByProgress`) بيسألوها. المحرك هو اللي بيرتّب نفسه.
