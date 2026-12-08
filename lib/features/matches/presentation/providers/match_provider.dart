@@ -13,6 +13,12 @@ class MatchProvider extends ChangeNotifier {
 
   List<Match> get matches => List.unmodifiable(_matches);
 
+  final Map<String, CancelledMatchRoster> _deletedPlayers = {};
+
+  /// Set for a cancelled match that lost players (they were deleted).
+  CancelledMatchRoster? deletedPlayers(String matchId) =>
+      _deletedPlayers[matchId];
+
   bool _isLoading = false;
   bool get isLoading => _isLoading;
 
@@ -26,10 +32,14 @@ class MatchProvider extends ChangeNotifier {
       notifyListeners();
 
       final result = await repository.getTournamentMatches(tournamentId);
+      final deleted = await repository.deletedPlayers(tournamentId);
 
       _matches
         ..clear()
         ..addAll(result);
+      _deletedPlayers
+        ..clear()
+        ..addAll(deleted);
     } catch (e) {
       _error = userMessage(e, 'حصلت مشكلة في تحميل المباريات، جرّب تاني.');
     } finally {
@@ -49,6 +59,7 @@ class MatchProvider extends ChangeNotifier {
       _matches
         ..clear()
         ..addAll(result);
+      _deletedPlayers.clear();
     } catch (e) {
       _error = userMessage(e, 'حصلت مشكلة في حفظ التغيير، جرّب تاني.');
     } finally {

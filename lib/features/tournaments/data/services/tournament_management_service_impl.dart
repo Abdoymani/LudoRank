@@ -289,7 +289,9 @@ class TournamentManagementServiceImpl implements TournamentManagementService {
   /// finished tournament, and takes them out of every tournament they
   /// joined. In their cancelled matches only their own rows go: the match
   /// stays in the history for the others (cancelled matches stay stored,
-  /// 01 §15), and its player count is updated.
+  /// 01 §15) and keeps its original player count, so its card can say a
+  /// player was deleted (decision 08, 2026-12-06). A cancelled match left
+  /// with nobody is deleted with its last player.
   @override
   Future<void> deletePlayer(String playerId) {
     return _db.transaction(() async {
@@ -319,19 +321,29 @@ class TournamentManagementServiceImpl implements TournamentManagementService {
       await (_db.delete(
         _db.matchPlayers,
       )..where((t) => t.playerId.equals(playerId))).go();
-      // The cancelled matches they were in now have one player less.
-      for (final matchId in matchIds) {
-        await _db.customUpdate(
-          'UPDATE matches SET players_count = '
-          '(SELECT COUNT(*) FROM match_players WHERE match_id = ?) '
-          'WHERE id = ?',
-          variables: [
-            Variable.withString(matchId),
-            Variable.withString(matchId),
-          ],
-          updates: {_db.matches},
-        );
+      if (matchIds.isNotEmpty) {
+        // No saved board that still names them (cancelling clears it
+        // already; this covers older data).
+        await (_db.update(_db.matches)..where((m) => m.id.isIn(matchIds)))
+            .write(const MatchesCompanion(gameStateJson: Value(null)));
       }
+      // A cancelled match with nobody left has nothing to show: it goes.
+      // (Also sweeps such matches left by older versions, outside finished
+      // tournaments: those never change.)
+      final empty = await _db
+          .customSelect(
+            'SELECT m.id AS id FROM matches m '
+            'JOIN tournaments t ON t.id = m.tournament_id '
+            'WHERE m.status = ? AND t.status != ? AND NOT EXISTS '
+            '(SELECT 1 FROM match_players mp WHERE mp.match_id = m.id)',
+            variables: [
+              Variable.withString(MatchStatus.cancelled.dbValue),
+              Variable.withString(TournamentStatus.finished.dbValue),
+            ],
+            readsFrom: {_db.matches, _db.matchPlayers, _db.tournaments},
+          )
+          .get();
+      await _deleteMatches([for (final row in empty) row.read<String>('id')]);
       await (_db.delete(
         _db.tournamentPlayers,
       )..where((t) => t.playerId.equals(playerId))).go();

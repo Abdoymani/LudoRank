@@ -6,7 +6,9 @@ import 'package:ludo_rank/features/ludo_game/presentation/pages/match_game_page.
 import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
 import 'package:ludo_rank/features/matches/presentation/pages/create_match_page.dart';
 import 'package:ludo_rank/features/matches/presentation/pages/tournament_matches_page.dart';
+import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
 import 'package:ludo_rank/features/tournaments/domain/entities/tournament.dart';
+import 'package:ludo_rank/features/tournaments/domain/services/tournament_management_service.dart';
 
 import '../../../../helpers/test_app.dart';
 
@@ -60,6 +62,29 @@ void main() {
         .map((element) => (element.widget as Text).data!)
         .toList();
   }
+
+  testWidgets('a cancelled match says how many of its players were deleted '
+      '(decision 2026-12-06)', (tester) async {
+    ali = await app.addPlayer('علي');
+    mona = await app.addPlayer('منى');
+    final sara = await app.addPlayer('سارة');
+    final id = await app.addTournament(
+      'كأس الشتاء',
+      status: TournamentStatus.running,
+      createdAt: DateTime(2026, 5, 1),
+      playerIds: [ali, mona, sara],
+    );
+    await app.addMatch(
+      id,
+      playerIds: [ali, mona, sara],
+      status: MatchStatus.cancelled,
+    );
+    await sl<TournamentManagementService>().deletePlayer(sara);
+
+    await openMatches(tester, id);
+    expect(find.text('2 من 3 لاعبين'), findsOneWidget);
+    expect(find.text('لاعب اتمسح'), findsOneWidget);
+  });
 
   testWidgets('open matches come first, each with its action', (tester) async {
     final id = await seed();
