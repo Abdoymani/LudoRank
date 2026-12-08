@@ -274,7 +274,7 @@ The system calculates:
 - Matches Played
 - Wins
 - Losses
-- Total Points
+- Total Points (counted like the standings: matches with a computer player included, the final left out, cancelled tournaments included; decision 08, 2026-12-06)
 - Average Placement (points differ with the number of players)
 - Win Rate
 - First Places

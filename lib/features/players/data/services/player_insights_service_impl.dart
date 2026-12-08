@@ -2,6 +2,8 @@ import 'package:drift/drift.dart';
 import 'package:ludo_rank/features/players/data/data_sources/local/bot_player_sql.dart';
 
 import 'package:ludo_rank/core/database/database.dart';
+import 'package:ludo_rank/core/database/status_values.dart';
+import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
 import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
 import 'package:ludo_rank/features/tournaments/domain/services/honours_service.dart';
 
@@ -121,12 +123,27 @@ class PlayerInsightsServiceImpl implements PlayerInsightsService {
         )
         .getSingleOrNull();
 
+    // Like the standings: computer matches count, the final does not.
+    final points = await _db
+        .customSelect(
+          'SELECT COALESCE(SUM(mp.points), 0) AS total '
+          'FROM match_players mp JOIN matches m ON m.id = mp.match_id '
+          "WHERE mp.player_id = ? AND m.status = '${MatchStatus.finished.dbValue}' "
+          'AND m.is_final = 0 '
+          '$inTournament',
+          variables: vars(),
+          readsFrom: {_db.matchPlayers, _db.matches},
+        )
+        .getSingle();
+
     final played = await _db
         .customSelect(
           'SELECT t.id AS id, t.name AS name, MAX(m.updated_at) AS last '
           'FROM match_players mp JOIN matches m ON m.id = mp.match_id '
           'JOIN tournaments t ON t.id = m.tournament_id '
-          'WHERE mp.player_id = ? AND ${BotPlayerSql.recordMatch} '
+          // Any finished match, computer ones too: total points counts
+          // them, so their tournament must be in the filter.
+          "WHERE mp.player_id = ? AND m.status = '${MatchStatus.finished.dbValue}' "
           'GROUP BY t.id ORDER BY last DESC',
           variables: [id],
           readsFrom: {_db.matchPlayers, _db.matches, _db.tournaments},
@@ -167,6 +184,7 @@ class PlayerInsightsServiceImpl implements PlayerInsightsService {
       losses: places.read<int>('losses'),
       withdrawals: places.read<int>('withdrawals'),
       averageRank: places.read<double?>('average_rank'),
+      totalPoints: points.read<int>('total'),
       lastMatch: last == null
           ? null
           : LastMatchSummary(

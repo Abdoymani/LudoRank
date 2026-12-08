@@ -117,11 +117,26 @@ class _PlayerStatsSheetState extends State<PlayerStatsSheet> {
           ),
         ],
         const SizedBox(height: 12),
-        const Text(
-          'لسه ملعبش مباريات خلصانة.',
-          textDirection: TextDirection.rtl,
-          textAlign: TextAlign.left,
-        ),
+        // Points from matches against the computer still count in the
+        // standings (decision 08, 2026-12-06), so they show here too.
+        if (s.totalPoints > 0) ...[
+          const Text(
+            'لعب ضد الكمبيوتر بس، فالإحصائيات فاضية. النقط بتتحسب في الترتيب.',
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.left,
+          ),
+          const SizedBox(height: 8),
+          _Number(
+            key: const ValueKey('player-total-points'),
+            label: 'إجمالي النقط',
+            value: '${s.totalPoints}',
+          ),
+        ] else
+          const Text(
+            'لسه ملعبش مباريات خلصانة.',
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.left,
+          ),
       ];
     }
 
@@ -182,6 +197,11 @@ class _PlayerStatsSheetState extends State<PlayerStatsSheet> {
         spacing: 8,
         runSpacing: 8,
         children: [
+          _Number(
+            key: const ValueKey('player-total-points'),
+            label: 'إجمالي النقط',
+            value: '${s.totalPoints}',
+          ),
           _Number(
             key: const ValueKey('player-average-rank'),
             label: 'متوسط المركز',
