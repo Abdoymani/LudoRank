@@ -243,7 +243,7 @@ class _PlayersPageState extends State<PlayersPage> {
             ),
             subtitle: Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: stats.matches == 0
+              child: stats.played == 0
                   ? Wrap(
                       spacing: 6,
                       runSpacing: 4,
@@ -263,14 +263,19 @@ class _PlayersPageState extends State<PlayersPage> {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         if (archived) const ArchivedLabel(),
-                        StatPill(
-                          icon: Icons.sports_esports_rounded,
-                          text: matchesLabel(stats.matches),
-                        ),
-                        StatPill(
-                          icon: Icons.emoji_events_outlined,
-                          text: '${stats.wins} فوز',
-                        ),
+                        // Matches and wins are their own record (no
+                        // computer matches); a player who only played the
+                        // computer still has points.
+                        if (stats.matches > 0) ...[
+                          StatPill(
+                            icon: Icons.sports_esports_rounded,
+                            text: matchesLabel(stats.matches),
+                          ),
+                          StatPill(
+                            icon: Icons.emoji_events_outlined,
+                            text: '${stats.wins} فوز',
+                          ),
+                        ],
                         StatPill(
                           icon: Icons.star_rounded,
                           text: pointsLabel(stats.points),
@@ -282,7 +287,7 @@ class _PlayersPageState extends State<PlayersPage> {
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (stats.matches > 0)
+                if (stats.played > 0)
                   IconButton(
                     key: ValueKey('player-stats-${player.id}'),
                     tooltip: 'إحصائيات',

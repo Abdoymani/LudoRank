@@ -55,5 +55,8 @@ void main() {
     final row = standings.standings.firstWhere((s) => s.playerId == ali);
     // 2 points for beating منى plus 1 point for each second place.
     expect(row.points, 2 + 3);
+    // The players list shows the same total points as the standings.
+    expect(stats[ali]!.points, row.points);
+    expect(stats[ali]!.played, 4);
   });
 }

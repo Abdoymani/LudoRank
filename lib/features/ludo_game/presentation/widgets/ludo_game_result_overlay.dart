@@ -467,9 +467,11 @@ class _ResultRow extends StatelessWidget {
           Expanded(
             child: Text(
               displayName,
-              style: const TextStyle(
+              // The card follows the theme: white was invisible on the
+              // light card.
+              style: TextStyle(
                 fontWeight: FontWeight.w700,
-                color: Colors.white,
+                color: Theme.of(context).colorScheme.onSurface,
               ),
               overflow: TextOverflow.ellipsis,
               textDirection: textDirectionOf(displayName),
@@ -614,9 +616,11 @@ class _EngineResultRow extends StatelessWidget {
           Expanded(
             child: Text(
               displayName,
-              style: const TextStyle(
+              // The card follows the theme: white was invisible on the
+              // light card.
+              style: TextStyle(
                 fontWeight: FontWeight.w700,
-                color: Colors.white,
+                color: Theme.of(context).colorScheme.onSurface,
               ),
               overflow: TextOverflow.ellipsis,
               textDirection: textDirectionOf(displayName),

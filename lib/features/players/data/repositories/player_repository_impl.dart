@@ -51,6 +51,7 @@ class PlayerRepositoryImpl implements PlayerRepository {
           matches: entry.value.matches,
           wins: entry.value.wins,
           points: entry.value.points,
+          played: entry.value.played,
         ),
     };
   }

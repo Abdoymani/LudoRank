@@ -5,6 +5,8 @@ import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
 import 'package:ludo_rank/features/players/domain/entities/player.dart';
 import 'package:ludo_rank/features/players/domain/repositories/bot_player_repository.dart';
+import 'package:ludo_rank/features/players/domain/repositories/player_repository.dart';
+import 'package:ludo_rank/features/players/presentation/pages/players_page.dart';
 import 'package:ludo_rank/features/players/domain/services/player_insights_service.dart';
 import 'package:ludo_rank/features/players/presentation/widgets/player_stats_sheet.dart';
 import 'package:ludo_rank/features/tournament_players/domain/repositories/tournament_player_repository.dart';
@@ -93,6 +95,9 @@ void main() {
 
     final all = await sl<PlayerInsightsService>().load(ali);
     expect(all.totalPoints, 3 + 2 + 1);
+    // The players list shows the same number (decision 2026-12-08).
+    final card = (await sl<PlayerRepository>().getPlayerStats())[ali]!;
+    expect(card.points, all.totalPoints);
   });
 
   test('a player who only met the computer still has their points and '
@@ -115,6 +120,34 @@ void main() {
     expect(all.matches, 0);
     expect(all.totalPoints, 2);
     expect(all.tournaments.map((t) => t.id), [cup]);
+    final card = (await sl<PlayerRepository>().getPlayerStats())[ali]!;
+    expect([card.matches, card.points, card.played], [0, 2, 1]);
+  });
+
+  testWidgets('the players list shows a computer-only player their points '
+      'and the stats button', (tester) async {
+    final ali = await app.addPlayer('علي');
+    await app.addPlayer('منى');
+    await sl<BotPlayerRepository>().ensure(1);
+    final cup = await app.addTournament(
+      'كأس',
+      status: TournamentStatus.running,
+      createdAt: DateTime(2026),
+      playerIds: [ali],
+    );
+    await app.addMatch(
+      cup,
+      playerIds: [ali, 'bot-1'],
+      status: MatchStatus.finished,
+    );
+
+    await app.pumpPage(tester, const PlayersPage());
+    await tester.pumpAndSettle();
+
+    expect(find.text('2 نقطة'), findsOneWidget);
+    expect(find.byKey(ValueKey('player-stats-$ali')), findsOneWidget);
+    // منى never played: no numbers, no stats button.
+    expect(find.text('لسه ملعبش مباريات'), findsOneWidget);
   });
 
   testWidgets('the sheet shows the total for a computer-only player', (
