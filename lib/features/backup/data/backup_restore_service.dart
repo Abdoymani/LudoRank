@@ -762,6 +762,8 @@ abstract final class MatchJsonDefaults {
     'startingSeat': 1,
     // Exports before schema 11 had no finals.
     'isFinal': false,
+    // Exports before schema 13: every match had the default colours.
+    'seatColors': null,
   };
 }
 

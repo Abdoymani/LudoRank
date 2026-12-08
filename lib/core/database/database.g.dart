@@ -1513,6 +1513,17 @@ class $MatchesTable extends Matches with TableInfo<$MatchesTable, MatchData> {
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _seatColorsMeta = const VerificationMeta(
+    'seatColors',
+  );
+  @override
+  late final GeneratedColumn<String> seatColors = GeneratedColumn<String>(
+    'seat_colors',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1529,6 +1540,7 @@ class $MatchesTable extends Matches with TableInfo<$MatchesTable, MatchData> {
     summaryJson,
     startingSeat,
     isFinal,
+    seatColors,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1655,6 +1667,12 @@ class $MatchesTable extends Matches with TableInfo<$MatchesTable, MatchData> {
         isFinal.isAcceptableOrUnknown(data['is_final']!, _isFinalMeta),
       );
     }
+    if (data.containsKey('seat_colors')) {
+      context.handle(
+        _seatColorsMeta,
+        seatColors.isAcceptableOrUnknown(data['seat_colors']!, _seatColorsMeta),
+      );
+    }
     return context;
   }
 
@@ -1720,6 +1738,10 @@ class $MatchesTable extends Matches with TableInfo<$MatchesTable, MatchData> {
         DriftSqlType.bool,
         data['${effectivePrefix}is_final'],
       )!,
+      seatColors: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}seat_colors'],
+      ),
     );
   }
 
@@ -1775,12 +1797,17 @@ class MatchData extends DataClass implements Insertable<MatchData> {
   final String? summaryJson;
 
   /// The seat that plays first (schema 10). Older matches all started
-  /// with seat 1 (green), which is the default.
+  /// with seat 1, which is the default.
   final int startingSeat;
 
   /// The tournament's final, played by its top players at the end. Its
   /// points do not count in the standings; its winner is the champion.
   final bool isFinal;
+
+  /// The board colour of each seat in seat order, by LudoPlayerColor name
+  /// ("yellow,red"), schema 13. Null = the default colours (2 players:
+  /// green and blue; 3 or 4: green, yellow, blue, red). See SeatColors.
+  final String? seatColors;
   const MatchData({
     required this.id,
     required this.tournamentId,
@@ -1796,6 +1823,7 @@ class MatchData extends DataClass implements Insertable<MatchData> {
     this.summaryJson,
     required this.startingSeat,
     required this.isFinal,
+    this.seatColors,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1822,6 +1850,9 @@ class MatchData extends DataClass implements Insertable<MatchData> {
     }
     map['starting_seat'] = Variable<int>(startingSeat);
     map['is_final'] = Variable<bool>(isFinal);
+    if (!nullToAbsent || seatColors != null) {
+      map['seat_colors'] = Variable<String>(seatColors);
+    }
     return map;
   }
 
@@ -1849,6 +1880,9 @@ class MatchData extends DataClass implements Insertable<MatchData> {
           : Value(summaryJson),
       startingSeat: Value(startingSeat),
       isFinal: Value(isFinal),
+      seatColors: seatColors == null && nullToAbsent
+          ? const Value.absent()
+          : Value(seatColors),
     );
   }
 
@@ -1872,6 +1906,7 @@ class MatchData extends DataClass implements Insertable<MatchData> {
       summaryJson: serializer.fromJson<String?>(json['summaryJson']),
       startingSeat: serializer.fromJson<int>(json['startingSeat']),
       isFinal: serializer.fromJson<bool>(json['isFinal']),
+      seatColors: serializer.fromJson<String?>(json['seatColors']),
     );
   }
   @override
@@ -1892,6 +1927,7 @@ class MatchData extends DataClass implements Insertable<MatchData> {
       'summaryJson': serializer.toJson<String?>(summaryJson),
       'startingSeat': serializer.toJson<int>(startingSeat),
       'isFinal': serializer.toJson<bool>(isFinal),
+      'seatColors': serializer.toJson<String?>(seatColors),
     };
   }
 
@@ -1910,6 +1946,7 @@ class MatchData extends DataClass implements Insertable<MatchData> {
     Value<String?> summaryJson = const Value.absent(),
     int? startingSeat,
     bool? isFinal,
+    Value<String?> seatColors = const Value.absent(),
   }) => MatchData(
     id: id ?? this.id,
     tournamentId: tournamentId ?? this.tournamentId,
@@ -1927,6 +1964,7 @@ class MatchData extends DataClass implements Insertable<MatchData> {
     summaryJson: summaryJson.present ? summaryJson.value : this.summaryJson,
     startingSeat: startingSeat ?? this.startingSeat,
     isFinal: isFinal ?? this.isFinal,
+    seatColors: seatColors.present ? seatColors.value : this.seatColors,
   );
   MatchData copyWithCompanion(MatchesCompanion data) {
     return MatchData(
@@ -1960,6 +1998,9 @@ class MatchData extends DataClass implements Insertable<MatchData> {
           ? data.startingSeat.value
           : this.startingSeat,
       isFinal: data.isFinal.present ? data.isFinal.value : this.isFinal,
+      seatColors: data.seatColors.present
+          ? data.seatColors.value
+          : this.seatColors,
     );
   }
 
@@ -1979,7 +2020,8 @@ class MatchData extends DataClass implements Insertable<MatchData> {
           ..write('limitMinutes: $limitMinutes, ')
           ..write('summaryJson: $summaryJson, ')
           ..write('startingSeat: $startingSeat, ')
-          ..write('isFinal: $isFinal')
+          ..write('isFinal: $isFinal, ')
+          ..write('seatColors: $seatColors')
           ..write(')'))
         .toString();
   }
@@ -2000,6 +2042,7 @@ class MatchData extends DataClass implements Insertable<MatchData> {
     summaryJson,
     startingSeat,
     isFinal,
+    seatColors,
   );
   @override
   bool operator ==(Object other) =>
@@ -2018,7 +2061,8 @@ class MatchData extends DataClass implements Insertable<MatchData> {
           other.limitMinutes == this.limitMinutes &&
           other.summaryJson == this.summaryJson &&
           other.startingSeat == this.startingSeat &&
-          other.isFinal == this.isFinal);
+          other.isFinal == this.isFinal &&
+          other.seatColors == this.seatColors);
 }
 
 class MatchesCompanion extends UpdateCompanion<MatchData> {
@@ -2036,6 +2080,7 @@ class MatchesCompanion extends UpdateCompanion<MatchData> {
   final Value<String?> summaryJson;
   final Value<int> startingSeat;
   final Value<bool> isFinal;
+  final Value<String?> seatColors;
   final Value<int> rowid;
   const MatchesCompanion({
     this.id = const Value.absent(),
@@ -2052,6 +2097,7 @@ class MatchesCompanion extends UpdateCompanion<MatchData> {
     this.summaryJson = const Value.absent(),
     this.startingSeat = const Value.absent(),
     this.isFinal = const Value.absent(),
+    this.seatColors = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   MatchesCompanion.insert({
@@ -2069,6 +2115,7 @@ class MatchesCompanion extends UpdateCompanion<MatchData> {
     this.summaryJson = const Value.absent(),
     this.startingSeat = const Value.absent(),
     this.isFinal = const Value.absent(),
+    this.seatColors = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        tournamentId = Value(tournamentId),
@@ -2089,6 +2136,7 @@ class MatchesCompanion extends UpdateCompanion<MatchData> {
     Expression<String>? summaryJson,
     Expression<int>? startingSeat,
     Expression<bool>? isFinal,
+    Expression<String>? seatColors,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -2106,6 +2154,7 @@ class MatchesCompanion extends UpdateCompanion<MatchData> {
       if (summaryJson != null) 'summary_json': summaryJson,
       if (startingSeat != null) 'starting_seat': startingSeat,
       if (isFinal != null) 'is_final': isFinal,
+      if (seatColors != null) 'seat_colors': seatColors,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2125,6 +2174,7 @@ class MatchesCompanion extends UpdateCompanion<MatchData> {
     Value<String?>? summaryJson,
     Value<int>? startingSeat,
     Value<bool>? isFinal,
+    Value<String?>? seatColors,
     Value<int>? rowid,
   }) {
     return MatchesCompanion(
@@ -2142,6 +2192,7 @@ class MatchesCompanion extends UpdateCompanion<MatchData> {
       summaryJson: summaryJson ?? this.summaryJson,
       startingSeat: startingSeat ?? this.startingSeat,
       isFinal: isFinal ?? this.isFinal,
+      seatColors: seatColors ?? this.seatColors,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2191,6 +2242,9 @@ class MatchesCompanion extends UpdateCompanion<MatchData> {
     if (isFinal.present) {
       map['is_final'] = Variable<bool>(isFinal.value);
     }
+    if (seatColors.present) {
+      map['seat_colors'] = Variable<String>(seatColors.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2214,6 +2268,7 @@ class MatchesCompanion extends UpdateCompanion<MatchData> {
           ..write('summaryJson: $summaryJson, ')
           ..write('startingSeat: $startingSeat, ')
           ..write('isFinal: $isFinal, ')
+          ..write('seatColors: $seatColors, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -4722,6 +4777,7 @@ typedef $$MatchesTableCreateCompanionBuilder =
       Value<String?> summaryJson,
       Value<int> startingSeat,
       Value<bool> isFinal,
+      Value<String?> seatColors,
       Value<int> rowid,
     });
 typedef $$MatchesTableUpdateCompanionBuilder =
@@ -4740,6 +4796,7 @@ typedef $$MatchesTableUpdateCompanionBuilder =
       Value<String?> summaryJson,
       Value<int> startingSeat,
       Value<bool> isFinal,
+      Value<String?> seatColors,
       Value<int> rowid,
     });
 
@@ -4874,6 +4931,11 @@ class $$MatchesTableFilterComposer
 
   ColumnFilters<bool> get isFinal => $composableBuilder(
     column: $table.isFinal,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get seatColors => $composableBuilder(
+    column: $table.seatColors,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5025,6 +5087,11 @@ class $$MatchesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get seatColors => $composableBuilder(
+    column: $table.seatColors,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$TournamentsTableOrderingComposer get tournamentId {
     final $$TournamentsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -5110,6 +5177,11 @@ class $$MatchesTableAnnotationComposer
 
   GeneratedColumn<bool> get isFinal =>
       $composableBuilder(column: $table.isFinal, builder: (column) => column);
+
+  GeneratedColumn<String> get seatColors => $composableBuilder(
+    column: $table.seatColors,
+    builder: (column) => column,
+  );
 
   $$TournamentsTableAnnotationComposer get tournamentId {
     final $$TournamentsTableAnnotationComposer composer = $composerBuilder(
@@ -5231,6 +5303,7 @@ class $$MatchesTableTableManager
                 Value<String?> summaryJson = const Value.absent(),
                 Value<int> startingSeat = const Value.absent(),
                 Value<bool> isFinal = const Value.absent(),
+                Value<String?> seatColors = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => MatchesCompanion(
                 id: id,
@@ -5247,6 +5320,7 @@ class $$MatchesTableTableManager
                 summaryJson: summaryJson,
                 startingSeat: startingSeat,
                 isFinal: isFinal,
+                seatColors: seatColors,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -5265,6 +5339,7 @@ class $$MatchesTableTableManager
                 Value<String?> summaryJson = const Value.absent(),
                 Value<int> startingSeat = const Value.absent(),
                 Value<bool> isFinal = const Value.absent(),
+                Value<String?> seatColors = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => MatchesCompanion.insert(
                 id: id,
@@ -5281,6 +5356,7 @@ class $$MatchesTableTableManager
                 summaryJson: summaryJson,
                 startingSeat: startingSeat,
                 isFinal: isFinal,
+                seatColors: seatColors,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

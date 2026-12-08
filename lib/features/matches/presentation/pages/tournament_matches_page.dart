@@ -262,8 +262,16 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
             seat: matchPlayer.seat,
             rank: matchPlayer.rank,
             points: matchPlayer.points,
-            color: seatColor(matchPlayer.seat, match.playersCount),
-            colorName: seatColorName(matchPlayer.seat, match.playersCount),
+            color: seatColor(
+              matchPlayer.seat,
+              match.playersCount,
+              match.seatColors,
+            ),
+            colorName: seatColorName(
+              matchPlayer.seat,
+              match.playersCount,
+              match.seatColors,
+            ),
           );
         }),
       );

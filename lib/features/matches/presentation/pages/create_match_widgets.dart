@@ -450,3 +450,87 @@ class FinalBanner extends StatelessWidget {
     );
   }
 }
+
+/// The colour pair of a 2-player match, as a small pill next to the
+/// seating step: the two seat colours (seat 1 first) and a swap arrow.
+/// One tap switches to the other pair; it takes no line of its own.
+class _ColorPairChip extends StatelessWidget {
+  final List<LudoPlayerColor> colors;
+  final VoidCallback onTap;
+
+  const _ColorPairChip({required this.colors, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final names = colors.map(boardColorName).join(' و');
+
+    Widget dot(LudoPlayerColor color) => Container(
+      width: 18,
+      height: 18,
+      decoration: BoxDecoration(
+        color: boardColor(color),
+        shape: BoxShape.circle,
+        border: Border.all(color: scheme.surface, width: 2),
+      ),
+    );
+
+    return Semantics(
+      button: true,
+      label: 'الألوان: $names، دوس عشان تبدّل',
+      excludeSemantics: true,
+      child: Tooltip(
+        message: 'بدّل ألوان اللاعبين',
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            key: const ValueKey('color-pair-chip'),
+            borderRadius: BorderRadius.circular(24),
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsetsDirectional.fromSTEB(6, 4, 8, 4),
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: scheme.outlineVariant),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    textDirection: TextDirection.ltr,
+                    children: [
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 220),
+                        transitionBuilder: (child, animation) =>
+                            ScaleTransition(scale: animation, child: child),
+                        child: SizedBox(
+                          key: ValueKey(colors.first),
+                          width: 30,
+                          height: 18,
+                          child: Stack(
+                            children: [
+                              Positioned(left: 0, child: dot(colors[0])),
+                              Positioned(right: 0, child: dot(colors[1])),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        Icons.swap_horiz_rounded,
+                        size: 18,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

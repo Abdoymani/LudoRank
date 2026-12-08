@@ -8,6 +8,7 @@ import 'package:ludo_rank/features/tournaments/domain/entities/tournament.dart';
 import 'package:ludo_rank/features/tournaments/domain/services/tournament_lifecycle_service.dart';
 import '../entities/match.dart';
 import '../entities/match_status.dart';
+import '../entities/seat_colors.dart';
 
 import '../repositories/match_repository.dart';
 
@@ -144,6 +145,15 @@ class CreateMatch {
       throw ArgumentError(
         'مقعد البداية ${match.startingSeat} غير صالح لهذه المباراة.',
       );
+    }
+
+    // Stored only when it differs from the default (null), and only a
+    // colour set this match may play.
+    final colors = SeatColors.decode(match.seatColors, match.playersCount);
+    if (colors == null ||
+        (match.seatColors != null &&
+            SeatColors.encode(colors, match.playersCount) == null)) {
+      throw ArgumentError('ألوان المقاعد "${match.seatColors}" غير صالحة.');
     }
   }
 

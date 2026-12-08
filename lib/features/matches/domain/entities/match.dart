@@ -3,7 +3,10 @@ import 'package:equatable/equatable.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/match_record.dart';
 import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
 
+import 'package:ludo_rank/features/ludo_game/domain/entities/ludo_player.dart';
+
 import 'match_status.dart';
+import 'seat_colors.dart';
 
 class Match extends Equatable {
   final String id;
@@ -37,7 +40,7 @@ class Match extends Equatable {
   /// Optional length limit (none by default).
   final MatchLimit limit;
 
-  /// The seat that plays the first turn (1 = green, the old fixed rule).
+  /// The seat that plays the first turn (1 = the old fixed rule).
   /// Chosen, or drawn at random, when the match is made and never changed
   /// afterwards.
   final int startingSeat;
@@ -45,6 +48,14 @@ class Match extends Equatable {
   /// The tournament's final (see [Matches.isFinal]): its points are not
   /// added to the standings and its winner is the champion.
   final bool isFinal;
+
+  /// The board colour of each seat, as stored (see [SeatColors]); null =
+  /// the default colours.
+  final String? seatColors;
+
+  /// The board colour [seat] plays in this match.
+  LudoPlayerColor colorOfSeat(int seat) =>
+      SeatColors.colorOf(seat, playersCount, seatColors);
 
   const Match({
     required this.id,
@@ -58,6 +69,7 @@ class Match extends Equatable {
     this.limit = MatchLimit.none,
     this.startingSeat = 1,
     this.isFinal = false,
+    this.seatColors,
   });
 
   Match copyWith({
@@ -72,6 +84,7 @@ class Match extends Equatable {
     MatchLimit? limit,
     int? startingSeat,
     bool? isFinal,
+    String? seatColors,
   }) {
     return Match(
       id: id ?? this.id,
@@ -85,6 +98,7 @@ class Match extends Equatable {
       limit: limit ?? this.limit,
       startingSeat: startingSeat ?? this.startingSeat,
       isFinal: isFinal ?? this.isFinal,
+      seatColors: seatColors ?? this.seatColors,
     );
   }
 
@@ -101,5 +115,6 @@ class Match extends Equatable {
     limit,
     startingSeat,
     isFinal,
+    seatColors,
   ];
 }
