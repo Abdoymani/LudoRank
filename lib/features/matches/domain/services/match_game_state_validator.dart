@@ -403,6 +403,9 @@ class MatchGameStateValidator {
       if (!withdrawnIds.add(playerId)) {
         _fail('withdrawnPlayerIds يحتوي على لاعب مكرر.');
       }
+      if (BotPlayers.isBot(playerId)) {
+        _fail('لاعب الكمبيوتر $playerId مسجل إنه انسحب.');
+      }
       if (finishedIds.contains(playerId)) {
         _fail('اللاعب $playerId مسجل إنه خلص وانسحب مع بعض.');
       }
@@ -450,6 +453,15 @@ class MatchGameStateValidator {
       }
     } else if (finishedIds.length >= needed) {
       _fail('عدد اللاعبين المنتهين يعني أن المباراة كان يجب أن تنتهي.');
+    } else {
+      // The match ends at once when the last person still in it withdraws
+      // and leaves only computer players. So an active match where every
+      // person withdrew (none finished) cannot exist.
+      final people = state.players.where((p) => !BotPlayers.isBot(p.playerId));
+      if (people.isNotEmpty &&
+          people.every((p) => withdrawnIds.contains(p.playerId))) {
+        _fail('كل اللاعبين البشر انسحبوا والمباراة لسه شغالة.');
+      }
     }
   }
 

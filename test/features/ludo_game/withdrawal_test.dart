@@ -299,6 +299,14 @@ void main() {
     expect(() => game.engine.withdraw('nobody'), throwsStateError);
   });
 
+  test('a computer player can never withdraw', () {
+    final game = _newGame(['a', 'bot-1', 'bot-2'], seed: 4);
+    expect(game.engine.canWithdraw('bot-1'), isFalse);
+    expect(() => game.engine.withdraw('bot-1'), throwsStateError);
+    expect(game.engine.state.withdrawnPlayerIds, isEmpty);
+    expect(game.engine.canWithdraw('a'), isTrue);
+  });
+
   test('snapshots without withdrawals keep their old shape', () {
     final game = _newGame(['a', 'b']);
     final json = LudoGameStateJsonCodec.encode(game.state);
@@ -359,6 +367,53 @@ void main() {
           withdrawnPlayerIds: [other, other],
         ),
       );
+    });
+
+    // Classic: at the start every token is at home, so only the
+    // withdrawal itself can make these states wrong (seat 1, a computer
+    // player, plays first).
+    _Game atStart(List<String> ids) => _newGame(ids, mode: GameMode.classic);
+
+    void expectRefusedFor(_Game game, LudoGameState state, String reason) {
+      expect(
+        () => const MatchGameStateValidator().validate(
+          match: game.match,
+          matchPlayers: game.matchPlayers,
+          state: state,
+        ),
+        throwsA(predicate((e) => e.toString().contains(reason))),
+      );
+    }
+
+    void expectValid(_Game game, LudoGameState state) {
+      const MatchGameStateValidator().validate(
+        match: game.match,
+        matchPlayers: game.matchPlayers,
+        state: state,
+      );
+    }
+
+    test('a computer player saved as withdrawn', () {
+      final game = atStart(['bot-1', 'a', 'bot-2']);
+      expectRefusedFor(
+        game,
+        game.state.copyWith(withdrawnPlayerIds: ['bot-2']),
+        'لاعب الكمبيوتر',
+      );
+    });
+
+    test('a running match where every person withdrew', () {
+      final game = atStart(['bot-1', 'a', 'bot-2']);
+      expectRefusedFor(
+        game,
+        game.state.copyWith(withdrawnPlayerIds: ['a']),
+        'كل اللاعبين البشر انسحبوا',
+      );
+    });
+
+    test('a running match where one of two people withdrew is fine', () {
+      final game = atStart(['bot-1', 'a', 'b']);
+      expectValid(game, game.state.copyWith(withdrawnPlayerIds: ['a']));
     });
 
     test('a withdrawn player with a token on the board', () {
