@@ -154,7 +154,8 @@ void main() {
       expect(t2.single.matchNumber, 1);
     });
 
-    test('deleting a match also deletes its players', () async {
+    test('a match with players cannot be deleted on its own: the foreign '
+        'keys keep its players from being left behind', () async {
       await db.matchDao.insertMatch(_match('m1', 't1'));
       await db
           .into(db.matchPlayers)
@@ -167,10 +168,12 @@ void main() {
             ),
           );
 
-      await db.matchDao.deleteMatch('m1');
-
-      expect(await db.select(db.matches).get(), isEmpty);
-      expect(await db.select(db.matchPlayers).get(), isEmpty);
+      await expectLater(
+        db.customStatement("DELETE FROM matches WHERE id = 'm1'"),
+        throwsA(anything),
+      );
+      expect(await db.select(db.matches).get(), hasLength(1));
+      expect(await db.select(db.matchPlayers).get(), hasLength(1));
     });
 
     test('deleting a tournament removes its matches and players', () async {

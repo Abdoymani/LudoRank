@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:ludo_rank/features/ludo_game/domain/models/match_record.dart';
+import 'package:ludo_rank/features/ludo_game/domain/rules/progress_ranking.dart'
+    as progress_ranking;
 
 /// The log of one finished match.
 class MatchSummary {
@@ -44,17 +46,14 @@ class MatchSummary {
   /// progress. [playerIds] is everyone in the match (needed for the
   /// second case: several players left unfinished).
   bool rankedByProgress(String playerId, Iterable<String> playerIds) {
-    final finished = finishedPlayerIds;
-    final withdrawn = withdrawnPlayerIds;
-    if (finished.contains(playerId) || withdrawn.contains(playerId)) {
-      return false;
-    }
-    if (endedByLimit) return true;
-    if (withdrawn.isEmpty) return false;
-    final unranked = playerIds.where(
-      (id) => !finished.contains(id) && !withdrawn.contains(id),
-    );
-    return unranked.length > 1;
+    return progress_ranking
+        .rankedByProgress(
+          playerIds: playerIds,
+          finished: finishedPlayerIds.toSet(),
+          withdrawn: withdrawnPlayerIds.toSet(),
+          endedByLimit: endedByLimit,
+        )
+        .contains(playerId);
   }
 
   /// The JSON stored in matches.summary_json (no tallies: those have

@@ -257,12 +257,17 @@ class TournamentManagementServiceImpl implements TournamentManagementService {
   /// Players who appear in at least one match that was not cancelled:
   /// they cannot be deleted.
   @override
-  Future<Set<String>> playersInAnyMatch() async {
+  Future<Set<String>> playersInAnyMatch() => _playersInAnyMatch();
+
+  /// [playersInAnyMatch], or only whether [only] is one of them.
+  Future<Set<String>> _playersInAnyMatch({String? only}) async {
     final rows = await _db
         .customSelect(
           'SELECT DISTINCT mp.player_id AS id FROM match_players mp '
           'JOIN matches m ON m.id = mp.match_id '
-          'WHERE ${countedMatchSql()}',
+          'WHERE ${countedMatchSql()}'
+          '${only == null ? '' : ' AND mp.player_id = ?'}',
+          variables: [if (only != null) Variable.withString(only)],
           readsFrom: {_db.matchPlayers, _db.matches},
         )
         .get();
@@ -272,18 +277,32 @@ class TournamentManagementServiceImpl implements TournamentManagementService {
   /// Players in the player list of a finished tournament: deleting them
   /// would change it, so they cannot be deleted (archive them instead).
   @override
-  Future<Set<String>> playersInFinishedTournaments() async {
+  Future<Set<String>> playersInFinishedTournaments() =>
+      _playersInFinishedTournaments();
+
+  /// [playersInFinishedTournaments], or only whether [only] is one of them.
+  Future<Set<String>> _playersInFinishedTournaments({String? only}) async {
     final rows = await _db
         .customSelect(
           'SELECT DISTINCT tp.player_id AS id FROM tournament_players tp '
           'JOIN tournaments t ON t.id = tp.tournament_id '
-          'WHERE t.status = ?',
-          variables: [Variable.withString(TournamentStatus.finished.dbValue)],
+          'WHERE t.status = ?'
+          '${only == null ? '' : ' AND tp.player_id = ?'}',
+          variables: [
+            Variable.withString(TournamentStatus.finished.dbValue),
+            if (only != null) Variable.withString(only),
+          ],
           readsFrom: {_db.tournamentPlayers, _db.tournaments},
         )
         .get();
     return {for (final row in rows) row.read<String>('id')};
   }
+
+  @override
+  Future<Set<String>> undeletablePlayers() async => {
+    ...await _playersInAnyMatch(),
+    ...await _playersInFinishedTournaments(),
+  };
 
   /// Deletes a player who never played a match that counts and is not in a
   /// finished tournament, and takes them out of every tournament they
@@ -295,13 +314,13 @@ class TournamentManagementServiceImpl implements TournamentManagementService {
   @override
   Future<void> deletePlayer(String playerId) {
     return _db.transaction(() async {
-      if ((await playersInAnyMatch()).contains(playerId)) {
+      if ((await _playersInAnyMatch(only: playerId)).isNotEmpty) {
         throw UserFacingError(
           'اللاعب ده ليه مباريات متسجلة، فمينفعش يتمسح عشان النتايج '
           'ما تبوظش. لو مش عايزه يظهر، أرشفه.',
         );
       }
-      if ((await playersInFinishedTournaments()).contains(playerId)) {
+      if ((await _playersInFinishedTournaments(only: playerId)).isNotEmpty) {
         throw UserFacingError(
           'اللاعب ده في بطولة خلصت، ومسحه هيغيّرها. لو مش عايزه يظهر، '
           'أرشفه.',
