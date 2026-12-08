@@ -50,11 +50,20 @@ flutter build apk --release --split-per-abi   # APK لكل معالج في build
 flutter build appbundle --release            # AAB لو هيترفع على المتجر
 ```
 
-- **التوقيع:** لو فيه `android/key.properties` (مش في الريبو) النسخة بتتوقّع بالمفتاح الحقيقي، وإلا بمفتاح debug مع تحذير. الـ CI على `iso-abdo/LudoRank` بس اللي عنده المفتاح، فأي APK هيتوزع ييجي من هناك.
+- **التوقيع:** لو فيه `android/key.properties` (مش في الريبو) النسخة بتتوقّع بالمفتاح الحقيقي، وإلا بمفتاح debug، و`flutter build` بيطبع تحذير "WARNING: android/key.properties is missing". النسخة دي للتجربة بس. الـ CI على `iso-abdo/LudoRank` بس اللي عنده المفتاح، فأي APK هيتوزع ييجي من هناك.
 - **رقم النسخة:** الـ CI بيبني بـ `--build-number=${{ github.run_number }}`. النسخة المبنية على جهازك رقمها 1، فما تتسطبش فوق نسخة من الـ CI.
 
 > ⚠️ **لو عندك بيانات قديمة على الموبايل:** نزّل الـ APK الجديد **فوق** القديم من غير ما تمسحه، عشان تتأكد إن الـ migration بتنقل البيانات صح.
 > لو البيانات مهمة، جرّب الأول على موبايل تاني أو على نسخة منها.
+
+### تغيير أيقونة التطبيق
+
+أيقونات Android المتسجلة في الريبو WebP (`android/app/src/main/res/drawable-*/ic_launcher_foreground.webp`). مولّد الأيقونات (`flutter_launcher_icons` في `pubspec.yaml`) بيكتب PNG، فلو اشتغل والـ WebP موجودة الـ build بيفشل بـ "Duplicate resources". عشان تغيّرها:
+
+1. حط الصور الجديدة مكان `assets/icons/LudoRank_icon_1024_optimized.png` و`assets/icons/app_icon_foreground.png`.
+2. `dart run flutter_launcher_icons`
+3. حوّل كل `ic_launcher_foreground.png` جديد في `drawable-*` لـ WebP وامسح الـ PNG، مثلًا: `for f in android/app/src/main/res/drawable-*/ic_launcher_foreground.png; do cwebp -q 90 "$f" -o "${f%.png}.webp" && rm "$f"; done`. (أو امسح ملفات الـ WebP القديمة بدل كده، وتسيب الـ PNG.)
+4. `flutter build apk --release` لازم يعدّي، وبص على الأيقونة على موبايل.
 
 ## 3. قايمة التجربة اليدوية
 
