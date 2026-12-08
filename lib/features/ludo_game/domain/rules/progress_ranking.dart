@@ -3,6 +3,8 @@
 /// its length limit, or when the last person withdrew and left several
 /// computer players (who are then ranked by progress). Empty otherwise.
 ///
+/// [playerIds] is everyone in the match.
+///
 /// The one place this rule is written: the result screen and the match log
 /// both ask it. ([LudoGameEngine.getResult] does the ranking itself.)
 Set<String> rankedByProgress({
