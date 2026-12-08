@@ -27,9 +27,10 @@ enum GameMode {
     id: 'hunter',
     name: 'الصياد',
     description:
-        'أكلة تفتح قفل البيت وأكلتين تفتح قفل النهاية، '
-        'ولو اتاكلت يتقفل قفل تاني.',
+        'أكلتين تفتح البيت، ولازم قطعتين يوصلوا. '
+        'لو اتاكلت مش بتخسر أكلاتك.',
     rules: GameRules.hunter,
+    legacyRules: [GameRules.hunterV1],
   );
 
   const GameMode({
@@ -37,6 +38,7 @@ enum GameMode {
     required this.name,
     required this.description,
     required this.rules,
+    this.legacyRules = const [],
   });
 
   final String id;
@@ -49,6 +51,15 @@ enum GameMode {
 
   final GameRules rules;
 
+  /// Earlier presets of this mode. A match saved while one of them was the
+  /// preset keeps playing by it until it ends.
+  final List<GameRules> legacyRules;
+
+  /// Whether a match of this mode may be played by [other]: the current
+  /// preset or one of the [legacyRules].
+  bool acceptsRules(GameRules other) =>
+      other == rules || legacyRules.contains(other);
+
   static const GameMode defaultMode = GameMode.fast;
 
   /// null for an id this app version does not know.
@@ -59,10 +70,11 @@ enum GameMode {
     return null;
   }
 
-  /// The mode whose preset equals [rules], or null for custom rules.
+  /// The mode whose preset (current or legacy) equals [rules], or null for
+  /// custom rules.
   static GameMode? forRules(GameRules rules) {
     for (final mode in values) {
-      if (mode.rules == rules) return mode;
+      if (mode.acceptsRules(rules)) return mode;
     }
     return null;
   }

@@ -81,7 +81,9 @@ void main() {
           hero: botPolicy(),
           villain: randomPolicy,
           mode: mode,
-          games: 60,
+          // Enough games that Classic (about 93% over 400 games, the
+          // most luck-bound mode) never fails on sampling noise.
+          games: 120,
           seed: 700,
         );
         expect(vsGreedy, greaterThan(0.62), reason: 'heads-up vs greedy');

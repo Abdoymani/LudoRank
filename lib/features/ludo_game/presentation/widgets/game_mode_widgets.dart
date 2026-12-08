@@ -337,13 +337,17 @@ extension GameModeLook on GameMode {
       switch (r.capturesToOpenHomeLane) {
         0 => 'البيت مفتوح',
         1 => 'أكلة تفتح البيت',
+        2 => 'أكلتين تفتح البيت',
         final n => '$n أكلات تفتح البيت',
       },
       if (r.capturesToFinish > 0)
         r.capturesToFinish == 2
             ? 'أكلتين تفتح النهاية'
             : '${r.capturesToFinish} أكلات تفتح النهاية',
-      if (r.loseCaptureWhenCaptured) 'لو اتاكلت يتقفل قفل',
+      if (r.loseCaptureWhenCaptured)
+        'لو اتاكلت يتقفل قفل'
+      else if (r.capturesToOpenHomeLane > 1)
+        'لو اتاكلت مش بتخسر أكلاتك',
       switch (r.tokensToFinish) {
         1 => 'أول قطعة توصل تكسب',
         2 => 'قطعتين لازم يوصلوا',

@@ -130,7 +130,7 @@ class MatchGameStateValidator {
     if (mode == null) {
       _fail('نمط المباراة غير معروف.');
     }
-    if (state.rules != mode.rules) {
+    if (!mode.acceptsRules(state.rules)) {
       _fail('قواعد Snapshot لا تطابق نمط المباراة.');
     }
 
@@ -508,11 +508,12 @@ class MatchGameStateValidator {
       _fail('sixRollCount لا يطابق عدد مرات ظهور الرقم 6 في سجل الرميات.');
     }
 
-    // A third six cancels the turn and moves to the next player.
-    // Such a turn is not a stable active-turn snapshot.
-    if (turn.sixRollCount >= 3) {
-      _fail('الدور يحتوي على ثلاث رميات 6 أو أكثر.');
-    }
+    // No "three sixes" check here: the rule is judged when a die is
+    // rolled (the unused rolls then end in three sixes), and a cancelled
+    // turn is never saved because it passes to the next player at once.
+    // A stable turn may hold three or more sixes: sixes already played do
+    // not count, and playing a non-six can leave sixes from different
+    // rolls side by side in the hand (6,3,6,6 -> play the 3 -> 6,6,6).
 
     if (turn.phase == TurnPhase.playing && turn.availableRolls.isEmpty) {
       _fail('مرحلة playing تتطلب وجود رمية متاحة واحدة على الأقل.');

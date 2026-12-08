@@ -502,6 +502,19 @@ class _MatchBoardPainter extends CustomPainter {
 
       if (!rules.homeLaneOpen(captures)) {
         _paintLock(canvas, side, cell, color, path.homePath.first);
+        // Hunter: one dot per capture the lock needs, filled for each
+        // capture made, so the players see how far they are.
+        if (rules.capturesToOpenHomeLane > 1) {
+          _paintCapturePips(
+            canvas,
+            side,
+            cell,
+            color,
+            path.homePath.first,
+            made: captures,
+            needed: rules.capturesToOpenHomeLane,
+          );
+        }
       }
 
       if (!rules.finishOpen(captures)) {
@@ -575,6 +588,37 @@ class _MatchBoardPainter extends CustomPainter {
       cell * .022,
       Paint()..color = darkTone,
     );
+  }
+
+  /// A row of [needed] small dots under a lock, the first [made] filled.
+  void _paintCapturePips(
+    Canvas canvas,
+    double side,
+    double cell,
+    LudoPlayerColor color,
+    Position cellPosition, {
+    required int made,
+    required int needed,
+  }) {
+    final center = geometry.cellCenter(cellPosition, side);
+    final darkTone = Color.lerp(matchUiColorFor(color), Colors.black, .44)!;
+    final radius = cell * .065;
+    final gap = cell * .19;
+    final y = center.dy + cell * .40;
+    final firstX = center.dx - gap * (needed - 1) / 2;
+    final stroke = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = math.max(.8, cell * .03).toDouble()
+      ..color = darkTone;
+    for (var i = 0; i < needed; i++) {
+      final dot = Offset(firstX + gap * i, y);
+      canvas.drawCircle(
+        dot,
+        radius,
+        Paint()..color = i < made ? darkTone : const Color(0xFFFFF8E8),
+      );
+      canvas.drawCircle(dot, radius, stroke);
+    }
   }
 
   void _paintStar(Canvas canvas, Offset center, double radius) {

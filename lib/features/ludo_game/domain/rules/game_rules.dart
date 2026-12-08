@@ -9,7 +9,8 @@ import 'package:equatable/equatable.dart';
 /// the rules it started with, even if a mode's preset changes later.
 ///
 /// What is NOT here (the same in every mode): exit on 6, a 6 gives another
-/// roll, three 6s cancel the turn, exact finish, blocks, safe cells, the
+/// roll, three 6s in a row among the unused rolls cancel the turn, exact
+/// finish, blocks, safe cells, the
 /// capture bonus roll, and the match ends when all players but one finish.
 class GameRules extends Equatable {
   /// Tokens that start on the starting cell (the rest start at home).
@@ -73,9 +74,22 @@ class GameRules extends Equatable {
     bonusRollOnTokenHome: false,
   );
 
-  /// Hunter: one capture opens the home lane, a second opens the finish;
-  /// each time you are captured one lock closes again.
+  /// Hunter: the home lane opens after two captures and stays open (being
+  /// captured takes nothing away); two tokens must reach the finish.
   static const GameRules hunter = GameRules(
+    startTokensOut: 1,
+    capturesToOpenHomeLane: 2,
+    capturesToFinish: 0,
+    loseCaptureWhenCaptured: false,
+    tokensToFinish: 2,
+    bonusRollOnTokenHome: false,
+  );
+
+  /// Hunter before 2026-12-08: one capture opened the home lane, a second
+  /// opened the finish, being captured closed one lock again, and the
+  /// first token home won. Matches started under these rules keep them
+  /// until they end (see GameMode.legacyRules).
+  static const GameRules hunterV1 = GameRules(
     startTokensOut: 1,
     capturesToOpenHomeLane: 1,
     capturesToFinish: 2,
@@ -89,8 +103,9 @@ class GameRules extends Equatable {
   static const int maxCapturesToUnlock = 2;
 
   /// The capture count is kept between 0 and this value: captures above it
-  /// open nothing more, so they are not stored (Hunter: being captured once
-  /// always closes the upper lock).
+  /// open nothing more, so they are not stored (with
+  /// [loseCaptureWhenCaptured], being captured once always closes the
+  /// upper lock).
   int get captureCap => math.max(capturesToOpenHomeLane, capturesToFinish);
 
   /// Whether the player's tokens may enter the home lane.
@@ -101,6 +116,13 @@ class GameRules extends Equatable {
 
   /// Whether this mode draws a lock on the finish cell.
   bool get hasFinishLock => capturesToFinish > 0;
+
+  /// Whether the captures toward the locks are part of the game itself
+  /// (Hunter), not just Fast's single capture that opens the home: then
+  /// opening a lock is logged, the board shows how many captures are
+  /// still missing, and a match ended by its limit ranks by them.
+  bool get capturesMatter =>
+      loseCaptureWhenCaptured || capturesToOpenHomeLane > 1 || hasFinishLock;
 
   /// [count] kept inside 0..[captureCap].
   int clampCaptures(int count) => count.clamp(0, captureCap);
