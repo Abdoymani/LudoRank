@@ -20,7 +20,7 @@ class SeatOrderResult {
 ///
 /// Who starts takes no room of its own: tapping a seat moves the "starts"
 /// badge to it, and the small "عشوائي" button spins the badge round the
-/// seats and stops on one at random. Seat 1 (green) starts by default.
+/// seats and stops on one at random. Seat 1 starts by default.
 ///
 /// With [redraw] (seat draw on), the order can be drawn again; the
 /// starting seat stays where it is.
@@ -33,12 +33,16 @@ class SeatOrderDialog extends StatefulWidget {
   /// pass a seeded one.
   final Random? random;
 
+  /// The match's seat colours as stored (see SeatColors); null = default.
+  final String? seatColors;
+
   const SeatOrderDialog({
     super.key,
     required this.initialOrder,
     required this.playerName,
     this.redraw,
     this.random,
+    this.seatColors,
   });
 
   @override
@@ -180,6 +184,7 @@ class _SeatOrderDialogState extends State<SeatOrderDialog>
                 key: ValueKey('seat-row-${i + 1}'),
                 seat: i + 1,
                 playersCount: playersCount,
+                seatColors: widget.seatColors,
                 name: widget.playerName(_order[i]),
                 reveal: _rowAnimation(i),
                 starts: _startingSeat == i + 1,
@@ -234,6 +239,7 @@ class _SeatOrderDialogState extends State<SeatOrderDialog>
 class _SeatRow extends StatelessWidget {
   final int seat;
   final int playersCount;
+  final String? seatColors;
   final String name;
   final bool starts;
   final bool drawn;
@@ -245,6 +251,7 @@ class _SeatRow extends StatelessWidget {
     super.key,
     required this.seat,
     required this.playersCount,
+    required this.seatColors,
     required this.name,
     required this.reveal,
     required this.starts,
@@ -254,7 +261,7 @@ class _SeatRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = seatColor(seat, playersCount);
+    final color = seatColor(seat, playersCount, seatColors);
     final theme = Theme.of(context);
     final radius = BorderRadius.circular(12);
 
@@ -307,10 +314,10 @@ class _SeatRow extends StatelessWidget {
                           textAlign: TextAlign.left,
                         ),
                         Text(
-                          seatColorName(seat, playersCount),
+                          seatColorName(seat, playersCount, seatColors),
                           style: theme.textTheme.bodySmall,
                           textDirection: textDirectionOf(
-                            seatColorName(seat, playersCount),
+                            seatColorName(seat, playersCount, seatColors),
                           ),
                           textAlign: TextAlign.left,
                         ),

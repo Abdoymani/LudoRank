@@ -56,12 +56,17 @@ class Matches extends Table {
   TextColumn get summaryJson => text().nullable()();
 
   /// The seat that plays first (schema 10). Older matches all started
-  /// with seat 1 (green), which is the default.
+  /// with seat 1, which is the default.
   IntColumn get startingSeat => integer().withDefault(const Constant(1))();
 
   /// The tournament's final, played by its top players at the end. Its
   /// points do not count in the standings; its winner is the champion.
   BoolColumn get isFinal => boolean().withDefault(const Constant(false))();
+
+  /// The board colour of each seat in seat order, by LudoPlayerColor name
+  /// ("yellow,red"), schema 13. Null = the default colours (2 players:
+  /// green and blue; 3 or 4: green, yellow, blue, red). See SeatColors.
+  TextColumn get seatColors => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};

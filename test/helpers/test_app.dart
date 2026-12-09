@@ -48,7 +48,12 @@ class TestApp {
   }
 
   /// Pumps the app at [location] with a phone-sized screen.
-  Future<void> pump(WidgetTester tester, {String location = AppRoutes.home}) {
+  /// [theme] is the app's look when a test checks it (default: Flutter's).
+  Future<void> pump(
+    WidgetTester tester, {
+    String location = AppRoutes.home,
+    ThemeData? theme,
+  }) {
     tester.view.physicalSize = const Size(1080, 2340);
     tester.view.devicePixelRatio = 2.75;
     addTearDown(tester.view.reset);
@@ -59,7 +64,7 @@ class TestApp {
     return tester.pumpWidget(
       MultiProvider(
         providers: AppProviders.providers,
-        child: MaterialApp.router(routerConfig: router),
+        child: MaterialApp.router(routerConfig: router, theme: theme),
       ),
     );
   }

@@ -146,11 +146,11 @@ class _ModeCheckCard extends StatelessWidget {
                       textAlign: TextAlign.left,
                     ),
                     Text(
-                      mode.description,
+                      mode.summary,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall,
-                      textDirection: textDirectionOf(mode.description),
+                      textDirection: textDirectionOf(mode.summary),
                       textAlign: TextAlign.left,
                     ),
                   ],
@@ -279,9 +279,9 @@ class _ModeOptionCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      mode.description,
+                      mode.summary,
                       style: theme.textTheme.bodySmall,
-                      textDirection: textDirectionOf(mode.description),
+                      textDirection: textDirectionOf(mode.summary),
                       textAlign: TextAlign.left,
                     ),
                   ],
@@ -337,13 +337,17 @@ extension GameModeLook on GameMode {
       switch (r.capturesToOpenHomeLane) {
         0 => 'البيت مفتوح',
         1 => 'أكلة تفتح البيت',
+        2 => 'أكلتين تفتح البيت',
         final n => '$n أكلات تفتح البيت',
       },
       if (r.capturesToFinish > 0)
         r.capturesToFinish == 2
             ? 'أكلتين تفتح النهاية'
             : '${r.capturesToFinish} أكلات تفتح النهاية',
-      if (r.loseCaptureWhenCaptured) 'لو اتاكلت يتقفل قفل',
+      if (r.loseCaptureWhenCaptured)
+        'لو اتاكلت يتقفل قفل'
+      else if (r.capturesToOpenHomeLane > 1)
+        'لو اتاكلت مش بتخسر أكلاتك',
       switch (r.tokensToFinish) {
         1 => 'أول قطعة توصل تكسب',
         2 => 'قطعتين لازم يوصلوا',
@@ -379,7 +383,10 @@ class GameModeIcon extends StatelessWidget {
 class GameModeLabel extends StatelessWidget {
   final GameMode? mode;
 
-  const GameModeLabel({super.key, required this.mode});
+  /// Shows "(القديم)": the match keeps the mode's older rules.
+  final bool legacy;
+
+  const GameModeLabel({super.key, required this.mode, this.legacy = false});
 
   @override
   Widget build(BuildContext context) {
@@ -418,7 +425,7 @@ class GameModeLabel extends StatelessWidget {
           Icon(mode.icon, size: 14, color: mode.color),
           const SizedBox(width: 4),
           Text(
-            mode.name,
+            legacy ? '${mode.name} (القديم)' : mode.name,
             style: theme.textTheme.labelSmall?.copyWith(
               color: textColor,
               fontWeight: FontWeight.w700,

@@ -213,21 +213,25 @@ void main() {
     });
   });
 
-  group('Three sixes rule (intentional, confirmed by the owner)', () {
-    // A capture does NOT reset the sixes counter. If the capture bonus roll
-    // is the third 6 of the turn, the whole turn is cancelled.
-    test('a bonus 6 after a capture that is the third six ends the turn', () {
+  group('Three sixes rule (owner decision 2026-12-08)', () {
+    // The turn is cancelled when, right after a roll, the unused rolls end
+    // in three sixes. A six already played (in a capture or any move) is
+    // out of the hand and no longer counts.
+
+    /// a: token 0 on step 20, token 1 on step [attackerStep]; b's token
+    /// on green's step 14, so token 1 captures with 14 - attackerStep.
+    LudoGameEngine setup({int attackerStep = 10}) {
       final green = LudoPaths.green;
       final yellow = LudoPaths.yellow;
       final victimCell = green.positionAt(step: 14, useHomeLane: false);
       final yellowStep = yellow.mainLoopPath.indexOf(victimCell);
 
-      final engine = LudoGameEngine(
+      return LudoGameEngine(
         initialState: LudoGameState.initial(
           players: [
             _player('a', 1, LudoPlayerColor.green, [
               _onMainLoop(green, 'a', 0, 20),
-              _onMainLoop(green, 'a', 1, 10),
+              _onMainLoop(green, 'a', 1, attackerStep),
               _token('a', 2),
               _token('a', 3),
             ]),
@@ -246,10 +250,76 @@ void main() {
           ],
         ),
       )..startGame();
+    }
 
-      engine.registerDiceRoll(value: 6, sequence: 1);
-      engine.registerDiceRoll(value: 6, sequence: 2);
-      engine.registerDiceRoll(value: 4, sequence: 3);
+    void roll(LudoGameEngine engine, List<int> values) {
+      for (final value in values) {
+        engine.registerDiceRoll(
+          value: value,
+          sequence: engine.state.turnState.rolls.length + 1,
+        );
+      }
+    }
+
+    List<int> hand(LudoGameEngine engine) =>
+        engine.state.turnState.availableRolls.values;
+
+    test('6,6,3, capture with a 6, bonus 6,6,3: play on with 6,3,6,6,3', () {
+      final engine = setup(attackerStep: 8);
+      roll(engine, [6, 6, 3]);
+      engine.executeMove(
+        const MoveToken(tokenId: 'a-token-1', steps: 6, rollSequence: 1),
+      );
+      expect(engine.state.players[0].captureCount, 1);
+
+      roll(engine, [6, 6, 3]);
+
+      expect(engine.currentPlayer.playerId, 'a');
+      expect(engine.state.turnState.phase, TurnPhase.playing);
+      expect(hand(engine), [6, 3, 6, 6, 3]);
+
+      // Playing the first 3 puts sixes of different rolls side by side
+      // (6,6,6,3): that is not three sixes in a row, the turn goes on.
+      engine.executeMove(
+        const MoveToken(tokenId: 'a-token-0', steps: 3, rollSequence: 3),
+      );
+      expect(engine.currentPlayer.playerId, 'a');
+      expect(hand(engine), [6, 6, 6, 3]);
+    });
+
+    test('holding 6,3 after the capture, bonus 6,6,6 cancels the turn', () {
+      final engine = setup(attackerStep: 8);
+      roll(engine, [6, 6, 3]);
+      engine.executeMove(
+        const MoveToken(tokenId: 'a-token-1', steps: 6, rollSequence: 1),
+      );
+
+      roll(engine, [6, 6]);
+      expect(engine.currentPlayer.playerId, 'a');
+      roll(engine, [6]);
+
+      expect(engine.currentPlayer.playerId, 'b');
+      expect(hand(engine), isEmpty);
+      // The capture stays.
+      expect(engine.state.players[0].tokens[1].positionInPath, 14);
+    });
+
+    test('capture with the only 6, bonus 6,6,3: play on', () {
+      final engine = setup(attackerStep: 8);
+      roll(engine, [6, 2]);
+      engine.executeMove(
+        const MoveToken(tokenId: 'a-token-1', steps: 6, rollSequence: 1),
+      );
+
+      roll(engine, [6, 6, 3]);
+
+      expect(engine.currentPlayer.playerId, 'a');
+      expect(hand(engine), [2, 6, 6, 3]);
+    });
+
+    test('capture with the 4 while holding 6,6: a bonus 6 cancels', () {
+      final engine = setup();
+      roll(engine, [6, 6, 4]);
       expect(engine.state.turnState.sixRollCount, 2);
 
       engine.executeMove(
@@ -259,12 +329,18 @@ void main() {
       expect(engine.state.turnState.phase, TurnPhase.rolling);
       expect(engine.currentPlayer.playerId, 'a');
 
-      // Bonus roll is the third six of the turn.
-      engine.registerDiceRoll(value: 6, sequence: 4);
+      // Hand 6,6 + bonus 6: three unplayed sixes in a row.
+      roll(engine, [6]);
 
       expect(engine.currentPlayer.playerId, 'b');
       expect(engine.state.turnState.sixRollCount, 0);
-      expect(engine.state.turnState.availableRolls.rolls, isEmpty);
+      expect(hand(engine), isEmpty);
+    });
+
+    test('6,6,6 at the start of a turn cancels it', () {
+      final engine = setup();
+      roll(engine, [6, 6, 6]);
+      expect(engine.currentPlayer.playerId, 'b');
     });
   });
 }

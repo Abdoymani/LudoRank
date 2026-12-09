@@ -246,7 +246,9 @@ void main() {
       expect(() => validate(state), throwsStateError);
     });
 
-    test('rejects a third six in an active turn', () {
+    test('accepts a third six in the turn when earlier sixes were played', () {
+      // 6,4 played (one a capture), bonus 6,2 played (a capture again),
+      // bonus 6: only one six is in the hand, so the turn goes on.
       final state = _state(
         phase: TurnPhase.rolling,
         rolls: const [
@@ -256,7 +258,28 @@ void main() {
           DiceRoll(value: 2, sequence: 4),
           DiceRoll(value: 6, sequence: 5),
         ],
-        availableRolls: const [],
+        availableRolls: const [DiceRoll(value: 6, sequence: 5)],
+        sixRollCount: 3,
+      );
+
+      expect(() => validate(state), returnsNormally);
+    });
+
+    test('rejects a turn still rolling with three sixes in the hand', () {
+      // The third six cancels the turn the moment it is rolled, so this
+      // can only come from a damaged save.
+      final state = _state(
+        phase: TurnPhase.rolling,
+        rolls: const [
+          DiceRoll(value: 6, sequence: 1),
+          DiceRoll(value: 6, sequence: 2),
+          DiceRoll(value: 6, sequence: 3),
+        ],
+        availableRolls: const [
+          DiceRoll(value: 6, sequence: 1),
+          DiceRoll(value: 6, sequence: 2),
+          DiceRoll(value: 6, sequence: 3),
+        ],
         sixRollCount: 3,
       );
 

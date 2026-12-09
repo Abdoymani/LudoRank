@@ -14,6 +14,8 @@ class AppSettings {
   static const String lastBackupAtKey = 'last_backup_at';
   static const String backupReminderSnoozedUntilKey =
       'backup_reminder_snoozed_until';
+  static const String twoPlayerColorPairKey = 'two_player_color_pair';
+  static const String threePlayerColorSetKey = 'three_player_color_set';
 
   final SharedPreferences _prefs;
 
@@ -67,6 +69,20 @@ class AppSettings {
         backupReminderSnoozedUntilKey,
         value.toUtc().toIso8601String(),
       );
+
+  /// The colour pair the last 2-player match was made with (an index of
+  /// SeatColors.twoPlayerPairs), 0 (green and blue) by default.
+  int get twoPlayerColorPair => _prefs.getInt(twoPlayerColorPairKey) ?? 0;
+
+  Future<void> setTwoPlayerColorPair(int value) =>
+      _prefs.setInt(twoPlayerColorPairKey, value);
+
+  /// The colours the last 3-player match was made with (an index of
+  /// SeatColors.threePlayerSets), 0 (red sits out) by default.
+  int get threePlayerColorSet => _prefs.getInt(threePlayerColorSetKey) ?? 0;
+
+  Future<void> setThreePlayerColorSet(int value) =>
+      _prefs.setInt(threePlayerColorSetKey, value);
 
   DateTime? _readDate(String key) {
     final value = _prefs.getString(key);

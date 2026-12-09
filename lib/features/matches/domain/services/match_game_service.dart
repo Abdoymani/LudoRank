@@ -15,6 +15,7 @@ import 'package:ludo_rank/features/players/domain/bot_players.dart';
 
 import '../entities/match.dart';
 import '../entities/match_status.dart';
+import '../entities/seat_colors.dart';
 import '../repositories/match_game_state_repository.dart';
 import '../repositories/match_record_repository.dart';
 import '../repositories/match_repository.dart';
@@ -108,10 +109,16 @@ class MatchGameService {
       playerNames: playerNames,
     );
 
+    if (SeatColors.decode(match.seatColors, match.playersCount) == null) {
+      throw StateError(
+        'ألوان المقاعد "${match.seatColors}" غير معروفة في النسخة دي من التطبيق.',
+      );
+    }
+
     final ludoPlayers = _buildLudoPlayers(
+      match: match,
       matchPlayers: matchPlayers,
       playerNames: playerNames,
-      playersCount: match.playersCount,
     );
 
     final gameMode = match.gameMode;
@@ -386,9 +393,9 @@ class MatchGameService {
   }
 
   List<LudoPlayer> _buildLudoPlayers({
+    required Match match,
     required List<MatchPlayer> matchPlayers,
     required Map<String, String> playerNames,
-    required int playersCount,
   }) {
     final sortedPlayers = [...matchPlayers]
       ..sort((a, b) => a.seat.compareTo(b.seat));
@@ -399,7 +406,7 @@ class MatchGameService {
             id: 'ludo-${matchPlayer.playerId}',
             playerId: matchPlayer.playerId,
             name: playerNames[matchPlayer.playerId]!,
-            color: _colorForSeat(matchPlayer.seat, playersCount: playersCount),
+            color: match.colorOfSeat(matchPlayer.seat),
             seat: matchPlayer.seat,
             tokens: _createInitialTokens(playerId: matchPlayer.playerId),
           ),
@@ -420,42 +427,6 @@ class MatchGameService {
       ),
       growable: false,
     );
-  }
-
-  LudoPlayerColor _colorForSeat(int seat, {required int playersCount}) {
-    // في مباراة لاعبين، نضعهما في زاويتين متقابلتين.
-    if (playersCount == 2) {
-      switch (seat) {
-        case 1:
-          return LudoPlayerColor.green;
-
-        case 2:
-          return LudoPlayerColor.blue;
-
-        default:
-          throw ArgumentError(
-            'Seat يجب أن يكون 1 أو 2 في مباراة اللاعبين الاثنين.',
-          );
-      }
-    }
-
-    // التوزيع الأصلي لمباريات 3 و4 لاعبين.
-    switch (seat) {
-      case 1:
-        return LudoPlayerColor.green;
-
-      case 2:
-        return LudoPlayerColor.yellow;
-
-      case 3:
-        return LudoPlayerColor.blue;
-
-      case 4:
-        return LudoPlayerColor.red;
-
-      default:
-        throw ArgumentError('Seat يجب أن يكون بين 1 و 4.');
-    }
   }
 
   void _validateMatchPlayers({

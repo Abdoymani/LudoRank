@@ -2,6 +2,7 @@ import 'package:ludo_rank/core/ui/keep_screen_on.dart';
 import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 import 'package:ludo_rank/core/errors/user_message.dart';
 import 'package:flutter/material.dart';
+import 'package:ludo_rank/shared/widgets/app_backdrop.dart';
 import 'package:ludo_rank/features/matches/presentation/widgets/cancel_match_dialog.dart';
 import 'package:ludo_rank/features/matches/presentation/widgets/by_progress_badge.dart';
 import 'package:provider/provider.dart';
@@ -323,24 +324,27 @@ class _MatchGamePageState extends State<MatchGamePage> {
                   ),
                 ),
               ),
-              body: SafeArea(
-                top: false,
-                child: Stack(
-                  children: <Widget>[
-                    _LiveMatchLayout(
-                      onTokenTap: _onTokenTap,
-                      onMove: _executeMove,
-                    ),
-                    const _LimitLayer(),
-                    const _RollNoticeLayer(),
-                    const _ErrorLayer(),
-                    _ResultLayer(
-                      playerNames: widget.playerNames,
-                      onClose: () => Navigator.pop(context, true),
-                      onRematch: () =>
-                          Navigator.pop(context, MatchGamePage.rematch),
-                    ),
-                  ],
+              // The chosen background pattern, like every other page.
+              body: AppBackdrop(
+                child: SafeArea(
+                  top: false,
+                  child: Stack(
+                    children: <Widget>[
+                      _LiveMatchLayout(
+                        onTokenTap: _onTokenTap,
+                        onMove: _executeMove,
+                      ),
+                      const _LimitLayer(),
+                      const _RollNoticeLayer(),
+                      const _ErrorLayer(),
+                      _ResultLayer(
+                        playerNames: widget.playerNames,
+                        onClose: () => Navigator.pop(context, true),
+                        onRematch: () =>
+                            Navigator.pop(context, MatchGamePage.rematch),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -414,7 +418,12 @@ class _MatchTitle extends StatelessWidget {
           ),
           if (mode != null) ...[
             const SizedBox(width: 8),
-            GameModeLabel(key: const ValueKey('match-mode-label'), mode: mode),
+            GameModeLabel(
+              key: const ValueKey('match-mode-label'),
+              mode: mode,
+              // A match saved under the mode's older rules (old Hunter).
+              legacy: rules != mode.rules,
+            ),
           ],
         ],
       ),
@@ -713,6 +722,10 @@ class _LiveMatchLayout extends StatelessWidget {
         // A small space between the cards and the board.
         final rowGap = shortScreen ? 8.0 : 12.0;
         final sidePadding = constraints.maxWidth < 360 ? 8.0 : 12.0;
+        // The board reaches closer to the screen edges than the cards
+        // (6dp, 4 on a small phone): a 412dp phone gets a 400dp board.
+        // Everything on it is sized from its cells, so it all grows too.
+        final boardPadding = constraints.maxWidth < 360 ? 4.0 : 6.0;
 
         final topHasPlayers = MatchSeatLayout.topRow.any(plays);
         final bottomHasPlayers = MatchSeatLayout.bottomRow.any(plays);
@@ -722,13 +735,17 @@ class _LiveMatchLayout extends StatelessWidget {
         // and any spare height goes above and below the whole group.
         const verticalPadding = 5.0;
         final width = math.min(constraints.maxWidth, 560.0) - sidePadding * 2;
+        final boardWidth = math.min(
+          constraints.maxWidth - boardPadding * 2,
+          560.0,
+        );
         final rowsHeight =
             (topHasPlayers ? heights.active + rowGap : 0) +
             (bottomHasPlayers ? heights.active + rowGap : 0);
         final boardSide = math.max(
           0.0,
           math.min(
-            width,
+            boardWidth,
             constraints.maxHeight - verticalPadding * 2 - rowsHeight,
           ),
         );

@@ -13,6 +13,19 @@ class AvailableRolls extends Equatable {
 
   int get count => rolls.length;
 
+  /// How many sixes the unused rolls end with, in roll order. Checked
+  /// right after each roll: three in a row then cancel the turn. A six
+  /// that was played (in a capture or any move) has left the hand and no
+  /// longer counts. Only meaningful at roll time: playing a non-six later
+  /// can put sixes of different rolls side by side, which cancels nothing.
+  int get trailingSixes {
+    var count = 0;
+    for (var i = rolls.length - 1; i >= 0 && rolls[i].isSix; i--) {
+      count++;
+    }
+    return count;
+  }
+
   List<int> get values {
     return List.unmodifiable(rolls.map((roll) => roll.value));
   }

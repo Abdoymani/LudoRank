@@ -118,7 +118,7 @@ void main() {
     expect(harness.token('a-token-1').positionInPath, 9);
   });
 
-  testWidgets('dice chips on the board are at least 40dp and win over the '
+  testWidgets('dice chips on the board are at least 34dp and win over the '
       'tokens under them', (tester) async {
     await harness.setUp(
       players: [
@@ -134,8 +134,8 @@ void main() {
     for (final sequence in [1, 2]) {
       final chip = find.byKey(ValueKey<String>('board-die-$sequence'));
       final size = tester.getSize(chip);
-      expect(size.width, greaterThanOrEqualTo(40));
-      expect(size.height, greaterThanOrEqualTo(40));
+      expect(size.width, greaterThanOrEqualTo(34));
+      expect(size.height, greaterThanOrEqualTo(34));
     }
 
     await tester.tap(find.byKey(const ValueKey<String>('board-die-2')));

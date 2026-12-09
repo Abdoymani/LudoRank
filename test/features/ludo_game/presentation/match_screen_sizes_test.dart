@@ -119,7 +119,7 @@ void main() {
           expectAtLeast(
             tester,
             find.byKey(ValueKey<String>('board-die-$sequence')),
-            LudoMatchBoard.boardDieSize,
+            LudoMatchBoard.boardDieSizeFor(harness.cellSize(tester)),
           );
         }
 
@@ -127,5 +127,51 @@ void main() {
         expectNoTextBelow11(tester);
       });
     }
+  }
+
+  // The board reaches 6dp from the screen sides (4 on a small phone), as
+  // close as the height allows, at most 560 on a tablet; the cards keep
+  // their 12dp (8) and so sit inside the board's width.
+  for (final (size, boardWidth) in <(Size, double)>[
+    (const Size(320, 640), 312),
+    (const Size(360, 760), 348),
+    (const Size(412, 915), 400),
+    (const Size(800, 1280), 560),
+  ]) {
+    final label = '${size.width.toInt()}x${size.height.toInt()}';
+
+    testWidgets('$label: the board is $boardWidth wide and a tap on a '
+        'token still picks it', (tester) async {
+      final players = fourPlayers();
+      await harness.setUp(players: players, state: redToMove(players));
+      await harness.pump(tester, size: size);
+
+      final board = tester.getRect(find.byType(LudoMatchBoard));
+      expect(board.width, closeTo(boardWidth, .01));
+      expect(board.height, closeTo(boardWidth, .01));
+      expect(board.center.dx, closeTo(size.width / 2, .01));
+
+      final group = find.byKey(const ValueKey<String>('match-seat-group'));
+      final cards = find.descendant(
+        of: group,
+        matching: find.byType(LudoMatchPlayerSection),
+      );
+      expect(cards, findsWidgets);
+      for (final card in cards.evaluate()) {
+        final rect = tester.getRect(find.byWidget(card.widget));
+        expect(rect.left, greaterThanOrEqualTo(board.left));
+        expect(rect.right, lessThanOrEqualTo(board.right));
+      }
+
+      // A tap near the edge of the token's own target still selects it.
+      final cell = harness.cellSize(tester);
+      await harness.tapToken(
+        tester,
+        'c-token-0',
+        offset: Offset(LudoMatchBoard.tokenHitRadius(cell) * .7, 0),
+      );
+      expect(harness.provider!.selectedTokenId, 'c-token-0');
+      expect(tester.takeException(), isNull);
+    });
   }
 }

@@ -35,8 +35,9 @@ void main() {
     expect(GameMode.classic.facts, contains('البيت مفتوح'));
     expect(GameMode.classic.facts, contains('الأربع قطع لازم يوصلوا'));
     expect(GameMode.twoTokens.facts, contains('قطعتين لازم يوصلوا'));
-    expect(GameMode.hunter.facts, contains('أكلتين تفتح النهاية'));
-    expect(GameMode.hunter.facts, contains('لو اتاكلت يتقفل قفل'));
+    expect(GameMode.hunter.facts, contains('أكلتين تفتح البيت'));
+    expect(GameMode.hunter.facts, contains('لو اتاكلت مش بتخسر أكلاتك'));
+    expect(GameMode.hunter.facts, contains('قطعتين لازم يوصلوا'));
   });
 
   testWidgets('the modes guide lists every mode, the highlighted first', (

@@ -3,6 +3,7 @@ import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/match_record.dart';
 import 'package:ludo_rank/shared/widgets/app_ui.dart';
@@ -14,6 +15,9 @@ import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
 import 'package:ludo_rank/features/ludo_game/presentation/widgets/game_mode_widgets.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
+import 'package:ludo_rank/features/matches/domain/entities/seat_colors.dart';
+import 'package:ludo_rank/features/ludo_game/domain/entities/ludo_player.dart';
+import 'package:ludo_rank/core/settings/app_settings.dart';
 import 'package:ludo_rank/features/matches/domain/repositories/match_repository.dart';
 import 'package:ludo_rank/features/match_players/domain/repositories/match_player_repository.dart';
 import 'package:ludo_rank/features/match_players/domain/entities/match_player.dart';
@@ -41,11 +45,16 @@ class MatchSetup {
   /// The tournament's final (see [Match.isFinal]).
   final bool isFinal;
 
+  /// The colours the match's seats played (a rematch keeps them); null
+  /// for a new match, which starts with the pair used last.
+  final List<LudoPlayerColor>? seatColors;
+
   const MatchSetup({
     required this.playerIds,
     required this.gameModeId,
     this.limit = MatchLimit.none,
     this.isFinal = false,
+    this.seatColors,
   });
 
   /// Reads [matchId]'s players (seat order), mode and limit.
@@ -61,6 +70,8 @@ class MatchSetup {
       limit: match.limit.isSingle
           ? match.limit
           : MatchLimit(rounds: match.limit.rounds),
+      // A rematch plays the same colours.
+      seatColors: SeatColors.decode(match.seatColors, match.playersCount),
     );
   }
 }
@@ -148,6 +159,26 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
   /// Optional length limit: off unless the organiser picks one.
   MatchLimit _limit = MatchLimit.none;
 
+  /// The chosen colours for 2 and 3 players (an index of
+  /// SeatColors.choices(count)). Each starts with the one used last.
+  final Map<int, int> _colorChoice = {2: 0, 3: 0};
+
+  /// The colours the seats of the match being made play, seat 1 first.
+  List<LudoPlayerColor>? get _colors {
+    final count = _playersCount;
+    if (count == null) return null;
+    final options = SeatColors.choices(count);
+    if (options.isEmpty) return null;
+    final index = _colorChoice[count] ?? 0;
+    return options[index < options.length ? index : 0];
+  }
+
+  /// The seat colours to store for the match being made (null = default).
+  String? get _seatColors {
+    final colors = _colors;
+    return colors == null ? null : SeatColors.encode(colors, colors.length);
+  }
+
   /// Finished matches each player played in this tournament (for "who
   /// plays next"). Empty until loaded.
   Map<String, int> _played = const {};
@@ -166,10 +197,42 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
       _limit = initial.limit;
     }
 
+    for (final count in _colorChoice.keys) {
+      _colorChoice[count] = _initialColorChoice(count, initial);
+    }
+
     tournamentPlayerProvider.loadPlayers(widget.tournamentId);
     playerProvider.loadPlayers();
     _loadGameModes();
     _loadPlayedCounts();
+  }
+
+  /// A rematch keeps its match's colours; anything else starts with the
+  /// ones used last for [count] players.
+  int _initialColorChoice(int count, MatchSetup? initial) {
+    final options = SeatColors.choices(count);
+    final colors = initial?.seatColors;
+    if (colors != null && colors.length == count) {
+      final index = options.indexWhere((option) => listEquals(option, colors));
+      return index < 0 ? 0 : index;
+    }
+    if (!sl.isRegistered<AppSettings>()) return 0;
+    final settings = sl<AppSettings>();
+    final last = count == 2
+        ? settings.twoPlayerColorPair
+        : settings.threePlayerColorSet;
+    return last >= 0 && last < options.length ? last : 0;
+  }
+
+  /// Next colour choice for the current player count.
+  void _nextColors() {
+    final count = _playersCount;
+    if (count == null) return;
+    final options = SeatColors.choices(count).length;
+    if (options < 2) return;
+    setState(() {
+      _colorChoice[count] = ((_colorChoice[count] ?? 0) + 1) % options;
+    });
   }
 
   Future<void> _loadPlayedCounts() async {
@@ -297,6 +360,7 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
         playerName: playerProvider.getPlayerName,
         redraw: _drawSeats ? () => drawSeats(picked, _random) : null,
         random: _random,
+        seatColors: _seatColors,
       ),
     );
 
@@ -324,6 +388,7 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
         limit: _limit,
         startingSeat: seating.startingSeat,
         isFinal: _isFinal,
+        seatColors: _seatColors,
       );
 
       await sl<BotPlayerRepository>().ensure(_botCount);
@@ -354,6 +419,13 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
       }
 
       await createMatch(match: match, players: matchPlayers);
+
+      if (sl.isRegistered<AppSettings>()) {
+        final settings = sl<AppSettings>();
+        final choice = _colorChoice[_playersCount] ?? 0;
+        if (_playersCount == 2) await settings.setTwoPlayerColorPair(choice);
+        if (_playersCount == 3) await settings.setThreePlayerColorSet(choice);
+      }
 
       if (!mounted) {
         return;
@@ -522,7 +594,13 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
 
                 const SizedBox(height: 16),
 
-                const _StepTitle(number: 3, title: 'ترتيب المقاعد'),
+                _StepTitle(
+                  number: 3,
+                  title: 'ترتيب المقاعد',
+                  trailing: _playersCount == 2 || _playersCount == 3
+                      ? _ColorPairChip(colors: _colors!, onTap: _nextColors)
+                      : null,
+                ),
 
                 const SizedBox(height: 12),
 
@@ -649,7 +727,7 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
                     final tileColor = !selected
                         ? Theme.of(context).colorScheme.surfaceContainerHighest
                         : showSeat
-                        ? seatColor(seat, _playersCount!)
+                        ? seatColor(seat, _playersCount!, _seatColors)
                         : Theme.of(context).colorScheme.primary;
 
                     final backgroundColor = selected

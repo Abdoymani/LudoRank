@@ -27,9 +27,9 @@ String matchEventLabel(MatchEvent event, String Function(String?) name) {
   };
 }
 
-/// "القفل الأول" (the lower lock at the home-lane entry) or "القفل
-/// التاني" (the upper lock at the finish).
-String _lockName(int? lock) => lock == 2 ? 'القفل التاني' : 'القفل الأول';
+/// "قفل البيت" (the lock at the home-lane entry) or "قفل النهاية" (the
+/// old Hunter's upper lock at the finish).
+String _lockName(int? lock) => lock == 2 ? 'قفل النهاية' : 'قفل البيت';
 
 /// The counts and the log of a finished match, under its result.
 class MatchSummaryView extends StatelessWidget {

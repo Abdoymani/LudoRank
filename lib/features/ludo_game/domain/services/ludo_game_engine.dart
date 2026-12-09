@@ -173,9 +173,10 @@ class LudoGameEngine {
   /// - Turn remains Rolling.
   /// - Player gets another roll.
   ///
-  /// Third six in the same turn:
+  /// Three sixes in a row among the unused rolls (a six already played,
+  /// in a capture or any move, no longer counts):
   /// - Entire turn is cancelled.
-  /// - All available rolls are discarded.
+  /// - All available rolls are discarded (moves already played stay).
   /// - Next unfinished player gets the turn.
   List<MoveOption> rollDice() {
     _ensureGameStarted();
@@ -253,16 +254,22 @@ class LudoGameEngine {
     final updatedRolls = [...turn.rolls, roll];
 
     // ==========================================================
-    // COUNT ALL SIXES
+    // COUNT SIXES
     // ==========================================================
+    //
+    // sixRollCount = every six of the turn (kept for the snapshot).
+    // The cancel rule only looks at the unused rolls: three sixes in a
+    // row there cancel the turn. A six played earlier in the turn (in a
+    // capture or any move) is gone from the hand and does not count.
 
     final sixRollCount = updatedRolls.where((item) => item.isSix).length;
+    final hand = turn.availableRolls.add(roll);
 
     // ==========================================================
-    // THIRD SIX
+    // THREE SIXES IN A ROW IN THE HAND
     // ==========================================================
 
-    if (sixRollCount >= 3) {
+    if (hand.trailingSixes >= 3) {
       _record(
         (r) => r.addEvent(
           MatchEvent(
@@ -644,8 +651,8 @@ class LudoGameEngine {
     // CAPTURE BONUS / TOKEN-HOME BONUS
     // ==========================================================
     //
-    // رمية زيادة على طول. عدّاد الستات ما بيتصفرش
-    // (نفس قاعدة رمية الأكل).
+    // رمية زيادة على طول. الستات اللي لسه في الإيد بتتحسب مع الرمية
+    // الجديدة، والستة اللي اتلعبت خلاص ما بتتحسبش.
 
     if (_lastMoveWasCapture || _lastMoveEarnedHomeBonus) {
       _state = _state.copyWith(
@@ -1091,7 +1098,7 @@ class LudoGameEngine {
   /// capture count went from [before] to [after].
   void _recordLockChanges(String playerId, int before, int after) {
     final rules = _state.rules;
-    if (before == after || !rules.loseCaptureWhenCaptured) return;
+    if (before == after || !rules.capturesMatter) return;
     final thresholds = [
       rules.capturesToOpenHomeLane,
       if (rules.hasFinishLock) rules.capturesToFinish,
@@ -1571,21 +1578,20 @@ class LudoGameEngine {
     final best = distances
         .take(_state.rules.tokensToFinish)
         .fold<int>(0, (sum, d) => sum + d);
-    return (_state.finishedTokensOf(player), openLocksOf(player), best);
+    return (
+      _state.finishedTokensOf(player),
+      capturesTowardLocksOf(player),
+      best,
+    );
   }
 
-  /// Hunter: home locks [player] has open now (0, 1 or 2). Other modes
-  /// never close a lock again, so this is 0 there and does not rank.
-  int openLocksOf(LudoPlayer player) {
+  /// Hunter: captures [player] holds toward the home locks (0..2). With
+  /// the old two-lock rules this equals the locks open. In modes where
+  /// captures are not the point (Fast) it is 0 and does not rank.
+  int capturesTowardLocksOf(LudoPlayer player) {
     final rules = _state.rules;
-    if (!rules.loseCaptureWhenCaptured) return 0;
-    var open = 0;
-    if (rules.capturesToOpenHomeLane > 0 &&
-        rules.homeLaneOpen(player.captureCount)) {
-      open++;
-    }
-    if (rules.hasFinishLock && rules.finishOpen(player.captureCount)) open++;
-    return open;
+    if (!rules.capturesMatter) return 0;
+    return rules.clampCaptures(player.captureCount);
   }
 
   // ============================================================
