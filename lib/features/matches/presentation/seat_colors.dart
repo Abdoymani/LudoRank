@@ -29,9 +29,11 @@ String boardColorName(LudoPlayerColor color) {
   };
 }
 
-/// Readable text colour on top of [background].
+/// Readable text colour on top of [background]. The cut-off sits below
+/// the board green (luminance about 0.42, white on it is only about 2:1),
+/// so green and yellow get dark text and red and blue keep white.
 Color onSeatColor(Color background) {
-  return background.computeLuminance() > 0.5 ? Colors.black87 : Colors.white;
+  return background.computeLuminance() > 0.35 ? Colors.black87 : Colors.white;
 }
 
 /// [seat] as a text colour that stays readable on the page: darker in a

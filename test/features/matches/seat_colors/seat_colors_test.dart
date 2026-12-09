@@ -317,6 +317,9 @@ void main() {
           contrast(seatTextColor(seat, Brightness.dark), darkCard),
           greaterThan(4.0),
         );
+        // The number / "بيبدأ" on a full seat-colour badge.
+        final onBadge = onSeatColor(seat);
+        expect(contrast(onBadge, seat), greaterThan(3.0));
         // Same hue: it still reads as the seat colour.
         expect(
           HSLColor.fromColor(seatTextColor(seat, Brightness.light)).hue,

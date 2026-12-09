@@ -56,7 +56,7 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> {
   late final Future<void> _nameCheck;
 
   /// Set once the user taps in the field: the check then still numbers an
-  /// unchanged default name, but puts the cursor at the end instead of
+  /// unchanged default name, but keeps the user's cursor instead of
   /// selecting the whole name. A name the user typed is never replaced.
   bool _tapped = false;
 
@@ -86,11 +86,15 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> {
       final name = DefaultTournamentName.unique(_defaultName, names);
       // Only while the field still holds the default name.
       if (!mounted || name == _defaultName) return;
-      if (_nameController.text != _defaultName) return;
+      final current = _nameController.value;
+      if (current.text != _defaultName) return;
+      // Mid-composition (a keyboard still building a word): leave it.
+      if (current.composing.isValid && !current.composing.isCollapsed) return;
+      // "(2)" goes at the end, so a cursor the user placed stays valid.
       _nameController.value = TextEditingValue(
         text: name,
-        selection: _tapped
-            ? TextSelection.collapsed(offset: name.length)
+        selection: _tapped && current.selection.isValid
+            ? current.selection
             : TextSelection(baseOffset: 0, extentOffset: name.length),
       );
     } catch (e) {
@@ -201,7 +205,9 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> {
 
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(context),
+          // Locked while saving too: a cancel during the write would close
+          // the dialog as cancelled while the tournament is still made.
+          onPressed: _saving ? null : () => Navigator.pop(context),
           child: const Text(
             "إلغاء",
             textDirection: TextDirection.rtl,

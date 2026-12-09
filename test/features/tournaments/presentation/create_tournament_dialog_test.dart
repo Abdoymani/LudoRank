@@ -138,6 +138,24 @@ void main() {
       expect(saved, hasLength(1));
     });
 
+    testWidgets('"إلغاء" is locked once "إنشاء" is tapped', (tester) async {
+      await app.pump(tester);
+      await tester.pumpAndSettle();
+      await openDialog(tester);
+
+      await tester.tap(find.text('إنشاء'));
+      await tester.pump();
+
+      final cancel = tester.widget<TextButton>(
+        find.ancestor(
+          of: find.text('إلغاء'),
+          matching: find.byType(TextButton),
+        ),
+      );
+      expect(cancel.onPressed, isNull);
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('a tap in the field before the check still gets (2)', (
       tester,
     ) async {
