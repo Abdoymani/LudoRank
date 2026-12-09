@@ -34,6 +34,7 @@
   2. تكتب migration في `onUpgrade`.
   3. تشغّل `dart run build_runner build --delete-conflicting-outputs`.
   4. تكتب اختبار migration (شوف `test/core/database/schema_v5_test.dart` لأبسط مثال، و`database_migration_test.dart` للترقية من أول نسخة).
+  5. تحفظ شكل النسخة الجديدة: `dart run drift_dev schema dump lib/core/database/database.dart drift_schemas/` وبعدين `dart run drift_dev schema generate drift_schemas/ test/core/database/generated/`. اختبار `schema_snapshots_test.dart` بيرقّي كل نسخة قديمة ويقارنها بالتثبيت الجديد.
   ولو ما عملتش كده، الموبايلات اللي عليها النسخة القديمة هتقع.
   - **كل خطوة لازم تنفع تتعاد:** الترقية كلها جوه transaction، بس لو اتقطعت لازم تنفع تتعاد من الأول من غير غلط (استخدم `_addColumnIfMissing` و`_hasColumn`).
   - **قيم الـ migrations القديمة ما تتغيرش:** النصوص زي `'finished'` جوه خطوات الترقية القديمة متكتبة بإيدها عن قصد. في الكود العادي استخدم `MatchStatus.x.dbValue` و`TournamentStatus.x.dbValue` (`core/database/status_values.dart`)، واختبار `status_values_test.dart` بيمنع إن القيم المتخزنة تتغير.

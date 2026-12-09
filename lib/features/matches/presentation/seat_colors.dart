@@ -1,34 +1,36 @@
 import 'package:flutter/material.dart';
+import 'package:ludo_rank/features/ludo_game/domain/entities/ludo_player.dart';
+import 'package:ludo_rank/features/matches/domain/entities/seat_colors.dart';
 
-/// Board colour of a seat, as the match board deals them: two players
-/// get green and blue; three or four get green, yellow, blue, red.
-/// Seat 1 is green; it plays first unless the match chose another seat.
-Color seatColor(int seat, int playersCount) {
-  if (playersCount == 2) {
-    return seat == 1 ? Colors.green : Colors.blue;
-  }
-
-  return switch (seat) {
-    1 => Colors.green,
-    2 => Colors.yellow.shade700,
-    3 => Colors.blue,
-    4 => Colors.red,
-    _ => Colors.grey,
-  };
+/// Board colour of a seat, as the match deals them (see [SeatColors]):
+/// [stored] is the match's seat colours, null for the default ones (two
+/// players: green and blue; three or four: green, yellow, blue, red).
+Color seatColor(int seat, int playersCount, String? stored) {
+  return boardColor(SeatColors.colorOf(seat, playersCount, stored));
 }
 
 /// Arabic name of [seatColor].
-String seatColorName(int seat, int playersCount) {
-  if (playersCount == 2) {
-    return seat == 1 ? 'أخضر' : 'أزرق';
-  }
+String seatColorName(int seat, int playersCount, String? stored) {
+  return boardColorName(SeatColors.colorOf(seat, playersCount, stored));
+}
 
-  return switch (seat) {
-    1 => 'أخضر',
-    2 => 'أصفر',
-    3 => 'أزرق',
-    4 => 'أحمر',
-    _ => 'غير محدد',
+/// The colour shown for [color] outside the board (lists, dialogs).
+Color boardColor(LudoPlayerColor color) {
+  return switch (color) {
+    LudoPlayerColor.green => Colors.green,
+    LudoPlayerColor.yellow => Colors.yellow.shade700,
+    LudoPlayerColor.blue => Colors.blue,
+    LudoPlayerColor.red => Colors.red,
+  };
+}
+
+/// Arabic name of [color].
+String boardColorName(LudoPlayerColor color) {
+  return switch (color) {
+    LudoPlayerColor.green => 'أخضر',
+    LudoPlayerColor.yellow => 'أصفر',
+    LudoPlayerColor.blue => 'أزرق',
+    LudoPlayerColor.red => 'أحمر',
   };
 }
 

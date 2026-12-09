@@ -270,7 +270,7 @@ void main() {
     expect(loaded.endedByLimit, isFalse);
   });
 
-  test('Hunter by progress: open locks rank before distance', () {
+  test('Hunter by progress: captures toward the lock rank before distance', () {
     LudoPlayer at(String id, int seat, int captures, int step) {
       final p = _player(id, seat, _colors[seat - 1]);
       return p.copyWith(
@@ -286,18 +286,18 @@ void main() {
     }
 
     final players = [
-      at('far', 1, 0, 40), // furthest, no lock open
-      at('two', 2, 2, 5), // both locks open
-      at('one', 3, 1, 20), // lower lock open
+      at('far', 1, 0, 40), // furthest, no capture
+      at('two', 2, 2, 5), // lock open (two captures)
+      at('one', 3, 1, 20), // one capture
     ];
     final state = LudoGameState.initial(
       players: players,
       rules: GameMode.hunter.rules,
     ).copyWith(isFinished: true, endedByLimit: true);
     final engine = LudoGameEngine(initialState: state);
-    expect(engine.openLocksOf(players[0]), 0);
-    expect(engine.openLocksOf(players[1]), 2);
-    expect(engine.openLocksOf(players[2]), 1);
+    expect(engine.capturesTowardLocksOf(players[0]), 0);
+    expect(engine.capturesTowardLocksOf(players[1]), 2);
+    expect(engine.capturesTowardLocksOf(players[2]), 1);
     final order = [
       for (final r
           in engine.getResult().players
@@ -315,7 +315,9 @@ void main() {
       ),
     );
     expect(
-      engine.openLocksOf(_player('a', 1, _colors[0]).copyWith(captureCount: 2)),
+      engine.capturesTowardLocksOf(
+        _player('a', 1, _colors[0]).copyWith(captureCount: 2),
+      ),
       0,
     );
   });

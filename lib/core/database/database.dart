@@ -45,7 +45,7 @@ class AppDatabase extends _$AppDatabase {
   /// Constructor used by database migration tests.
   AppDatabase.forTesting(super.executor);
   @override
-  int get schemaVersion => 12;
+  int get schemaVersion => 13;
 
   /// Writes every committed change from the WAL file into the main file
   /// and empties the WAL (see DatabaseCheckpointer).
@@ -164,6 +164,13 @@ class AppDatabase extends _$AppDatabase {
     if (from < 12) {
       await _addColumnIfMissing(m, tournaments, tournaments.notes);
       await _addColumnIfMissing(m, matchPlayers, matchPlayers.withdrawn);
+    }
+
+    // Migration 12 -> 13: the board colours a match deals to its seats
+    // (a 2-player match may play green/blue or yellow/red). Null = the
+    // old fixed colours, which every existing match keeps.
+    if (from < 13) {
+      await _addColumnIfMissing(m, matches, matches.seatColors);
     }
   }
 

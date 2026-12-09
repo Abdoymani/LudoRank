@@ -120,9 +120,9 @@ class _GameModeSection extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  mode.description,
+                  mode.summary,
                   style: theme.textTheme.bodySmall,
-                  textDirection: textDirectionOf(mode.description),
+                  textDirection: textDirectionOf(mode.summary),
                   textAlign: TextAlign.left,
                 ),
               ],
@@ -446,6 +446,100 @@ class FinalBanner extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The colours of a 2- or 3-player match, as a small pill next to the
+/// seating step: the seat colours (seat 1 first) and a swap arrow. One tap
+/// moves to the next choice (the other pair, or the next colour to sit
+/// out); it takes no line of its own.
+class _ColorPairChip extends StatelessWidget {
+  final List<LudoPlayerColor> colors;
+  final VoidCallback onTap;
+
+  const _ColorPairChip({required this.colors, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final names = colors.map(boardColorName).join(' و');
+    final out = SeatColors.sittingOut(colors);
+    final label = out == null
+        ? 'الألوان: $names، دوس عشان تبدّل'
+        : 'الألوان: $names، و${boardColorName(out)} برّه، دوس عشان تغيّر';
+
+    Widget dot(LudoPlayerColor color) => Container(
+      width: 18,
+      height: 18,
+      decoration: BoxDecoration(
+        color: boardColor(color),
+        shape: BoxShape.circle,
+        border: Border.all(color: scheme.surface, width: 2),
+      ),
+    );
+
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: out == null
+            ? 'بدّل ألوان اللاعبين'
+            : 'اختار اللون اللي يقعد برّه (دلوقتي ${boardColorName(out)})',
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            key: const ValueKey('color-pair-chip'),
+            borderRadius: BorderRadius.circular(24),
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsetsDirectional.fromSTEB(6, 4, 8, 4),
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: scheme.outlineVariant),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    textDirection: TextDirection.ltr,
+                    children: [
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 220),
+                        transitionBuilder: (child, animation) =>
+                            ScaleTransition(scale: animation, child: child),
+                        child: SizedBox(
+                          key: ValueKey(colors.map((c) => c.name).join()),
+                          width: 18 + 12.0 * (colors.length - 1),
+                          height: 18,
+                          child: Stack(
+                            children: [
+                              for (var i = 0; i < colors.length; i++)
+                                Positioned(
+                                  left: 12.0 * i,
+                                  child: dot(colors[i]),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        Icons.swap_horiz_rounded,
+                        size: 18,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

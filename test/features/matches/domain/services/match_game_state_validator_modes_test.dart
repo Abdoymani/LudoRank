@@ -55,13 +55,27 @@ void main() {
     state: LudoTokenState.finished,
   );
 
-  test('Hunter: a lane token after the lane re-locked is accepted', () {
+  test('old Hunter: a lane token after the lane re-locked is accepted', () {
     final state = withA(
-      started(GameRules.hunter),
+      started(GameRules.hunterV1),
       captures: 0,
       tokens: {1: (t) => inLane(t, 53)},
     );
     expect(_verdict(state), isNull);
+  });
+
+  test('a saved match on the old Hunter rules is still a valid Hunter', () {
+    final state = withA(started(GameRules.hunterV1), captures: 1);
+    expect(_verdict(state, modeId: 'hunter'), isNull);
+  });
+
+  test('Hunter: a lane token after one capture is rejected', () {
+    final state = withA(
+      started(GameRules.hunter),
+      captures: 1,
+      tokens: {1: (t) => inLane(t, 53)},
+    );
+    expect(_verdict(state), contains('ممر البيت'));
   });
 
   test('Fast: a lane token without a capture is rejected', () {

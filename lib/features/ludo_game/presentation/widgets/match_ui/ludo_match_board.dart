@@ -106,8 +106,11 @@ class LudoMatchBoard extends StatefulWidget {
   /// always more than one full cell.
   static double destinationHitSide(double cell) => cell * 1.4;
 
-  /// Size of one dice chip next to the selected token.
-  static const double boardDieSize = 40.0;
+  /// Size of one dice chip next to the selected token: grows with the
+  /// cells (about 1.38 cells, 36 on a 412dp phone), never under 34 and
+  /// never over 48 (a tablet).
+  static double boardDieSizeFor(double cell) =>
+      (cell * 1.38).clamp(34.0, 48.0).toDouble();
 
   @override
   State<LudoMatchBoard> createState() => _LudoMatchBoardState();
@@ -868,13 +871,13 @@ class _LudoMatchBoardState extends State<LudoMatchBoard>
     if (owner == null || tokenId == null) return const <Widget>[];
 
     final color = matchUiColorFor(owner.color);
-    const dieSize = LudoMatchBoard.boardDieSize;
+    final cell = innerSide / LudoBoardGeometry.gridSize;
+    final dieSize = LudoMatchBoard.boardDieSizeFor(cell);
     const spacing = 4.0;
 
     final rolls = widget.selectableRolls.rolls;
     final totalWidth = rolls.length * dieSize + (rolls.length - 1) * spacing;
 
-    final cell = innerSide / LudoBoardGeometry.gridSize;
     final center =
         Offset(frame, frame) +
         LudoTokenLayout.centers(widget.players, innerSide)[tokenId]!;

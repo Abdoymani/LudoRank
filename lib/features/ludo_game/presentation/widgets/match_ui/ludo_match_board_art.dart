@@ -163,7 +163,7 @@ class _MatchBoardPainter extends CustomPainter {
           break;
         case LudoBoardCellKind.safe:
           canvas.drawRect(rect, Paint()..color = const Color(0xFFFFFDF7));
-          _paintStar(canvas, rect.center, cell * .19);
+          _paintStar(canvas, rect.center, cell * .23);
           break;
         case LudoBoardCellKind.start:
           canvas.drawRect(rect, Paint()..color = const Color(0xFFFFFEFA));
@@ -360,7 +360,7 @@ class _MatchBoardPainter extends CustomPainter {
         ..color = tone,
     );
     canvas.drawCircle(center, cell * .08, Paint()..color = tone);
-    _paintStar(canvas, center, cell * .15);
+    _paintStar(canvas, center, cell * .18);
   }
 
   void _paintHomeLaneTile(Canvas canvas, Rect rect, Color tone, double cell) {
@@ -500,14 +500,78 @@ class _MatchBoardPainter extends CustomPainter {
       final captures = owner?.captureCount ?? 0;
       final path = _pathFor(color);
 
+      // Each colour's locks face the way its tokens walk into the home
+      // lane (shackle towards the centre), so the four homes differ.
+      final turn = _laneTurn(path, side);
+
       if (!rules.homeLaneOpen(captures)) {
-        _paintLock(canvas, side, cell, color, path.homePath.first);
+        _turned(
+          canvas,
+          geometry.cellCenter(path.homePath.first, side),
+          turn,
+          () {
+            _paintLock(canvas, side, cell, color, path.homePath.first);
+            // Hunter: one dot per capture the lock needs, filled for each
+            // capture made, so the players see how far they are. They sit
+            // behind the lock (on the side the tokens come from).
+            if (rules.capturesToOpenHomeLane > 1) {
+              _paintCapturePips(
+                canvas,
+                side,
+                cell,
+                color,
+                path.homePath.first,
+                made: captures,
+                needed: rules.capturesToOpenHomeLane,
+              );
+            }
+          },
+        );
       }
 
       if (!rules.finishOpen(captures)) {
-        _paintLock(canvas, side, cell, color, path.finishPosition);
+        _turned(
+          canvas,
+          geometry.cellCenter(path.finishPosition, side),
+          turn,
+          () {
+            _paintLock(canvas, side, cell, color, path.finishPosition);
+          },
+        );
       }
     }
+  }
+
+  /// The rotation that turns "up" into the direction [path]'s home lane
+  /// walks (towards the centre): 0 for red (bottom), a quarter turn for
+  /// green (left), half for yellow (top), three quarters for blue (right).
+  double _laneTurn(LudoPath path, double side) {
+    final from = geometry.cellCenter(path.homePath[0], side);
+    final to = geometry.cellCenter(path.homePath[1], side);
+    final walk = to - from;
+    final angle = math.atan2(walk.dy, walk.dx) + math.pi / 2;
+    // Snap to a quarter turn so the icon stays crisp.
+    return (angle / (math.pi / 2)).round() * (math.pi / 2);
+  }
+
+  /// Paints [paint] rotated by [turn] around [center].
+  void _turned(
+    Canvas canvas,
+    Offset center,
+    double turn,
+    void Function() paint,
+  ) {
+    if (turn == 0) {
+      paint();
+      return;
+    }
+    canvas
+      ..save()
+      ..translate(center.dx, center.dy)
+      ..rotate(turn)
+      ..translate(-center.dx, -center.dy);
+    paint();
+    canvas.restore();
   }
 
   void _paintLock(
@@ -575,6 +639,50 @@ class _MatchBoardPainter extends CustomPainter {
       cell * .022,
       Paint()..color = darkTone,
     );
+  }
+
+  /// A row of [needed] small dots under a lock, the first [made] filled.
+  void _paintCapturePips(
+    Canvas canvas,
+    double side,
+    double cell,
+    LudoPlayerColor color,
+    Position cellPosition, {
+    required int made,
+    required int needed,
+  }) {
+    final center = geometry.cellCenter(cellPosition, side);
+    final darkTone = Color.lerp(matchUiColorFor(color), Colors.black, .44)!;
+    final radius = cell * .095;
+    final gap = cell * .25;
+    final y = center.dy + cell * .44;
+    final firstX = center.dx - gap * (needed - 1) / 2;
+    // A cream pill behind the dots keeps them readable on the coloured
+    // lane and on the cell border.
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: Offset(center.dx, y),
+          width: gap * (needed - 1) + radius * 3.2,
+          height: radius * 3.2,
+        ),
+        Radius.circular(radius * 1.6),
+      ),
+      Paint()..color = const Color(0xFFFFF8E8),
+    );
+    final stroke = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = math.max(.8, cell * .03).toDouble()
+      ..color = darkTone;
+    for (var i = 0; i < needed; i++) {
+      final dot = Offset(firstX + gap * i, y);
+      canvas.drawCircle(
+        dot,
+        radius,
+        Paint()..color = i < made ? darkTone : Colors.white,
+      );
+      canvas.drawCircle(dot, radius, stroke);
+    }
   }
 
   void _paintStar(Canvas canvas, Offset center, double radius) {

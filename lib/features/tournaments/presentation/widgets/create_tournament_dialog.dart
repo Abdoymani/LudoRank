@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 import 'package:ludo_rank/app/app_routes.dart';
 import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
 import 'package:ludo_rank/features/ludo_game/presentation/widgets/game_mode_widgets.dart';
+import 'package:ludo_rank/features/tournaments/domain/default_tournament_name.dart';
 import 'package:ludo_rank/features/tournaments/domain/entities/tournament.dart';
 import 'package:ludo_rank/features/tournaments/presentation/providers/tournament_provider.dart';
 
@@ -39,11 +40,63 @@ class CreateTournamentDialog extends StatefulWidget {
 class _CreateTournamentDialogState extends State<CreateTournamentDialog> {
   final _formKey = GlobalKey<FormState>();
 
-  final _nameController = TextEditingController();
+  /// Starts with today's default name, all selected: typing replaces it,
+  /// a tap inside the field lets the user edit it.
+  late final TextEditingController _nameController = _selected(_defaultName);
+
+  /// The default name as first shown (before the duplicate check).
+  final String _defaultName = DefaultTournamentName.forDate(DateTime.now());
 
   Set<GameMode> _gameModes = {GameMode.defaultMode};
 
   bool _saving = false;
+
+  /// The duplicate-name check started when the dialog opened; saving
+  /// waits for it so a quick "إنشاء" still gets the numbered name.
+  late final Future<void> _nameCheck;
+
+  /// Set once the user taps or types in the field: the check then leaves
+  /// the name (and the cursor) alone.
+  bool _touched = false;
+
+  static TextEditingController _selected(String text) {
+    return TextEditingController.fromValue(
+      TextEditingValue(
+        text: text,
+        selection: TextSelection(baseOffset: 0, extentOffset: text.length),
+      ),
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _nameCheck = _numberIfTaken();
+  }
+
+  /// A second tournament made today gets "(2)" on its default name. All
+  /// tournaments are read from the database (the provider's list may not
+  /// be loaded when the dialog opens from home).
+  Future<void> _numberIfTaken() async {
+    try {
+      final all = await context
+          .read<TournamentProvider>()
+          .repository
+          .getAllTournaments();
+      final name = DefaultTournamentName.unique(_defaultName, [
+        for (final tournament in all) tournament.name,
+      ]);
+      // Only while the field still holds the untouched default.
+      if (!mounted || name == _defaultName || _touched) return;
+      if (_nameController.text != _defaultName) return;
+      _nameController.value = TextEditingValue(
+        text: name,
+        selection: TextSelection(baseOffset: 0, extentOffset: name.length),
+      );
+    } catch (e) {
+      debugPrint('Tournament names load failed: $e');
+    }
+  }
 
   @override
   void dispose() {
@@ -52,7 +105,8 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> {
   }
 
   Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
+    await _nameCheck;
+    if (!mounted || !_formKey.currentState!.validate()) return;
 
     final tournament = Tournament(
       id: const Uuid().v4(),
@@ -112,6 +166,8 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> {
                   textAlign: TextAlign.left,
                   controller: _nameController,
                   autofocus: true,
+                  onTap: () => _touched = true,
+                  onChanged: (_) => _touched = true,
                   maxLength: Tournament.maxNameLength,
                   decoration: const InputDecoration(labelText: "اسم البطولة"),
                   validator: (value) {

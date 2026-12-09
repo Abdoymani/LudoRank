@@ -15,6 +15,7 @@ import 'package:ludo_rank/features/ludo_game/domain/services/ludo_game_engine.da
 import 'package:ludo_rank/features/ludo_game/domain/services/ludo_game_state_normalizer.dart';
 import 'package:ludo_rank/features/ludo_game/domain/services/ludo_move_tracer.dart';
 import 'package:ludo_rank/features/match_players/domain/entities/match_player.dart';
+import 'package:ludo_rank/features/matches/domain/entities/seat_colors.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
 import 'package:ludo_rank/features/matches/domain/services/match_game_state_validator.dart';
@@ -91,14 +92,10 @@ void main() {
 /// Plays one random game and returns how many turns it took.
 int _playOneGame(int seed, {GameMode mode = GameMode.fast}) {
   final playersCount = 2 + seed % 3;
-  final colors = playersCount == 2
-      ? const [LudoPlayerColor.green, LudoPlayerColor.blue]
-      : const [
-          LudoPlayerColor.green,
-          LudoPlayerColor.yellow,
-          LudoPlayerColor.blue,
-          LudoPlayerColor.red,
-        ].take(playersCount).toList();
+  // Every colour set a match may pick (yellow/red, each colour sitting
+  // out of a 3-player game) is played by some seed.
+  final options = SeatColors.choices(playersCount);
+  final colors = options[seed % options.length];
 
   final players = [
     for (var i = 0; i < playersCount; i++) _player('p$i', i + 1, colors[i]),
@@ -113,6 +110,7 @@ int _playOneGame(int seed, {GameMode mode = GameMode.fast}) {
     createdAt: now,
     updatedAt: now,
     gameModeId: mode.id,
+    seatColors: SeatColors.encode(colors, playersCount),
   );
   final matchPlayers = [
     for (final p in players)

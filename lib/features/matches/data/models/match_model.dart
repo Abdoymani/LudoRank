@@ -20,6 +20,7 @@ class MatchModel extends Match {
     super.limit,
     super.startingSeat,
     super.isFinal,
+    super.seatColors,
   });
 
   factory MatchModel.fromDrift(MatchData row) {
@@ -36,6 +37,7 @@ class MatchModel extends Match {
       limit: MatchLimit(rounds: row.limitRounds, minutes: row.limitMinutes),
       startingSeat: row.startingSeat,
       isFinal: row.isFinal,
+      seatColors: row.seatColors,
     );
   }
 
@@ -61,6 +63,7 @@ class MatchModel extends Match {
       limit: match.limit,
       startingSeat: match.startingSeat,
       isFinal: match.isFinal,
+      seatColors: match.seatColors,
     );
   }
 
@@ -82,6 +85,7 @@ class MatchModel extends Match {
       limitMinutes: Value(limit.minutes),
       startingSeat: Value(startingSeat),
       isFinal: Value(isFinal),
+      seatColors: Value(seatColors),
     );
   }
 }

@@ -112,7 +112,7 @@ void main() {
       expect(engine.state.turnState.phase, TurnPhase.rolling);
     });
 
-    test('the bonus roll keeps the six counter: a third six cancels', () {
+    test('the six played to reach home no longer counts toward three', () {
       final engine = engineFor(
         GameRules.classic,
         a: [
@@ -133,8 +133,17 @@ void main() {
       expect(engine.state.players[0].tokens[0].isFinished, isTrue);
       expect(engine.state.turnState.phase, TurnPhase.rolling);
 
+      // Hand 6,2 + bonus 6: the six played is gone, no cancel.
       engine.registerDiceRoll(value: 6, sequence: 4);
+      expect(engine.currentPlayer.playerId, 'a');
+      expect(engine.state.turnState.availableRolls.values, [6, 2, 6]);
 
+      // 6,2,6,6: two sixes in a row, still fine.
+      engine.registerDiceRoll(value: 6, sequence: 5);
+      expect(engine.currentPlayer.playerId, 'a');
+
+      // 6,2,6,6,6: three sixes in a row in the hand cancel the turn.
+      engine.registerDiceRoll(value: 6, sequence: 6);
       expect(engine.currentPlayer.playerId, 'b');
       expect(engine.state.turnState.availableRolls.rolls, isEmpty);
     });
@@ -212,9 +221,126 @@ void main() {
   });
 
   group('Hunter', () {
-    test('one capture opens the lane but not the finish', () {
+    LudoGameEngine captureSetup({int aCaptures = 0, int bCaptures = 0}) =>
+        engineFor(
+          GameRules.hunter,
+          aCaptures: aCaptures,
+          bCaptures: bCaptures,
+          a: [
+            _onMainLoop(green, 'a', 0, 10),
+            for (var i = 1; i < 4; i++) _token('a', i),
+          ],
+          b: [
+            yellowOnGreenStep(0, 14),
+            for (var i = 1; i < 4; i++) _token('b', i),
+          ],
+        );
+
+    void captureOnce(LudoGameEngine engine) {
+      engine.registerDiceRoll(value: 4, sequence: 1);
+      engine.executeMove(
+        const MoveToken(tokenId: 'a-token-0', steps: 4, rollSequence: 1),
+      );
+    }
+
+    test('one capture keeps the lane closed, the second opens it', () {
+      for (final (captures, entersLane) in [(1, false), (2, true)]) {
+        final engine = engineFor(
+          GameRules.hunter,
+          aCaptures: captures,
+          a: [
+            _onMainLoop(green, 'a', 0, 49),
+            for (var i = 1; i < 4; i++) _token('a', i),
+          ],
+        );
+
+        engine.registerDiceRoll(value: 4, sequence: 1);
+        engine.executeMove(
+          const MoveToken(tokenId: 'a-token-0', steps: 4, rollSequence: 1),
+        );
+
+        final token = engine.state.players[0].tokens[0];
+        expect(
+          green.isInsideHomeLane(
+            step: token.positionInPath,
+            position: token.position,
+          ),
+          entersLane,
+          reason: '$captures captures',
+        );
+      }
+    });
+
+    test('the second capture opens the lane and logs it', () {
+      final engine = captureSetup(aCaptures: 1);
+      captureOnce(engine);
+
+      expect(engine.state.players[0].captureCount, 2);
+      expect(engine.state.homeLaneOpenFor(engine.state.players[0]), isTrue);
+      expect(
+        [
+          for (final e in engine.state.record.events)
+            if (e.type == MatchEventType.lockOpened) (e.playerId, e.lock),
+        ],
+        [('a', 1)],
+      );
+    });
+
+    test('being captured takes no capture away', () {
+      for (final captures in [0, 1, 2]) {
+        final engine = captureSetup(bCaptures: captures);
+        captureOnce(engine);
+
+        expect(
+          engine.state.players[1].captureCount,
+          captures,
+          reason: 'from $captures',
+        );
+        expect(
+          engine.state.record.events.where(
+            (e) => e.type == MatchEventType.lockClosed,
+          ),
+          isEmpty,
+        );
+      }
+    });
+
+    test('two tokens must reach the finish', () {
       final engine = engineFor(
         GameRules.hunter,
+        aCaptures: 2,
+        a: [
+          _inLane(green, 'a', 0, 55),
+          _inLane(green, 'a', 1, 54),
+          _token('a', 2),
+          _token('a', 3),
+        ],
+      );
+
+      engine.registerDiceRoll(value: 1, sequence: 1);
+      engine.executeMove(
+        const MoveToken(tokenId: 'a-token-0', steps: 1, rollSequence: 1),
+      );
+      expect(engine.state.finishedPlayerIds, isEmpty);
+      expect(engine.currentPlayer.playerId, 'b');
+
+      // b plays any move with a 1, then it is a's turn again.
+      final bMoves = engine.registerDiceRoll(value: 1, sequence: 1);
+      if (bMoves.isNotEmpty) engine.executeMove(bMoves.first);
+      expect(engine.currentPlayer.playerId, 'a');
+
+      engine.registerDiceRoll(value: 2, sequence: 1);
+      engine.executeMove(
+        const MoveToken(tokenId: 'a-token-1', steps: 2, rollSequence: 1),
+      );
+      expect(engine.state.finishedPlayerIds, ['a']);
+    });
+  });
+
+  group('Hunter, old two-lock rules (saved matches keep them)', () {
+    test('one capture opens the lane but not the finish', () {
+      final engine = engineFor(
+        GameRules.hunterV1,
         aCaptures: 1,
         a: [
           _inLane(green, 'a', 0, 55),
@@ -234,7 +360,7 @@ void main() {
 
     test('two captures open the finish', () {
       final engine = engineFor(
-        GameRules.hunter,
+        GameRules.hunterV1,
         aCaptures: 2,
         a: [
           _inLane(green, 'a', 0, 55),
@@ -255,7 +381,7 @@ void main() {
     test('a capture adds one, up to two', () {
       for (final start in [0, 1, 2]) {
         final engine = engineFor(
-          GameRules.hunter,
+          GameRules.hunterV1,
           aCaptures: start,
           a: [
             _onMainLoop(green, 'a', 0, 10),
@@ -283,7 +409,7 @@ void main() {
     test('being captured closes the upper lock, then the lower one', () {
       for (final (from, to) in [(2, 1), (1, 0), (0, 0)]) {
         final engine = engineFor(
-          GameRules.hunter,
+          GameRules.hunterV1,
           bCaptures: from,
           a: [
             _onMainLoop(green, 'a', 0, 10),
@@ -325,7 +451,7 @@ void main() {
         (2, 1, [(MatchEventType.lockClosed, 'b', 1)]),
       ]) {
         final engine = engineFor(
-          GameRules.hunter,
+          GameRules.hunterV1,
           aCaptures: aFrom,
           bCaptures: bFrom,
           a: [
@@ -394,7 +520,7 @@ void main() {
       'a token already in the lane keeps moving after the lane re-locks',
       () {
         final engine = engineFor(
-          GameRules.hunter,
+          GameRules.hunterV1,
           aCaptures: 0,
           a: [
             _inLane(green, 'a', 0, 52),
@@ -417,7 +543,7 @@ void main() {
 
     test('a closed lower lock keeps main-loop tokens circling', () {
       final engine = engineFor(
-        GameRules.hunter,
+        GameRules.hunterV1,
         aCaptures: 0,
         a: [
           _onMainLoop(green, 'a', 0, 49),
@@ -437,7 +563,7 @@ void main() {
 
     test('the last token outside the lane keeps circling', () {
       final engine = engineFor(
-        GameRules.hunter,
+        GameRules.hunterV1,
         aCaptures: 1,
         a: [
           _inLane(green, 'a', 0, 55),
@@ -459,7 +585,7 @@ void main() {
 
     test('a token at home counts as outside the lane', () {
       final engine = engineFor(
-        GameRules.hunter,
+        GameRules.hunterV1,
         aCaptures: 1,
         a: [
           _inLane(green, 'a', 0, 55),
@@ -479,7 +605,7 @@ void main() {
 
     test('re-locking the lane clears the defender\'s pending lap', () {
       final engine = engineFor(
-        GameRules.hunter,
+        GameRules.hunterV1,
         bCaptures: 1,
         a: [
           _onMainLoop(green, 'a', 0, 10),

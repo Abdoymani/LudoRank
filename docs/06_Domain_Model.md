@@ -8,14 +8,14 @@
 - **data:** Drift (DAOs، models، تنفيذ الواجهات في `*_impl.dart`).
 - **presentation:** الشاشات والـ providers، بتاخد الواجهات من `injection_container.dart`. الاستثناءات المقصودة في [11](11_Team_Workflow.md).
 
-## الجداول (schema 12)
+## الجداول (schema 13)
 
 | الجدول | أهم الأعمدة |
 | --- | --- |
 | `players` | `id`، `name`، `normalized_name` (للتكرار)، `is_active` (false = مؤرشف)، `nickname`/`avatar`/`notes` (مش مستخدمين في الشاشات) |
 | `tournaments` | `id`، `name`، `status`، `game_modes` (مفصولة بفاصلة)، `notes` |
 | `tournament_players` | `tournament_id` + `player_id` (فريد) |
-| `matches` | `tournament_id`، `match_number` (1، 2... في البطولة)، `status`، `players_count`، `game_mode`، `limit_rounds`/`limit_minutes`، `starting_seat`، `is_final`، `game_state_json` (اللقطة وقت اللعب)، `summary_json` (سجل المباراة بعد ما تخلص) |
+| `matches` | `tournament_id`، `match_number` (1، 2... في البطولة)، `status`، `players_count`، `game_mode`، `limit_rounds`/`limit_minutes`، `starting_seat`، `is_final`، `seat_colors` (ألوان المقاعد، فاضي = العادي)، `game_state_json` (اللقطة وقت اللعب)، `summary_json` (سجل المباراة بعد ما تخلص، ومن 2026-12-09 فيه قواعد المباراة `rules`) |
 | `match_players` | `match_id`، `player_id`، `seat`، `rank`، `points`، `finished`، `withdrawn` (فريد: مقعد واحد ولاعب واحد لكل مباراة) |
 | `match_player_stats` | لكل لاعب في مباراة منتهية: أكل، اتاكل، ستات، رميات، قطع وصلت |
 
@@ -36,6 +36,7 @@
 | 10 | `matches.starting_seat` |
 | 11 | `matches.is_final` |
 | 12 | `tournaments.notes` و`match_players.withdrawn` |
+| 13 | `matches.seat_colors` |
 
 كل الترقيات في transaction واحدة وتنفع تتعاد. قواعدها في [11](11_Team_Workflow.md).
 

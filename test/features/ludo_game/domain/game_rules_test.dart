@@ -21,8 +21,33 @@ void main() {
       expect(rules.toSet(), hasLength(GameMode.values.length));
     });
 
-    test('Hunter: two locks, count kept in 0..2', () {
+    test('Hunter: one lock that opens at two captures, never closes', () {
       const r = GameRules.hunter;
+      expect(r.captureCap, 2);
+      expect(
+        [r.homeLaneOpen(0), r.homeLaneOpen(1), r.homeLaneOpen(2)],
+        [false, false, true],
+      );
+      expect(r.hasFinishLock, isFalse);
+      expect(r.loseCaptureWhenCaptured, isFalse);
+      expect(r.tokensToFinish, 2);
+      expect(r.capturesMatter, isTrue);
+      expect(GameRules.fast.capturesMatter, isFalse);
+      expect(GameRules.twoTokens.capturesMatter, isFalse);
+    });
+
+    test('old Hunter rules stay a Hunter match', () {
+      expect(GameMode.hunter.acceptsRules(GameRules.hunterV1), isTrue);
+      expect(GameMode.forRules(GameRules.hunterV1), GameMode.hunter);
+      expect(GameMode.fast.acceptsRules(GameRules.hunterV1), isFalse);
+      expect(
+        GameRules.fromJson(GameRules.hunterV1.toJson()),
+        GameRules.hunterV1,
+      );
+    });
+
+    test('old Hunter: two locks, count kept in 0..2', () {
+      const r = GameRules.hunterV1;
       expect(r.captureCap, 2);
       expect([r.homeLaneOpen(0), r.homeLaneOpen(1)], [false, true]);
       expect([r.finishOpen(1), r.finishOpen(2)], [false, true]);

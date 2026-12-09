@@ -9,34 +9,41 @@ enum GameMode {
     id: 'fast',
     name: 'سريع',
     description: 'قطعة برّه من الأول، أكلة تفتح البيت، وأول قطعة توصل تكسب.',
+    summary: 'أول قطعة توصل تكسب.',
     rules: GameRules.fast,
   ),
   classic(
     id: 'classic',
     name: 'كلاسيك',
     description: 'كل القطع في البيت، والبيت مفتوح، ولازم الأربع قطع يوصلوا.',
+    summary: 'الأربع قطع يوصلوا.',
     rules: GameRules.classic,
   ),
   twoTokens(
     id: 'two_tokens',
-    name: 'سباق القطعتين',
+    name: 'قطعتين',
     description: 'زي السريع، بس لازم قطعتين يوصلوا.',
+    summary: 'قطعتين يوصلوا.',
     rules: GameRules.twoTokens,
   ),
   hunter(
     id: 'hunter',
     name: 'الصياد',
     description:
-        'أكلة تفتح قفل البيت وأكلتين تفتح قفل النهاية، '
-        'ولو اتاكلت يتقفل قفل تاني.',
+        'أكلتين تفتح البيت، ولازم قطعتين يوصلوا. '
+        'لو اتاكلت مش بتخسر أكلاتك.',
+    summary: 'أكلتين تفتح البيت، وقطعتين يوصلوا.',
     rules: GameRules.hunter,
+    legacyRules: [GameRules.hunterV1],
   );
 
   const GameMode({
     required this.id,
     required this.name,
     required this.description,
+    required this.summary,
     required this.rules,
+    this.legacyRules = const [],
   });
 
   final String id;
@@ -44,10 +51,22 @@ enum GameMode {
   /// Arabic display name.
   final String name;
 
-  /// One Arabic sentence that explains the mode.
+  /// One Arabic sentence that explains the mode (the modes guide).
   final String description;
 
+  /// A few words for the mode pickers (create tournament / match).
+  final String summary;
+
   final GameRules rules;
+
+  /// Earlier presets of this mode. A match saved while one of them was the
+  /// preset keeps playing by it until it ends.
+  final List<GameRules> legacyRules;
+
+  /// Whether a match of this mode may be played by [other]: the current
+  /// preset or one of the [legacyRules].
+  bool acceptsRules(GameRules other) =>
+      other == rules || legacyRules.contains(other);
 
   static const GameMode defaultMode = GameMode.fast;
 
@@ -59,10 +78,11 @@ enum GameMode {
     return null;
   }
 
-  /// The mode whose preset equals [rules], or null for custom rules.
+  /// The mode whose preset (current or legacy) equals [rules], or null for
+  /// custom rules.
   static GameMode? forRules(GameRules rules) {
     for (final mode in values) {
-      if (mode.rules == rules) return mode;
+      if (mode.acceptsRules(rules)) return mode;
     }
     return null;
   }

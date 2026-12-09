@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:ludo_rank/features/ludo_game/domain/models/match_record.dart';
+import 'package:ludo_rank/features/ludo_game/domain/rules/game_rules.dart';
 import 'package:ludo_rank/features/ludo_game/domain/rules/progress_ranking.dart'
     as progress_ranking;
 
@@ -13,6 +14,10 @@ class MatchSummary {
   final MatchLimit limit;
   final List<MatchEvent> events;
 
+  /// The rules the match was played with. Null for logs saved before the
+  /// rules were stored, or when they can't be read.
+  final GameRules? rules;
+
   /// Counts per player id.
   final Map<String, PlayerTally> tallies;
 
@@ -24,6 +29,7 @@ class MatchSummary {
     required this.limit,
     required this.events,
     required this.tallies,
+    this.rules,
   });
 
   /// Players who really finished (reached the goal), in order.
@@ -62,6 +68,7 @@ class MatchSummary {
     required MatchRecord record,
     required MatchLimit limit,
     required bool endedByLimit,
+    GameRules? rules,
   }) {
     return jsonEncode({
       'version': 1,
@@ -70,6 +77,7 @@ class MatchSummary {
       'playSeconds': record.playSeconds,
       'endedByLimit': endedByLimit,
       if (!limit.isNone) 'limit': limit.toJson(),
+      if (rules != null) 'rules': rules.toJson(),
       'events': [for (final event in record.events) event.toJson()],
     });
   }
@@ -94,6 +102,7 @@ class MatchSummary {
         limit: limit,
         events: record.events,
         tallies: tallies,
+        rules: _readRules(data['rules']),
       );
     } catch (_) {
       return MatchSummary(
@@ -105,6 +114,16 @@ class MatchSummary {
         events: const [],
         tallies: tallies,
       );
+    }
+  }
+
+  /// Bad rules never wipe the rest of the log.
+  static GameRules? _readRules(Object? json) {
+    if (json is! Map) return null;
+    try {
+      return GameRules.fromJson(Map<String, dynamic>.from(json));
+    } catch (_) {
+      return null;
     }
   }
 }

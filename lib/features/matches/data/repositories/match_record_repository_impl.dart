@@ -25,6 +25,7 @@ class MatchRecordRepositoryImpl implements MatchRecordRepository {
             record: record,
             limit: state.limit,
             endedByLimit: state.endedByLimit,
+            rules: state.rules,
           ),
         ),
       ),
