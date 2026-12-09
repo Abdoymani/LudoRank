@@ -2,6 +2,7 @@ import 'package:ludo_rank/core/ui/keep_screen_on.dart';
 import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 import 'package:ludo_rank/core/errors/user_message.dart';
 import 'package:flutter/material.dart';
+import 'package:ludo_rank/shared/widgets/app_backdrop.dart';
 import 'package:ludo_rank/features/matches/presentation/widgets/cancel_match_dialog.dart';
 import 'package:ludo_rank/features/matches/presentation/widgets/by_progress_badge.dart';
 import 'package:provider/provider.dart';
@@ -323,24 +324,27 @@ class _MatchGamePageState extends State<MatchGamePage> {
                   ),
                 ),
               ),
-              body: SafeArea(
-                top: false,
-                child: Stack(
-                  children: <Widget>[
-                    _LiveMatchLayout(
-                      onTokenTap: _onTokenTap,
-                      onMove: _executeMove,
-                    ),
-                    const _LimitLayer(),
-                    const _RollNoticeLayer(),
-                    const _ErrorLayer(),
-                    _ResultLayer(
-                      playerNames: widget.playerNames,
-                      onClose: () => Navigator.pop(context, true),
-                      onRematch: () =>
-                          Navigator.pop(context, MatchGamePage.rematch),
-                    ),
-                  ],
+              // The chosen background pattern, like every other page.
+              body: AppBackdrop(
+                child: SafeArea(
+                  top: false,
+                  child: Stack(
+                    children: <Widget>[
+                      _LiveMatchLayout(
+                        onTokenTap: _onTokenTap,
+                        onMove: _executeMove,
+                      ),
+                      const _LimitLayer(),
+                      const _RollNoticeLayer(),
+                      const _ErrorLayer(),
+                      _ResultLayer(
+                        playerNames: widget.playerNames,
+                        onClose: () => Navigator.pop(context, true),
+                        onRematch: () =>
+                            Navigator.pop(context, MatchGamePage.rematch),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

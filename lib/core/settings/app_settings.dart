@@ -11,8 +11,6 @@ class AppSettings {
   static const String uiSoundEnabledKey = 'ui_sound_enabled';
   static const String themePresetKey = 'theme_preset';
   static const String themeBackgroundKey = 'theme_background';
-  static const String themePresetDarkKey = 'theme_preset_dark';
-  static const String themeBackgroundDarkKey = 'theme_background_dark';
   static const String lastBackupAtKey = 'last_backup_at';
   static const String backupReminderSnoozedUntilKey =
       'backup_reminder_snoozed_until';
@@ -33,34 +31,17 @@ class AppSettings {
   Future<void> setThemeMode(String value) =>
       _prefs.setString(themeModeKey, value);
 
-  /// Id of the colour preset of the light look (see `AppThemePreset`),
-  /// 'gold' by default. Before 2026-12-09 it was the one look of both.
+  /// Id of the colour preset (see `AppThemePreset`), 'gold' by default.
   String get themePreset => _prefs.getString(themePresetKey) ?? 'gold';
 
   Future<void> setThemePreset(String value) =>
       _prefs.setString(themePresetKey, value);
 
-  /// Id of the background pattern of the light look (see
-  /// `AppBackground`), 'none' by default.
+  /// Id of the background pattern (see `AppBackground`), 'none' by default.
   String get themeBackground => _prefs.getString(themeBackgroundKey) ?? 'none';
 
   Future<void> setThemeBackground(String value) =>
       _prefs.setString(themeBackgroundKey, value);
-
-  /// The dark look's colour preset. Until it is chosen it is the light
-  /// one, so a look saved before the split stays the same in both.
-  String get themePresetDark =>
-      _prefs.getString(themePresetDarkKey) ?? themePreset;
-
-  Future<void> setThemePresetDark(String value) =>
-      _prefs.setString(themePresetDarkKey, value);
-
-  /// The dark look's background pattern (the light one until chosen).
-  String get themeBackgroundDark =>
-      _prefs.getString(themeBackgroundDarkKey) ?? themeBackground;
-
-  Future<void> setThemeBackgroundDark(String value) =>
-      _prefs.setString(themeBackgroundDarkKey, value);
 
   bool get soundEnabled => _prefs.getBool(soundEnabledKey) ?? true;
 

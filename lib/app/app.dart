@@ -23,10 +23,7 @@ class LudoRankApp extends StatelessWidget {
             (controller) => controller.uiSoundsOn,
           );
           ThemeData look(Brightness brightness) => withUiSounds(
-            AppTheme.forPreset(
-              themeController.presetFor(brightness),
-              brightness,
-            ),
+            AppTheme.forPreset(themeController.preset, brightness),
             sounds,
             on: uiSoundsOn,
           );

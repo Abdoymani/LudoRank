@@ -18,20 +18,14 @@ Future<ThemeController> _pump(
 }) async {
   SharedPreferences.setMockInitialValues(prefs);
   final controller = ThemeController(settings: await AppSettings.load());
-  // The app follows the controller's mode, like the real one.
-  final app = Consumer<ThemeController>(
-    builder: (context, theme, _) => MaterialApp(
-      themeMode: theme.themeMode,
-      theme: ThemeData.light(),
-      darkTheme: ThemeData.dark(),
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(
-          context,
-        ).copyWith(textScaler: TextScaler.linear(textScale)),
-        child: child!,
-      ),
-      home: Scaffold(appBar: AppBar(actions: const [ThemeModeButton()])),
+  final app = MaterialApp(
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(
+        context,
+      ).copyWith(textScaler: TextScaler.linear(textScale)),
+      child: child!,
     ),
+    home: Scaffold(appBar: AppBar(actions: const [ThemeModeButton()])),
   );
   await tester.pumpWidget(
     ChangeNotifierProvider.value(
@@ -63,50 +57,15 @@ void main() {
 
     await tester.tap(find.text(AppThemePreset.ocean.name));
     await tester.pumpAndSettle();
-    expect(controller.presetFor(Brightness.light).id, 'ocean');
+    expect(controller.preset.id, 'ocean');
 
     await tester.tap(find.text(AppBackground.dots.label));
     await tester.pumpAndSettle();
-    expect(controller.backgroundFor(Brightness.light), AppBackground.dots);
+    expect(controller.background, AppBackground.dots);
 
     final saved = await AppSettings.load();
     expect(saved.themePreset, 'ocean');
     expect(saved.themeBackground, 'dots');
-  });
-
-  testWidgets('the dark look gets its own colour and background', (
-    tester,
-  ) async {
-    final controller = await _pump(tester);
-
-    // The sheet starts on the look on screen (light here).
-    await tester.tap(find.text('الغامق'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(AppThemePreset.violet.name));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text(AppBackground.diamonds.label));
-    await tester.tap(find.text(AppBackground.diamonds.label));
-    await tester.pumpAndSettle();
-
-    expect(controller.presetFor(Brightness.dark).id, 'violet');
-    expect(controller.backgroundFor(Brightness.dark), AppBackground.diamonds);
-    expect(controller.presetFor(Brightness.light).id, 'gold');
-    expect(controller.backgroundFor(Brightness.light), AppBackground.none);
-
-    final saved = await AppSettings.load();
-    expect(saved.themePresetDark, 'violet');
-    expect(saved.themePreset, 'gold');
-  });
-
-  testWidgets('the sheet edits the look on screen, also after the mode '
-      'changes in it', (tester) async {
-    final controller = await _pump(tester, prefs: {'theme_mode': 'light'});
-    await tester.tap(find.text('داكن'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(AppThemePreset.emerald.name));
-    await tester.pumpAndSettle();
-    expect(controller.presetFor(Brightness.dark).id, 'emerald');
-    expect(controller.presetFor(Brightness.light).id, 'gold');
   });
 
   testWidgets('reset brings the original look back', (tester) async {
@@ -117,8 +76,8 @@ void main() {
     await tester.ensureVisible(find.text('الرجوع للشكل الأصلي'));
     await tester.tap(find.text('الرجوع للشكل الأصلي'));
     await tester.pumpAndSettle();
-    expect(controller.presetFor(Brightness.light).id, 'gold');
-    expect(controller.backgroundFor(Brightness.light), AppBackground.none);
+    expect(controller.preset.id, 'gold');
+    expect(controller.background, AppBackground.none);
   });
 
   testWidgets('fits a small phone with large text', (tester) async {

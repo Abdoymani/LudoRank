@@ -16,8 +16,8 @@ void main() {
   test('starts with the default look', () async {
     final c = await controller();
     expect(c.themeMode, ThemeMode.system);
-    expect(c.presetFor(Brightness.light), AppThemePreset.gold);
-    expect(c.backgroundFor(Brightness.light), AppBackground.none);
+    expect(c.preset, AppThemePreset.gold);
+    expect(c.background, AppBackground.none);
   });
 
   test(
@@ -34,8 +34,8 @@ void main() {
 
       final settings = await AppSettings.load();
       final restarted = ThemeController(settings: settings);
-      expect(restarted.presetFor(Brightness.light), AppThemePreset.ocean);
-      expect(restarted.backgroundFor(Brightness.light), AppBackground.dots);
+      expect(restarted.preset, AppThemePreset.ocean);
+      expect(restarted.background, AppBackground.dots);
     },
   );
 
@@ -47,8 +47,8 @@ void main() {
         'theme_background': 'fireworks',
         'theme_mode': 'sepia',
       });
-      expect(c.presetFor(Brightness.light), AppThemePreset.gold);
-      expect(c.backgroundFor(Brightness.light), AppBackground.none);
+      expect(c.preset, AppThemePreset.gold);
+      expect(c.background, AppBackground.none);
       expect(c.themeMode, ThemeMode.system);
     },
   );
@@ -60,57 +60,8 @@ void main() {
     await c.setBackground(AppBackground.ludo);
 
     await c.resetLook();
-    expect(c.presetFor(Brightness.light), AppThemePreset.gold);
-    expect(c.backgroundFor(Brightness.light), AppBackground.none);
+    expect(c.preset, AppThemePreset.gold);
+    expect(c.background, AppBackground.none);
     expect(c.themeMode, ThemeMode.dark);
-  });
-
-  test('each look keeps its own colour and background', () async {
-    final c = await controller();
-    await c.setPreset(AppThemePreset.ocean, only: Brightness.dark);
-    await c.setBackground(AppBackground.ludo, only: Brightness.dark);
-    await c.setPreset(AppThemePreset.ruby, only: Brightness.light);
-
-    expect(c.presetFor(Brightness.light), AppThemePreset.ruby);
-    expect(c.presetFor(Brightness.dark), AppThemePreset.ocean);
-    expect(c.backgroundFor(Brightness.light), AppBackground.none);
-    expect(c.backgroundFor(Brightness.dark), AppBackground.ludo);
-
-    final restarted = ThemeController(settings: await AppSettings.load());
-    expect(restarted.presetFor(Brightness.light), AppThemePreset.ruby);
-    expect(restarted.presetFor(Brightness.dark), AppThemePreset.ocean);
-    expect(restarted.backgroundFor(Brightness.dark), AppBackground.ludo);
-
-    await c.resetLook();
-    for (final look in Brightness.values) {
-      expect(c.presetFor(look), AppThemePreset.gold);
-      expect(c.backgroundFor(look), AppBackground.none);
-    }
-  });
-
-  test(
-    'changing only the light look leaves the dark one after a restart',
-    () async {
-      final c = await controller();
-      await c.setPreset(AppThemePreset.ocean, only: Brightness.light);
-      await c.setBackground(AppBackground.dots, only: Brightness.light);
-
-      final restarted = ThemeController(settings: await AppSettings.load());
-      expect(restarted.presetFor(Brightness.light), AppThemePreset.ocean);
-      expect(restarted.backgroundFor(Brightness.light), AppBackground.dots);
-      expect(restarted.presetFor(Brightness.dark), AppThemePreset.gold);
-      expect(restarted.backgroundFor(Brightness.dark), AppBackground.none);
-    },
-  );
-
-  test('a look saved before the split stays the same in both', () async {
-    final c = await controller({
-      'theme_preset': 'emerald',
-      'theme_background': 'dots',
-    });
-    for (final look in Brightness.values) {
-      expect(c.presetFor(look), AppThemePreset.emerald);
-      expect(c.backgroundFor(look), AppBackground.dots);
-    }
   });
 }

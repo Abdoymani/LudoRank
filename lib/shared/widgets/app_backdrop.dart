@@ -17,13 +17,13 @@ class AppBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final dark = scheme.brightness == Brightness.dark;
     final background = context.select<ThemeController, AppBackground>(
-      (controller) => controller.backgroundFor(scheme.brightness),
+      (controller) => controller.background,
     );
     if (background == AppBackground.none) return child;
 
+    final scheme = Theme.of(context).colorScheme;
+    final dark = scheme.brightness == Brightness.dark;
     return Stack(
       children: [
         Positioned.fill(
