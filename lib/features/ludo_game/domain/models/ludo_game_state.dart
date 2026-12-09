@@ -191,7 +191,6 @@ class LudoGameState extends Equatable {
     return finishedPlayerIds.length;
   }
 
-  /// هل ما زال هناك لاعبون لم ينهوا اللعبة؟
   /// Whether the step from [before] to this state cancelled [before]'s
   /// turn with three sixes: the turn passed and the log's last event is
   /// that player's three-sixes event of that very turn. (A turn can also
@@ -207,6 +206,7 @@ class LudoGameState extends Equatable {
         last.turn == before.record.turns;
   }
 
+  /// هل ما زال هناك لاعبون لم ينهوا اللعبة؟
   bool get hasUnfinishedPlayers {
     return finishedPlayerIds.length < players.length;
   }

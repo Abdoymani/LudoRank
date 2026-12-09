@@ -33,3 +33,14 @@ String boardColorName(LudoPlayerColor color) {
 Color onSeatColor(Color background) {
   return background.computeLuminance() > 0.5 ? Colors.black87 : Colors.white;
 }
+
+/// [seat] as a text colour that stays readable on the page: darker in a
+/// light theme (the board yellow and green are too pale for text there),
+/// lighter in a dark one. Same hue, so it still reads as the seat colour.
+Color seatTextColor(Color seat, Brightness brightness) {
+  final hsl = HSLColor.fromColor(seat);
+  final lightness = brightness == Brightness.light
+      ? (hsl.lightness < 0.27 ? hsl.lightness : 0.27)
+      : (hsl.lightness > 0.64 ? hsl.lightness : 0.64);
+  return hsl.withLightness(lightness).toColor();
+}

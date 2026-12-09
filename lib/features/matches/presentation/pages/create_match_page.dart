@@ -802,7 +802,12 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
                               showSeat ? 'المقعد: $seat' : 'المقعد بالقرعة',
                           ].join(' · '),
                           style: TextStyle(
-                            color: selected ? tileColor : null,
+                            color: selected
+                                ? seatTextColor(
+                                    tileColor,
+                                    Theme.of(context).brightness,
+                                  )
+                                : null,
                             fontWeight: selected
                                 ? FontWeight.w600
                                 : FontWeight.normal,

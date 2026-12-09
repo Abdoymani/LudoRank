@@ -294,6 +294,37 @@ void main() {
       expect(sl<AppSettings>().twoPlayerColorPair, 0);
     });
   });
+
+  group('seatTextColor', () {
+    double contrast(Color a, Color b) {
+      final la = a.computeLuminance(), lb = b.computeLuminance();
+      return ((la > lb ? la : lb) + 0.05) / ((la > lb ? lb : la) + 0.05);
+    }
+
+    for (final color in LudoPlayerColor.values) {
+      test('${color.name} text is readable on light and dark cards', () {
+        final seat = boardColor(color);
+        const light = Colors.white, dark = Color(0xFF1E1E22);
+        // The selected card: the page with 16% of the seat colour on top.
+        final lightCard = Color.alphaBlend(seat.withValues(alpha: 0.16), light);
+        final darkCard = Color.alphaBlend(seat.withValues(alpha: 0.16), dark);
+
+        expect(
+          contrast(seatTextColor(seat, Brightness.light), lightCard),
+          greaterThan(4.0),
+        );
+        expect(
+          contrast(seatTextColor(seat, Brightness.dark), darkCard),
+          greaterThan(4.0),
+        );
+        // Same hue: it still reads as the seat colour.
+        expect(
+          HSLColor.fromColor(seatTextColor(seat, Brightness.light)).hue,
+          closeTo(HSLColor.fromColor(seat).hue, 1),
+        );
+      });
+    }
+  });
 }
 
 /// Settings whose colour-choice writes fail (a full disk, say).
