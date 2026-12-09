@@ -77,6 +77,15 @@ void main() {
   });
 
   group('GameMode', () {
+    test('isLegacy: only an earlier preset of the same mode', () {
+      expect(GameMode.hunter.isLegacy(GameRules.hunterV1), isTrue);
+      expect(GameMode.hunter.isLegacy(GameRules.hunter), isFalse);
+      expect(GameMode.fast.isLegacy(GameRules.hunterV1), isFalse);
+      for (final mode in GameMode.values) {
+        expect(mode.isLegacy(mode.rules), isFalse, reason: mode.id);
+      }
+    });
+
     test('ids are stable', () {
       expect(GameMode.values.map((m) => m.id), [
         'fast',

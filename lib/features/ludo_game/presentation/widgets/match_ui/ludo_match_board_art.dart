@@ -498,7 +498,7 @@ class _MatchBoardPainter extends CustomPainter {
       }
 
       final captures = owner?.captureCount ?? 0;
-      final path = _pathFor(color);
+      final path = LudoPaths.forColor(color);
 
       // Each colour's locks face the way its tokens walk into the home
       // lane (shackle towards the centre), so the four homes differ.
@@ -704,19 +704,6 @@ class _MatchBoardPainter extends CustomPainter {
     }
     path.close();
     canvas.drawPath(path, Paint()..color = const Color(0xFF68736F));
-  }
-
-  LudoPath _pathFor(LudoPlayerColor color) {
-    switch (color) {
-      case LudoPlayerColor.green:
-        return LudoPaths.green;
-      case LudoPlayerColor.yellow:
-        return LudoPaths.yellow;
-      case LudoPlayerColor.red:
-        return LudoPaths.red;
-      case LudoPlayerColor.blue:
-        return LudoPaths.blue;
-    }
   }
 
   @override

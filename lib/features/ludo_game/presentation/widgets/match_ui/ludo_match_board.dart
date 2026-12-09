@@ -606,7 +606,7 @@ class _LudoMatchBoardState extends State<LudoMatchBoard>
     if (player == null) return;
 
     final token = player.tokens.firstWhere((t) => t.id == tokenId);
-    final path = _pathFor(player.color);
+    final path = LudoPaths.forColor(player.color);
     final geometry = LudoBoardGeometry.instance;
 
     // القطعة الموجودة في البيت ليس لها Position صالح على مسار اللعب.
@@ -739,15 +739,6 @@ class _LudoMatchBoardState extends State<LudoMatchBoard>
       timer.cancel();
     }
     _stepTimers.clear();
-  }
-
-  LudoPath _pathFor(LudoPlayerColor color) {
-    return switch (color) {
-      LudoPlayerColor.red => LudoPaths.red,
-      LudoPlayerColor.green => LudoPaths.green,
-      LudoPlayerColor.yellow => LudoPaths.yellow,
-      LudoPlayerColor.blue => LudoPaths.blue,
-    };
   }
 
   /// Progress inside the current hop, 0..1 (linear).

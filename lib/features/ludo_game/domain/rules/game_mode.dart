@@ -68,6 +68,11 @@ enum GameMode {
   bool acceptsRules(GameRules other) =>
       other == rules || legacyRules.contains(other);
 
+  /// Whether [other] is one of this mode's earlier presets (an older
+  /// match still playing by them, such as the old Hunter).
+  bool isLegacy(GameRules other) =>
+      other != rules && legacyRules.contains(other);
+
   static const GameMode defaultMode = GameMode.fast;
 
   /// null for an id this app version does not know.

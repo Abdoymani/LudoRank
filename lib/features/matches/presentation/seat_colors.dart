@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:ludo_rank/features/ludo_game/domain/entities/ludo_player.dart';
+import 'package:ludo_rank/features/ludo_game/presentation/widgets/match_ui/match_ui_colors.dart';
 import 'package:ludo_rank/features/matches/domain/entities/seat_colors.dart';
 
 /// Board colour of a seat, as the match deals them (see [SeatColors]):
@@ -14,15 +15,9 @@ String seatColorName(int seat, int playersCount, String? stored) {
   return boardColorName(SeatColors.colorOf(seat, playersCount, stored));
 }
 
-/// The colour shown for [color] outside the board (lists, dialogs).
-Color boardColor(LudoPlayerColor color) {
-  return switch (color) {
-    LudoPlayerColor.green => Colors.green,
-    LudoPlayerColor.yellow => Colors.yellow.shade700,
-    LudoPlayerColor.blue => Colors.blue,
-    LudoPlayerColor.red => Colors.red,
-  };
-}
+/// The colour shown for [color] outside the board (lists, dialogs): the
+/// board's own colour, so a seat looks the same everywhere.
+Color boardColor(LudoPlayerColor color) => matchUiColorFor(color);
 
 /// Arabic name of [color].
 String boardColorName(LudoPlayerColor color) {

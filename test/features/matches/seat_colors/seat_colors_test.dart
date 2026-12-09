@@ -15,6 +15,8 @@ import 'package:ludo_rank/features/matches/domain/repositories/match_repository.
 import 'package:ludo_rank/features/matches/domain/services/match_game_service.dart';
 import 'package:ludo_rank/features/matches/domain/use_cases/create_match.dart';
 import 'package:ludo_rank/features/matches/presentation/pages/create_match_page.dart';
+import 'package:ludo_rank/features/matches/presentation/seat_colors.dart';
+import 'package:ludo_rank/features/ludo_game/presentation/widgets/match_ui/match_ui_colors.dart';
 import 'package:ludo_rank/features/matches/presentation/widgets/seat_order_dialog.dart';
 import 'package:ludo_rank/features/tournaments/domain/entities/tournament.dart';
 
@@ -149,6 +151,12 @@ void main() {
         [for (final p in session.state.players) (p.seat, p.color)],
         [(1, _yellow), (2, _red)],
       );
+    });
+
+    test('seat colours in lists are the board colours', () {
+      for (final color in LudoPlayerColor.values) {
+        expect(boardColor(color), matchUiColorFor(color), reason: '$color');
+      }
     });
 
     test('a colour set the match may not play is refused', () async {

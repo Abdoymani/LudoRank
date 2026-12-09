@@ -80,13 +80,10 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> {
   /// be loaded when the dialog opens from home).
   Future<void> _numberIfTaken() async {
     try {
-      final all = await context
+      final names = await context
           .read<TournamentProvider>()
-          .repository
-          .getAllTournaments();
-      final name = DefaultTournamentName.unique(_defaultName, [
-        for (final tournament in all) tournament.name,
-      ]);
+          .allTournamentNames();
+      final name = DefaultTournamentName.unique(_defaultName, names);
       // Only while the field still holds the default name.
       if (!mounted || name == _defaultName) return;
       if (_nameController.text != _defaultName) return;
