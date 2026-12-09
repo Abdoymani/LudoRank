@@ -27,6 +27,7 @@ flutter test test/features/ludo_game/engine_regressions_test.dart
 | `test/features/ludo_game/domain/game_rules_test.dart` | قيم الأنماط وحفظها في الـ snapshot، وقراية النسخة 1 القديمة |
 | `test/features/matches/game_modes_flow_test.dart` | أنماط البطولة، رفض مباراة بنمط مش مسموح، اختيار النمط في إنشاء مباراة، ومايجريشن 6 ← 7 |
 | `test/core/database/*` | الجداول، الفهارس، المايجريشن |
+| `test/core/database/schema_snapshots_test.dart` | كل إصدار قديم من قاعدة البيانات (2..13 في `drift_schemas/`) بيترقّى ويطلع زي التثبيت الجديد بالظبط. لما تغيّر جدول: زوّد `schemaVersion` واكتب المايجريشن، وبعدين `dart run drift_dev schema dump lib/core/database/database.dart drift_schemas/` و`dart run drift_dev schema generate drift_schemas/ test/core/database/generated/` |
 | `test/features/tournaments/...` | حالة البطولة، الترتيب، إلغاء المباراة |
 | `test/features/matches/...` | تشغيل المباراة وحفظها واسترجاعها، واختيار الصوت لكل رمية وحركة |
 | `test/features/backup/backup_restore_service_test.dart` | الاسترجاع من `.db` و`.json`، النسخ القديمة والأحدث والبايظة، ونسخة الأمان، وإن الفشل في النص ما بيغيرش حاجة |
