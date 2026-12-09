@@ -103,6 +103,26 @@ void main() {
       expect(field(tester).controller!.text, '$today (2)');
     });
 
+    testWidgets('a quick "إنشاء" still gets the numbered name', (tester) async {
+      final today = DefaultTournamentName.forDate(DateTime.now());
+      await app.addTournament(today, createdAt: DateTime(2026));
+      await app.pump(tester);
+      await tester.pumpAndSettle();
+
+      // Tap "إنشاء" as soon as the dialog shows, without waiting.
+      await tester.tap(find.text('إنشاء بطولة جديدة'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text('إنشاء'));
+      await tester.pumpAndSettle();
+
+      final names = [
+        for (final t in await sl<TournamentRepository>().getAllTournaments())
+          t.name,
+      ];
+      expect(names, unorderedEquals([today, '$today (2)']));
+    });
+
     testWidgets('typing replaces the default name', (tester) async {
       await app.pump(tester);
       await tester.pumpAndSettle();

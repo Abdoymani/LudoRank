@@ -51,6 +51,14 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> {
 
   bool _saving = false;
 
+  /// The duplicate-name check started when the dialog opened; saving
+  /// waits for it so a quick "إنشاء" still gets the numbered name.
+  late final Future<void> _nameCheck;
+
+  /// Set once the user taps or types in the field: the check then leaves
+  /// the name (and the cursor) alone.
+  bool _touched = false;
+
   static TextEditingController _selected(String text) {
     return TextEditingController.fromValue(
       TextEditingValue(
@@ -63,7 +71,7 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> {
   @override
   void initState() {
     super.initState();
-    _numberIfTaken();
+    _nameCheck = _numberIfTaken();
   }
 
   /// A second tournament made today gets "(2)" on its default name. All
@@ -79,7 +87,7 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> {
         for (final tournament in all) tournament.name,
       ]);
       // Only while the field still holds the untouched default.
-      if (!mounted || name == _defaultName) return;
+      if (!mounted || name == _defaultName || _touched) return;
       if (_nameController.text != _defaultName) return;
       _nameController.value = TextEditingValue(
         text: name,
@@ -97,7 +105,8 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> {
   }
 
   Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
+    await _nameCheck;
+    if (!mounted || !_formKey.currentState!.validate()) return;
 
     final tournament = Tournament(
       id: const Uuid().v4(),
@@ -157,6 +166,8 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> {
                   textAlign: TextAlign.left,
                   controller: _nameController,
                   autofocus: true,
+                  onTap: () => _touched = true,
+                  onChanged: (_) => _touched = true,
                   maxLength: Tournament.maxNameLength,
                   decoration: const InputDecoration(labelText: "اسم البطولة"),
                   validator: (value) {

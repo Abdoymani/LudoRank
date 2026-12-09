@@ -265,6 +265,27 @@ void main() {
       expect(() => validate(state), returnsNormally);
     });
 
+    test('rejects a turn still rolling with three sixes in the hand', () {
+      // The third six cancels the turn the moment it is rolled, so this
+      // can only come from a damaged save.
+      final state = _state(
+        phase: TurnPhase.rolling,
+        rolls: const [
+          DiceRoll(value: 6, sequence: 1),
+          DiceRoll(value: 6, sequence: 2),
+          DiceRoll(value: 6, sequence: 3),
+        ],
+        availableRolls: const [
+          DiceRoll(value: 6, sequence: 1),
+          DiceRoll(value: 6, sequence: 2),
+          DiceRoll(value: 6, sequence: 3),
+        ],
+        sixRollCount: 3,
+      );
+
+      expect(() => validate(state), throwsStateError);
+    });
+
     test('rejects playing phase without available rolls', () {
       final state = _state(phase: TurnPhase.playing);
 

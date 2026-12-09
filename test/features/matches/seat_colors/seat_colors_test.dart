@@ -79,6 +79,10 @@ void main() {
       expect(SeatColors.colorOf(2, 2, 'yellow,red'), _red);
       expect(SeatColors.colorOf(2, 2, 'nonsense'), _blue);
       expect(SeatColors.colorOf(4, 4, null), _red);
+      // An old match a migration repaired to a count of 2 with seats 1
+      // and 4: the extra seat gets its board-order colour, no crash.
+      expect(SeatColors.colorOf(4, 2, null), _red);
+      expect(SeatColors.colorOf(3, 2, 'yellow,red'), _blue);
     });
   });
 

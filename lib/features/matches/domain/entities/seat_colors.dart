@@ -89,13 +89,13 @@ abstract final class SeatColors {
   }
 
   /// The colour of [seat] (1-based) for a stored value. Falls back to the
-  /// default colours when the value cannot be read, so lists never crash.
+  /// default colours when the value cannot be read, and to the board order
+  /// for a seat past the count (an old match repaired by a migration can
+  /// keep seats 1 and 4 with a count of 2), so lists never crash.
   static LudoPlayerColor colorOf(int seat, int playersCount, String? stored) {
     final colors = decode(stored, playersCount) ?? defaults(playersCount);
-    if (seat < 1 || seat > colors.length) {
-      throw ArgumentError('المقعد $seat خارج المدى.');
-    }
-    return colors[seat - 1];
+    if (seat >= 1 && seat <= colors.length) return colors[seat - 1];
+    return _all[(seat - 1) % _all.length];
   }
 
   static bool _same(List<LudoPlayerColor> a, List<LudoPlayerColor> b) {
