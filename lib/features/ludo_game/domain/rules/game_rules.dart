@@ -64,7 +64,7 @@ class GameRules extends Equatable {
     bonusRollOnTokenHome: true,
   );
 
-  /// Two-token race: like Fast, but two tokens must finish.
+  /// Two tokens (قطعتين): like Fast, but two tokens must finish.
   static const GameRules twoTokens = GameRules(
     startTokensOut: 1,
     capturesToOpenHomeLane: 1,

@@ -418,7 +418,12 @@ class _MatchTitle extends StatelessWidget {
           ),
           if (mode != null) ...[
             const SizedBox(width: 8),
-            GameModeLabel(key: const ValueKey('match-mode-label'), mode: mode),
+            GameModeLabel(
+              key: const ValueKey('match-mode-label'),
+              mode: mode,
+              // A match saved under the mode's older rules (old Hunter).
+              legacy: rules != mode.rules,
+            ),
           ],
         ],
       ),

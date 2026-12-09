@@ -9,18 +9,21 @@ enum GameMode {
     id: 'fast',
     name: 'سريع',
     description: 'قطعة برّه من الأول، أكلة تفتح البيت، وأول قطعة توصل تكسب.',
+    summary: 'أول قطعة توصل تكسب.',
     rules: GameRules.fast,
   ),
   classic(
     id: 'classic',
     name: 'كلاسيك',
     description: 'كل القطع في البيت، والبيت مفتوح، ولازم الأربع قطع يوصلوا.',
+    summary: 'الأربع قطع يوصلوا.',
     rules: GameRules.classic,
   ),
   twoTokens(
     id: 'two_tokens',
-    name: 'سباق القطعتين',
+    name: 'قطعتين',
     description: 'زي السريع، بس لازم قطعتين يوصلوا.',
+    summary: 'قطعتين يوصلوا.',
     rules: GameRules.twoTokens,
   ),
   hunter(
@@ -29,6 +32,7 @@ enum GameMode {
     description:
         'أكلتين تفتح البيت، ولازم قطعتين يوصلوا. '
         'لو اتاكلت مش بتخسر أكلاتك.',
+    summary: 'أكلتين تفتح البيت، وقطعتين يوصلوا.',
     rules: GameRules.hunter,
     legacyRules: [GameRules.hunterV1],
   );
@@ -37,6 +41,7 @@ enum GameMode {
     required this.id,
     required this.name,
     required this.description,
+    required this.summary,
     required this.rules,
     this.legacyRules = const [],
   });
@@ -46,8 +51,11 @@ enum GameMode {
   /// Arabic display name.
   final String name;
 
-  /// One Arabic sentence that explains the mode.
+  /// One Arabic sentence that explains the mode (the modes guide).
   final String description;
+
+  /// A few words for the mode pickers (create tournament / match).
+  final String summary;
 
   final GameRules rules;
 

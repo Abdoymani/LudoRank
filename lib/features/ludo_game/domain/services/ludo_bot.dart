@@ -19,7 +19,7 @@ import 'package:ludo_rank/features/ludo_game/domain/services/ludo_game_engine.da
 /// leaves for the other players' turns:
 ///
 /// - how far its pieces got, counting most the ones that decide the
-///   match in this mode (the first piece in Fast, two in Two-token race,
+///   match in this mode (the first piece in Fast, two in Two tokens (قطعتين),
 ///   all four in Classic);
 /// - how likely each piece is to be eaten before its next turn, from
 ///   where the other players' pieces stand (a piece on a safe cell, in the

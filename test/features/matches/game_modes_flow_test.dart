@@ -110,7 +110,7 @@ void main() {
     await app.pumpPage(tester, CreateMatchPage(tournamentId: id));
     await tester.pumpAndSettle();
 
-    expect(find.text('نمط المباراة: سباق القطعتين'), findsOneWidget);
+    expect(find.text('نمط المباراة: قطعتين'), findsOneWidget);
     expect(find.byType(ChoiceChip), findsNothing);
   });
 
@@ -141,7 +141,7 @@ void main() {
     await tester.pump();
 
     expect(button().onPressed, isNotNull);
-    expect(find.text(GameMode.hunter.description), findsOneWidget);
+    expect(find.text(GameMode.hunter.summary), findsOneWidget);
   });
 
   testWidgets('the tournament picker never ends up empty', (tester) async {

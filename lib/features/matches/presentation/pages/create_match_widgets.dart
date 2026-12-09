@@ -120,9 +120,9 @@ class _GameModeSection extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  mode.description,
+                  mode.summary,
                   style: theme.textTheme.bodySmall,
-                  textDirection: textDirectionOf(mode.description),
+                  textDirection: textDirectionOf(mode.summary),
                   textAlign: TextAlign.left,
                 ),
               ],
