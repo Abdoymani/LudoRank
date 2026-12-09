@@ -107,10 +107,10 @@ class LudoMatchBoard extends StatefulWidget {
   static double destinationHitSide(double cell) => cell * 1.4;
 
   /// Size of one dice chip next to the selected token: grows with the
-  /// cells (about 1.6 cells), never under 40 (a comfortable tap) and
-  /// never over 56 (a tablet).
+  /// cells (about 1.38 cells, 36 on a 412dp phone), never under 34 and
+  /// never over 48 (a tablet).
   static double boardDieSizeFor(double cell) =>
-      (cell * 1.6).clamp(40.0, 56.0).toDouble();
+      (cell * 1.38).clamp(34.0, 48.0).toDouble();
 
   @override
   State<LudoMatchBoard> createState() => _LudoMatchBoardState();

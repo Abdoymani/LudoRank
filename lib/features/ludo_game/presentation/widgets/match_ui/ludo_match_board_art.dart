@@ -163,7 +163,7 @@ class _MatchBoardPainter extends CustomPainter {
           break;
         case LudoBoardCellKind.safe:
           canvas.drawRect(rect, Paint()..color = const Color(0xFFFFFDF7));
-          _paintStar(canvas, rect.center, cell * .19);
+          _paintStar(canvas, rect.center, cell * .23);
           break;
         case LudoBoardCellKind.start:
           canvas.drawRect(rect, Paint()..color = const Color(0xFFFFFEFA));
@@ -360,7 +360,7 @@ class _MatchBoardPainter extends CustomPainter {
         ..color = tone,
     );
     canvas.drawCircle(center, cell * .08, Paint()..color = tone);
-    _paintStar(canvas, center, cell * .15);
+    _paintStar(canvas, center, cell * .18);
   }
 
   void _paintHomeLaneTile(Canvas canvas, Rect rect, Color tone, double cell) {
@@ -500,27 +500,78 @@ class _MatchBoardPainter extends CustomPainter {
       final captures = owner?.captureCount ?? 0;
       final path = _pathFor(color);
 
+      // Each colour's locks face the way its tokens walk into the home
+      // lane (shackle towards the centre), so the four homes differ.
+      final turn = _laneTurn(path, side);
+
       if (!rules.homeLaneOpen(captures)) {
-        _paintLock(canvas, side, cell, color, path.homePath.first);
-        // Hunter: one dot per capture the lock needs, filled for each
-        // capture made, so the players see how far they are.
-        if (rules.capturesToOpenHomeLane > 1) {
-          _paintCapturePips(
-            canvas,
-            side,
-            cell,
-            color,
-            path.homePath.first,
-            made: captures,
-            needed: rules.capturesToOpenHomeLane,
-          );
-        }
+        _turned(
+          canvas,
+          geometry.cellCenter(path.homePath.first, side),
+          turn,
+          () {
+            _paintLock(canvas, side, cell, color, path.homePath.first);
+            // Hunter: one dot per capture the lock needs, filled for each
+            // capture made, so the players see how far they are. They sit
+            // behind the lock (on the side the tokens come from).
+            if (rules.capturesToOpenHomeLane > 1) {
+              _paintCapturePips(
+                canvas,
+                side,
+                cell,
+                color,
+                path.homePath.first,
+                made: captures,
+                needed: rules.capturesToOpenHomeLane,
+              );
+            }
+          },
+        );
       }
 
       if (!rules.finishOpen(captures)) {
-        _paintLock(canvas, side, cell, color, path.finishPosition);
+        _turned(
+          canvas,
+          geometry.cellCenter(path.finishPosition, side),
+          turn,
+          () {
+            _paintLock(canvas, side, cell, color, path.finishPosition);
+          },
+        );
       }
     }
+  }
+
+  /// The rotation that turns "up" into the direction [path]'s home lane
+  /// walks (towards the centre): 0 for red (bottom), a quarter turn for
+  /// green (left), half for yellow (top), three quarters for blue (right).
+  double _laneTurn(LudoPath path, double side) {
+    final from = geometry.cellCenter(path.homePath[0], side);
+    final to = geometry.cellCenter(path.homePath[1], side);
+    final walk = to - from;
+    final angle = math.atan2(walk.dy, walk.dx) + math.pi / 2;
+    // Snap to a quarter turn so the icon stays crisp.
+    return (angle / (math.pi / 2)).round() * (math.pi / 2);
+  }
+
+  /// Paints [paint] rotated by [turn] around [center].
+  void _turned(
+    Canvas canvas,
+    Offset center,
+    double turn,
+    void Function() paint,
+  ) {
+    if (turn == 0) {
+      paint();
+      return;
+    }
+    canvas
+      ..save()
+      ..translate(center.dx, center.dy)
+      ..rotate(turn)
+      ..translate(-center.dx, -center.dy);
+    paint();
+    canvas.restore();
   }
 
   void _paintLock(
