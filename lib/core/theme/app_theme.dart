@@ -209,7 +209,13 @@ abstract final class AppTheme {
       ),
 
       // Dialogs
+      // Dialogs: 16 from the sides (the default 40 left a 412dp phone a
+      // 332dp dialog), at least 360 so short confirms do not shrink to
+      // their text, and at most 520 on tablets. Both limits are capped
+      // by the space there is (a 360dp phone gets 328).
       dialogTheme: DialogThemeData(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        constraints: const BoxConstraints(minWidth: 360, maxWidth: 520),
         backgroundColor: surface,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(

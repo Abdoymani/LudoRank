@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 import 'package:ludo_rank/app/app_routes.dart';
 import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
 import 'package:ludo_rank/features/ludo_game/presentation/widgets/game_mode_widgets.dart';
+import 'package:ludo_rank/features/tournaments/domain/default_tournament_name.dart';
 import 'package:ludo_rank/features/tournaments/domain/entities/tournament.dart';
 import 'package:ludo_rank/features/tournaments/presentation/providers/tournament_provider.dart';
 
@@ -39,11 +40,55 @@ class CreateTournamentDialog extends StatefulWidget {
 class _CreateTournamentDialogState extends State<CreateTournamentDialog> {
   final _formKey = GlobalKey<FormState>();
 
-  final _nameController = TextEditingController();
+  /// Starts with today's default name, all selected: typing replaces it,
+  /// a tap inside the field lets the user edit it.
+  late final TextEditingController _nameController = _selected(_defaultName);
+
+  /// The default name as first shown (before the duplicate check).
+  final String _defaultName = DefaultTournamentName.forDate(DateTime.now());
 
   Set<GameMode> _gameModes = {GameMode.defaultMode};
 
   bool _saving = false;
+
+  static TextEditingController _selected(String text) {
+    return TextEditingController.fromValue(
+      TextEditingValue(
+        text: text,
+        selection: TextSelection(baseOffset: 0, extentOffset: text.length),
+      ),
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _numberIfTaken();
+  }
+
+  /// A second tournament made today gets "(2)" on its default name. All
+  /// tournaments are read from the database (the provider's list may not
+  /// be loaded when the dialog opens from home).
+  Future<void> _numberIfTaken() async {
+    try {
+      final all = await context
+          .read<TournamentProvider>()
+          .repository
+          .getAllTournaments();
+      final name = DefaultTournamentName.unique(_defaultName, [
+        for (final tournament in all) tournament.name,
+      ]);
+      // Only while the field still holds the untouched default.
+      if (!mounted || name == _defaultName) return;
+      if (_nameController.text != _defaultName) return;
+      _nameController.value = TextEditingValue(
+        text: name,
+        selection: TextSelection(baseOffset: 0, extentOffset: name.length),
+      );
+    } catch (e) {
+      debugPrint('Tournament names load failed: $e');
+    }
+  }
 
   @override
   void dispose() {
