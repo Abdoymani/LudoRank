@@ -8,7 +8,7 @@
 - **data:** Drift (DAOs، models، تنفيذ الواجهات في `*_impl.dart`).
 - **presentation:** الشاشات والـ providers، بتاخد الواجهات من `injection_container.dart`. الاستثناءات المقصودة في [11](11_Team_Workflow.md).
 
-## الجداول (schema 12)
+## الجداول (schema 13)
 
 | الجدول | أهم الأعمدة |
 | --- | --- |
