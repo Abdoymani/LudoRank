@@ -66,11 +66,12 @@ class ThemeController extends ChangeNotifier {
     final dark = only != Brightness.light && _darkPreset.id != preset.id;
     if (!light && !dark) return;
 
-    if (light) await _settings.setThemePreset(preset.id);
-    if (dark) await _settings.setThemePresetDark(preset.id);
-
     if (light) _lightPreset = preset;
     if (dark) _darkPreset = preset;
+    // Both are written: an unsaved dark look reads the light key, so a
+    // light-only change must pin the dark one too.
+    await _settings.setThemePreset(_lightPreset.id);
+    await _settings.setThemePresetDark(_darkPreset.id);
     notifyListeners();
   }
 
@@ -83,11 +84,10 @@ class ThemeController extends ChangeNotifier {
     final dark = only != Brightness.light && _darkBackground != background;
     if (!light && !dark) return;
 
-    if (light) await _settings.setThemeBackground(background.id);
-    if (dark) await _settings.setThemeBackgroundDark(background.id);
-
     if (light) _lightBackground = background;
     if (dark) _darkBackground = background;
+    await _settings.setThemeBackground(_lightBackground.id);
+    await _settings.setThemeBackgroundDark(_darkBackground.id);
     notifyListeners();
   }
 

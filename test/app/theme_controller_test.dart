@@ -88,6 +88,21 @@ void main() {
     }
   });
 
+  test(
+    'changing only the light look leaves the dark one after a restart',
+    () async {
+      final c = await controller();
+      await c.setPreset(AppThemePreset.ocean, only: Brightness.light);
+      await c.setBackground(AppBackground.dots, only: Brightness.light);
+
+      final restarted = ThemeController(settings: await AppSettings.load());
+      expect(restarted.presetFor(Brightness.light), AppThemePreset.ocean);
+      expect(restarted.backgroundFor(Brightness.light), AppBackground.dots);
+      expect(restarted.presetFor(Brightness.dark), AppThemePreset.gold);
+      expect(restarted.backgroundFor(Brightness.dark), AppBackground.none);
+    },
+  );
+
   test('a look saved before the split stays the same in both', () async {
     final c = await controller({
       'theme_preset': 'emerald',

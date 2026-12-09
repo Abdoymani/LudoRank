@@ -80,9 +80,10 @@ class ThemeSheet extends StatefulWidget {
 }
 
 class _ThemeSheetState extends State<ThemeSheet> {
-  /// The look whose colour and background the sheet changes; starts with
-  /// the one on screen.
-  Brightness? _editing;
+  /// The look whose colour and background the sheet changes: the one on
+  /// screen (even when the mode changes in the sheet) until the user
+  /// picks one with the switch.
+  Brightness? _picked;
 
   static const Map<Brightness, String> _lookLabels = {
     Brightness.light: 'الفاتح',
@@ -95,7 +96,7 @@ class _ThemeSheetState extends State<ThemeSheet> {
     final controller = context.watch<ThemeController>();
     final theme = Theme.of(context);
     final titleStyle = theme.textTheme.titleSmall;
-    final editing = _editing ??= theme.brightness;
+    final editing = _picked ?? theme.brightness;
     final editedPreset = controller.presetFor(editing);
 
     return SingleChildScrollView(
@@ -176,7 +177,7 @@ class _ThemeSheetState extends State<ThemeSheet> {
                 ),
             ],
             selected: {editing},
-            onSelectionChanged: (s) => setState(() => _editing = s.first),
+            onSelectionChanged: (s) => setState(() => _picked = s.first),
           ),
           const SizedBox(height: 16),
           Text(
@@ -217,7 +218,7 @@ class _ThemeSheetState extends State<ThemeSheet> {
                     background: background,
                     selected: background == controller.backgroundFor(editing),
                     // The preview shows the edited look's own colours.
-                    fill: editedPreset.surface(editing),
+                    fill: editedPreset.background(editing),
                     ink: editedPreset.accent,
                     onTap: () =>
                         controller.setBackground(background, only: editing),
