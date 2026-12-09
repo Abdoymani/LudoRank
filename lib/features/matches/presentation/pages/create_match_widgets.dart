@@ -451,9 +451,10 @@ class FinalBanner extends StatelessWidget {
   }
 }
 
-/// The colour pair of a 2-player match, as a small pill next to the
-/// seating step: the two seat colours (seat 1 first) and a swap arrow.
-/// One tap switches to the other pair; it takes no line of its own.
+/// The colours of a 2- or 3-player match, as a small pill next to the
+/// seating step: the seat colours (seat 1 first) and a swap arrow. One tap
+/// moves to the next choice (the other pair, or the next colour to sit
+/// out); it takes no line of its own.
 class _ColorPairChip extends StatelessWidget {
   final List<LudoPlayerColor> colors;
   final VoidCallback onTap;
@@ -464,6 +465,10 @@ class _ColorPairChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final names = colors.map(boardColorName).join(' و');
+    final out = SeatColors.sittingOut(colors);
+    final label = out == null
+        ? 'الألوان: $names، دوس عشان تبدّل'
+        : 'الألوان: $names، و${boardColorName(out)} برّه، دوس عشان تغيّر';
 
     Widget dot(LudoPlayerColor color) => Container(
       width: 18,
@@ -477,10 +482,12 @@ class _ColorPairChip extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label: 'الألوان: $names، دوس عشان تبدّل',
+      label: label,
       excludeSemantics: true,
       child: Tooltip(
-        message: 'بدّل ألوان اللاعبين',
+        message: out == null
+            ? 'بدّل ألوان اللاعبين'
+            : 'اختار اللون اللي يقعد برّه (دلوقتي ${boardColorName(out)})',
         child: Material(
           color: Colors.transparent,
           child: InkWell(
@@ -506,13 +513,16 @@ class _ColorPairChip extends StatelessWidget {
                         transitionBuilder: (child, animation) =>
                             ScaleTransition(scale: animation, child: child),
                         child: SizedBox(
-                          key: ValueKey(colors.first),
-                          width: 30,
+                          key: ValueKey(colors.map((c) => c.name).join()),
+                          width: 18 + 12.0 * (colors.length - 1),
                           height: 18,
                           child: Stack(
                             children: [
-                              Positioned(left: 0, child: dot(colors[0])),
-                              Positioned(right: 0, child: dot(colors[1])),
+                              for (var i = 0; i < colors.length; i++)
+                                Positioned(
+                                  left: 12.0 * i,
+                                  child: dot(colors[i]),
+                                ),
                             ],
                           ),
                         ),

@@ -5,10 +5,12 @@ import 'package:ludo_rank/features/ludo_game/domain/entities/ludo_player.dart';
 /// dialog shows it).
 ///
 /// Stored on the match as colour names in seat order ("yellow,red"), or
-/// null for the default colours. Only a 2-player match can choose today:
-/// one of [twoPlayerPairs]. Both pairs are opposite corners, so the two
-/// players sit on opposite sides of the phone; seat 1 gets the colour in
-/// the row above the board, like green in the default pair.
+/// null for the default colours. A 2-player match picks one of
+/// [twoPlayerPairs]: both are opposite corners, so the two players sit on
+/// opposite sides of the phone; seat 1 gets the colour in the row above
+/// the board, like green in the default pair. A 3-player match picks the
+/// colour that sits out ([threePlayerSets]); the other three keep their
+/// order around the board. A 4-player match plays all four.
 abstract final class SeatColors {
   /// Green and blue (the default), or yellow and red.
   static const List<List<LudoPlayerColor>> twoPlayerPairs = [
@@ -16,15 +18,43 @@ abstract final class SeatColors {
     [LudoPlayerColor.yellow, LudoPlayerColor.red],
   ];
 
+  /// Three players: red sits out (the default), then blue, yellow, green.
+  static const List<List<LudoPlayerColor>> threePlayerSets = [
+    [LudoPlayerColor.green, LudoPlayerColor.yellow, LudoPlayerColor.blue],
+    [LudoPlayerColor.green, LudoPlayerColor.yellow, LudoPlayerColor.red],
+    [LudoPlayerColor.green, LudoPlayerColor.blue, LudoPlayerColor.red],
+    [LudoPlayerColor.yellow, LudoPlayerColor.blue, LudoPlayerColor.red],
+  ];
+
+  static const List<LudoPlayerColor> _all = [
+    LudoPlayerColor.green,
+    LudoPlayerColor.yellow,
+    LudoPlayerColor.blue,
+    LudoPlayerColor.red,
+  ];
+
+  /// The colour sets a match of [playersCount] may pick from, the default
+  /// first. Empty for a count no match can have.
+  static List<List<LudoPlayerColor>> choices(int playersCount) {
+    return switch (playersCount) {
+      2 => twoPlayerPairs,
+      3 => threePlayerSets,
+      4 => const [_all],
+      _ => const [],
+    };
+  }
+
+  /// The colour that sits out of a 3-player [colors], or null.
+  static LudoPlayerColor? sittingOut(List<LudoPlayerColor> colors) {
+    if (colors.length != 3) return null;
+    return _all.firstWhere((color) => !colors.contains(color));
+  }
+
   /// The colours of seats 1..[playersCount] when the match chose none.
   static List<LudoPlayerColor> defaults(int playersCount) {
-    if (playersCount == 2) return twoPlayerPairs.first;
-    return const [
-      LudoPlayerColor.green,
-      LudoPlayerColor.yellow,
-      LudoPlayerColor.blue,
-      LudoPlayerColor.red,
-    ].take(playersCount).toList(growable: false);
+    final options = choices(playersCount);
+    if (options.isNotEmpty) return options.first;
+    return _all.take(playersCount.clamp(0, 4)).toList(growable: false);
   }
 
   /// The stored value for [colors]: null when they are the default.
@@ -55,10 +85,7 @@ abstract final class SeatColors {
 
   /// Whether a match of [playersCount] may play [colors] in seat order.
   static bool isAllowed(List<LudoPlayerColor> colors, int playersCount) {
-    if (playersCount == 2) {
-      return twoPlayerPairs.any((pair) => _same(pair, colors));
-    }
-    return _same(colors, defaults(playersCount));
+    return choices(playersCount).any((choice) => _same(choice, colors));
   }
 
   /// The colour of [seat] (1-based) for a stored value. Falls back to the

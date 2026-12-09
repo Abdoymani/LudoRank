@@ -52,6 +52,28 @@ void main() {
       expect(SeatColors.decode('yellow,red', 3), isNull);
     });
 
+    test('three players pick the colour that sits out; the rest keep '
+        'their order around the board', () {
+      expect(SeatColors.choices(3), [
+        [_green, _yellow, _blue],
+        [_green, _yellow, _red],
+        [_green, _blue, _red],
+        [_yellow, _blue, _red],
+      ]);
+      expect(
+        [for (final set in SeatColors.choices(3)) SeatColors.sittingOut(set)],
+        [_red, _blue, _yellow, _green],
+      );
+      expect(SeatColors.sittingOut([_green, _blue]), isNull);
+      expect(SeatColors.encode([_green, _yellow, _blue], 3), isNull);
+      expect(SeatColors.encode([_yellow, _blue, _red], 3), 'yellow,blue,red');
+      expect(SeatColors.decode('green,blue,red', 3), [_green, _blue, _red]);
+      // Out of board order, or four players: not a choice.
+      expect(SeatColors.decode('red,blue,green', 3), isNull);
+      expect(SeatColors.decode('yellow,blue,red,green', 4), isNull);
+      expect(SeatColors.choices(4), hasLength(1));
+    });
+
     test('colorOf falls back to the defaults for an unreadable value', () {
       expect(SeatColors.colorOf(1, 2, 'yellow,red'), _yellow);
       expect(SeatColors.colorOf(2, 2, 'yellow,red'), _red);
@@ -68,8 +90,11 @@ void main() {
     late String tournamentId;
     late List<String> ids;
 
-    Future<void> seed() async {
-      ids = [await app.addPlayer('علي'), await app.addPlayer('منى')];
+    Future<void> seed({int players = 2}) async {
+      ids = [
+        for (final name in ['علي', 'منى', 'سارة'].take(players))
+          await app.addPlayer(name),
+      ];
       tournamentId = await app.addTournament(
         'كأس',
         status: TournamentStatus.running,
@@ -176,6 +201,54 @@ void main() {
       )).single;
       expect(made.seatColors, 'yellow,red');
       expect(sl<AppSettings>().twoPlayerColorPair, 1);
+    });
+
+    testWidgets('three players: the chip picks the colour that sits out, '
+        'which is saved and remembered', (tester) async {
+      await seed(players: 3);
+      await app.pumpPage(
+        tester,
+        CreateMatchPage(tournamentId: tournamentId, random: Random(1)),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('3 لاعبين'));
+      await tester.pumpAndSettle();
+      final chip = find.byKey(const ValueKey('color-pair-chip'));
+      expect(find.bySemanticsLabel(RegExp('وأحمر برّه')), findsOneWidget);
+
+      for (final out in ['أزرق', 'أصفر', 'أخضر', 'أحمر', 'أزرق']) {
+        await tester.tap(chip);
+        await tester.pumpAndSettle();
+        expect(find.bySemanticsLabel(RegExp('و$out برّه')), findsOneWidget);
+      }
+
+      // Two players keep their own choice.
+      await tester.tap(find.text('2 لاعبين'));
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel(RegExp('أخضر وأزرق')), findsOneWidget);
+      await tester.tap(find.text('3 لاعبين'));
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel(RegExp('وأزرق برّه')), findsOneWidget);
+
+      await tester.ensureVisible(find.text('إنشاء المباراة'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('إنشاء المباراة'));
+      await tester.pumpAndSettle();
+      final dialog = find.byType(SeatOrderDialog);
+      expect(
+        find.descendant(of: dialog, matching: find.text('أزرق')),
+        findsNothing,
+      );
+      await tester.tap(find.text('ابدأ المباراة'));
+      await tester.pumpAndSettle();
+
+      final made = (await sl<MatchRepository>().getTournamentMatches(
+        tournamentId,
+      )).single;
+      expect(made.seatColors, 'green,yellow,red');
+      expect(sl<AppSettings>().threePlayerColorSet, 1);
+      expect(sl<AppSettings>().twoPlayerColorPair, 0);
     });
   });
 }

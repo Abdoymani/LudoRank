@@ -3,6 +3,7 @@ import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/match_record.dart';
 import 'package:ludo_rank/shared/widgets/app_ui.dart';
@@ -158,14 +159,25 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
   /// Optional length limit: off unless the organiser picks one.
   MatchLimit _limit = MatchLimit.none;
 
-  /// 2-player matches: the colour pair (an index of
-  /// SeatColors.twoPlayerPairs). Starts with the pair used last.
-  int _colorPair = 0;
+  /// The chosen colours for 2 and 3 players (an index of
+  /// SeatColors.choices(count)). Each starts with the one used last.
+  final Map<int, int> _colorChoice = {2: 0, 3: 0};
+
+  /// The colours the seats of the match being made play, seat 1 first.
+  List<LudoPlayerColor>? get _colors {
+    final count = _playersCount;
+    if (count == null) return null;
+    final options = SeatColors.choices(count);
+    if (options.isEmpty) return null;
+    final index = _colorChoice[count] ?? 0;
+    return options[index < options.length ? index : 0];
+  }
 
   /// The seat colours to store for the match being made (null = default).
-  String? get _seatColors => _playersCount == 2
-      ? SeatColors.encode(SeatColors.twoPlayerPairs[_colorPair], 2)
-      : null;
+  String? get _seatColors {
+    final colors = _colors;
+    return colors == null ? null : SeatColors.encode(colors, colors.length);
+  }
 
   /// Finished matches each player played in this tournament (for "who
   /// plays next"). Empty until loaded.
@@ -185,7 +197,9 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
       _limit = initial.limit;
     }
 
-    _colorPair = _initialColorPair(initial);
+    for (final count in _colorChoice.keys) {
+      _colorChoice[count] = _initialColorChoice(count, initial);
+    }
 
     tournamentPlayerProvider.loadPlayers(widget.tournamentId);
     playerProvider.loadPlayers();
@@ -193,24 +207,31 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
     _loadPlayedCounts();
   }
 
-  /// A rematch keeps its match's pair; anything else starts with the
-  /// pair used last.
-  int _initialColorPair(MatchSetup? initial) {
+  /// A rematch keeps its match's colours; anything else starts with the
+  /// ones used last for [count] players.
+  int _initialColorChoice(int count, MatchSetup? initial) {
+    final options = SeatColors.choices(count);
     final colors = initial?.seatColors;
-    if (colors != null && colors.length == 2) {
-      final index = SeatColors.twoPlayerPairs.indexWhere(
-        (pair) => pair.first == colors.first,
-      );
+    if (colors != null && colors.length == count) {
+      final index = options.indexWhere((option) => listEquals(option, colors));
       return index < 0 ? 0 : index;
     }
     if (!sl.isRegistered<AppSettings>()) return 0;
-    final last = sl<AppSettings>().twoPlayerColorPair;
-    return last >= 0 && last < SeatColors.twoPlayerPairs.length ? last : 0;
+    final settings = sl<AppSettings>();
+    final last = count == 2
+        ? settings.twoPlayerColorPair
+        : settings.threePlayerColorSet;
+    return last >= 0 && last < options.length ? last : 0;
   }
 
-  void _toggleColorPair() {
+  /// Next colour choice for the current player count.
+  void _nextColors() {
+    final count = _playersCount;
+    if (count == null) return;
+    final options = SeatColors.choices(count).length;
+    if (options < 2) return;
     setState(() {
-      _colorPair = (_colorPair + 1) % SeatColors.twoPlayerPairs.length;
+      _colorChoice[count] = ((_colorChoice[count] ?? 0) + 1) % options;
     });
   }
 
@@ -399,8 +420,11 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
 
       await createMatch(match: match, players: matchPlayers);
 
-      if (_playersCount == 2 && sl.isRegistered<AppSettings>()) {
-        await sl<AppSettings>().setTwoPlayerColorPair(_colorPair);
+      if (sl.isRegistered<AppSettings>()) {
+        final settings = sl<AppSettings>();
+        final choice = _colorChoice[_playersCount] ?? 0;
+        if (_playersCount == 2) await settings.setTwoPlayerColorPair(choice);
+        if (_playersCount == 3) await settings.setThreePlayerColorSet(choice);
       }
 
       if (!mounted) {
@@ -573,11 +597,8 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
                 _StepTitle(
                   number: 3,
                   title: 'ترتيب المقاعد',
-                  trailing: _playersCount == 2
-                      ? _ColorPairChip(
-                          colors: SeatColors.twoPlayerPairs[_colorPair],
-                          onTap: _toggleColorPair,
-                        )
+                  trailing: _playersCount == 2 || _playersCount == 3
+                      ? _ColorPairChip(colors: _colors!, onTap: _nextColors)
                       : null,
                 ),
 
