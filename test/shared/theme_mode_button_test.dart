@@ -57,15 +57,39 @@ void main() {
 
     await tester.tap(find.text(AppThemePreset.ocean.name));
     await tester.pumpAndSettle();
-    expect(controller.preset.id, 'ocean');
+    expect(controller.presetFor(Brightness.light).id, 'ocean');
 
     await tester.tap(find.text(AppBackground.dots.label));
     await tester.pumpAndSettle();
-    expect(controller.background, AppBackground.dots);
+    expect(controller.backgroundFor(Brightness.light), AppBackground.dots);
 
     final saved = await AppSettings.load();
     expect(saved.themePreset, 'ocean');
     expect(saved.themeBackground, 'dots');
+  });
+
+  testWidgets('the dark look gets its own colour and background', (
+    tester,
+  ) async {
+    final controller = await _pump(tester);
+
+    // The sheet starts on the look on screen (light here).
+    await tester.tap(find.text('الغامق'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(AppThemePreset.violet.name));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text(AppBackground.diamonds.label));
+    await tester.tap(find.text(AppBackground.diamonds.label));
+    await tester.pumpAndSettle();
+
+    expect(controller.presetFor(Brightness.dark).id, 'violet');
+    expect(controller.backgroundFor(Brightness.dark), AppBackground.diamonds);
+    expect(controller.presetFor(Brightness.light).id, 'gold');
+    expect(controller.backgroundFor(Brightness.light), AppBackground.none);
+
+    final saved = await AppSettings.load();
+    expect(saved.themePresetDark, 'violet');
+    expect(saved.themePreset, 'gold');
   });
 
   testWidgets('reset brings the original look back', (tester) async {
@@ -76,8 +100,8 @@ void main() {
     await tester.ensureVisible(find.text('الرجوع للشكل الأصلي'));
     await tester.tap(find.text('الرجوع للشكل الأصلي'));
     await tester.pumpAndSettle();
-    expect(controller.preset.id, 'gold');
-    expect(controller.background, AppBackground.none);
+    expect(controller.presetFor(Brightness.light).id, 'gold');
+    expect(controller.backgroundFor(Brightness.light), AppBackground.none);
   });
 
   testWidgets('fits a small phone with large text', (tester) async {

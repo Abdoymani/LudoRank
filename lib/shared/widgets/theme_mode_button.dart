@@ -69,17 +69,34 @@ class ThemeModeButton extends StatelessWidget {
 }
 
 /// The "المظهر" sheet.
-class ThemeSheet extends StatelessWidget {
+class ThemeSheet extends StatefulWidget {
   /// Shows the sound switches when given.
   final SoundController? sounds;
 
   const ThemeSheet({super.key, this.sounds});
 
   @override
+  State<ThemeSheet> createState() => _ThemeSheetState();
+}
+
+class _ThemeSheetState extends State<ThemeSheet> {
+  /// The look whose colour and background the sheet changes; starts with
+  /// the one on screen.
+  Brightness? _editing;
+
+  static const Map<Brightness, String> _lookLabels = {
+    Brightness.light: 'الفاتح',
+    Brightness.dark: 'الغامق',
+  };
+
+  @override
   Widget build(BuildContext context) {
+    final sounds = widget.sounds;
     final controller = context.watch<ThemeController>();
     final theme = Theme.of(context);
     final titleStyle = theme.textTheme.titleSmall;
+    final editing = _editing ??= theme.brightness;
+    final editedPreset = controller.presetFor(editing);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
@@ -123,6 +140,46 @@ class ThemeSheet extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           Text(
+            'لون وخلفية كل وضع',
+            style: titleStyle,
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.left,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'في "تلقائي" التطبيق بيقلب بين الاتنين لوحده.',
+            style: theme.textTheme.bodySmall,
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.left,
+          ),
+          const SizedBox(height: 8),
+          SegmentedButton<Brightness>(
+            key: const ValueKey('look-being-edited'),
+            showSelectedIcon: false,
+            segments: [
+              for (final look in const [Brightness.light, Brightness.dark])
+                ButtonSegment<Brightness>(
+                  value: look,
+                  icon: Icon(
+                    look == Brightness.dark
+                        ? Icons.dark_mode_rounded
+                        : Icons.light_mode_rounded,
+                    size: 18,
+                  ),
+                  label: Text(
+                    _lookLabels[look]!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textDirection: TextDirection.rtl,
+                    textAlign: TextAlign.left,
+                  ),
+                ),
+            ],
+            selected: {editing},
+            onSelectionChanged: (s) => setState(() => _editing = s.first),
+          ),
+          const SizedBox(height: 16),
+          Text(
             'اللون',
             style: titleStyle,
             textDirection: TextDirection.rtl,
@@ -137,8 +194,8 @@ class ThemeSheet extends StatelessWidget {
                 Expanded(
                   child: _Swatch(
                     preset: preset,
-                    selected: preset.id == controller.preset.id,
-                    onTap: () => controller.setPreset(preset),
+                    selected: preset.id == editedPreset.id,
+                    onTap: () => controller.setPreset(preset, only: editing),
                   ),
                 ),
             ],
@@ -158,8 +215,12 @@ class ThemeSheet extends StatelessWidget {
                 Expanded(
                   child: _BackgroundTile(
                     background: background,
-                    selected: background == controller.background,
-                    onTap: () => controller.setBackground(background),
+                    selected: background == controller.backgroundFor(editing),
+                    // The preview shows the edited look's own colours.
+                    fill: editedPreset.surface(editing),
+                    ink: editedPreset.accent,
+                    onTap: () =>
+                        controller.setBackground(background, only: editing),
                   ),
                 ),
               ],
@@ -312,11 +373,15 @@ class _Swatch extends StatelessWidget {
 class _BackgroundTile extends StatelessWidget {
   final AppBackground background;
   final bool selected;
+  final Color fill;
+  final Color ink;
   final VoidCallback onTap;
 
   const _BackgroundTile({
     required this.background,
     required this.selected,
+    required this.fill,
+    required this.ink,
     required this.onTap,
   });
 
@@ -338,7 +403,7 @@ class _BackgroundTile extends StatelessWidget {
                 height: 56,
                 clipBehavior: Clip.antiAlias,
                 decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHighest,
+                  color: fill,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: selected ? scheme.primary : scheme.outlineVariant,
@@ -348,7 +413,7 @@ class _BackgroundTile extends StatelessWidget {
                 child: CustomPaint(
                   painter: BackdropPainter(
                     background: background,
-                    color: scheme.primary.withValues(alpha: 0.55),
+                    color: ink.withValues(alpha: 0.55),
                     scale: 0.55,
                   ),
                 ),
