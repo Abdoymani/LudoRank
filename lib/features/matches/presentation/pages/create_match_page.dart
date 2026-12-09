@@ -420,12 +420,7 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
 
       await createMatch(match: match, players: matchPlayers);
 
-      if (sl.isRegistered<AppSettings>()) {
-        final settings = sl<AppSettings>();
-        final choice = _colorChoice[_playersCount] ?? 0;
-        if (_playersCount == 2) await settings.setTwoPlayerColorPair(choice);
-        if (_playersCount == 3) await settings.setThreePlayerColorSet(choice);
-      }
+      await _rememberColorChoice();
 
       if (!mounted) {
         return;
@@ -474,6 +469,21 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
           _isCreating = false;
         });
       }
+    }
+  }
+
+  /// Keeps the colour choice for the next match. The match is already
+  /// saved here, so a failed write must not look like a failed create
+  /// (the user would make the match again).
+  Future<void> _rememberColorChoice() async {
+    if (!sl.isRegistered<AppSettings>()) return;
+    try {
+      final settings = sl<AppSettings>();
+      final choice = _colorChoice[_playersCount] ?? 0;
+      if (_playersCount == 2) await settings.setTwoPlayerColorPair(choice);
+      if (_playersCount == 3) await settings.setThreePlayerColorSet(choice);
+    } catch (e) {
+      debugPrint('Colour choice not saved: $e');
     }
   }
 
@@ -792,7 +802,12 @@ class _CreateMatchPageState extends State<CreateMatchPage> {
                               showSeat ? 'المقعد: $seat' : 'المقعد بالقرعة',
                           ].join(' · '),
                           style: TextStyle(
-                            color: selected ? tileColor : null,
+                            color: selected
+                                ? seatTextColor(
+                                    tileColor,
+                                    Theme.of(context).brightness,
+                                  )
+                                : null,
                             fontWeight: selected
                                 ? FontWeight.w600
                                 : FontWeight.normal,

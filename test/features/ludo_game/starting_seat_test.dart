@@ -10,6 +10,7 @@ import 'package:ludo_rank/features/ludo_game/domain/models/ludo_game_state_json_
 import 'package:ludo_rank/features/ludo_game/domain/models/match_record.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/turn_state.dart';
 import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
+import 'package:ludo_rank/features/ludo_game/domain/rules/game_rules.dart';
 import 'package:ludo_rank/features/ludo_game/domain/services/ludo_game_engine.dart';
 import 'package:ludo_rank/features/match_players/domain/entities/match_player.dart';
 import 'package:ludo_rank/features/match_players/domain/repositories/match_player_repository.dart';
@@ -235,6 +236,52 @@ void main() {
         }
       }
     });
+
+    test('six-heavy random games stay valid after every step', () {
+      // Sixes come up about half the time, so long hands of sixes, bonus
+      // rolls with sixes still in hand and three-sixes cancels all happen
+      // often. Every state the engine reaches must pass the validator,
+      // otherwise saving it fails and the match is stuck.
+      final rulesToPlay = [
+        for (final mode in GameMode.values) (mode, mode.rules),
+        (GameMode.hunter, GameRules.hunterV1),
+      ];
+      for (final (mode, rules) in rulesToPlay) {
+        for (var players = 2; players <= 4; players++) {
+          for (var game = 0; game < 6; game++) {
+            final seed = mode.index * 1000 + players * 100 + game;
+            final engine = LudoGameEngine(
+              initialState: LudoGameState.initial(
+                players: [for (var s = 1; s <= players; s++) _player(s)],
+                rules: rules,
+              ),
+              random: _SixHeavyRandom(seed),
+            )..startGame();
+            final match = _match(players: players, mode: mode);
+            final matchPlayers = _matchPlayers(players);
+            final choice = Random(seed);
+            var guard = 0;
+
+            while (!engine.isFinished) {
+              expect(++guard, lessThan(100000));
+              if (engine.state.turnState.phase == TurnPhase.rolling) {
+                engine.rollDice();
+              } else {
+                final moves = engine.getValidMoves();
+                engine.executeMove(moves[choice.nextInt(moves.length)]);
+              }
+              if (!engine.state.isFinished) {
+                const MatchGameStateValidator().validate(
+                  match: match,
+                  matchPlayers: matchPlayers,
+                  state: engine.state,
+                );
+              }
+            }
+          }
+        }
+      }
+    });
   });
 
   group('saved state', () {
@@ -367,4 +414,23 @@ class _NoMatchPlayerRepo implements MatchPlayerRepository {
   @override
   dynamic noSuchMethod(Invocation invocation) =>
       throw StateError('not expected');
+}
+
+/// A die that shows a six about half the time.
+class _SixHeavyRandom implements Random {
+  _SixHeavyRandom(int seed) : _inner = Random(seed);
+
+  final Random _inner;
+
+  @override
+  int nextInt(int max) {
+    if (max == 6 && _inner.nextBool()) return 5;
+    return _inner.nextInt(max);
+  }
+
+  @override
+  bool nextBool() => _inner.nextBool();
+
+  @override
+  double nextDouble() => _inner.nextDouble();
 }

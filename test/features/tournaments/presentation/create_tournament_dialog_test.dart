@@ -123,6 +123,59 @@ void main() {
       expect(names, unorderedEquals([today, '$today (2)']));
     });
 
+    testWidgets('two quick taps on "إنشاء" make one tournament', (
+      tester,
+    ) async {
+      await app.pump(tester);
+      await tester.pumpAndSettle();
+      await openDialog(tester);
+
+      await tester.tap(find.text('إنشاء'));
+      await tester.tap(find.text('إنشاء'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+
+      final saved = await sl<TournamentRepository>().getAllTournaments();
+      expect(saved, hasLength(1));
+    });
+
+    testWidgets('"إلغاء" is locked once "إنشاء" is tapped', (tester) async {
+      await app.pump(tester);
+      await tester.pumpAndSettle();
+      await openDialog(tester);
+
+      await tester.tap(find.text('إنشاء'));
+      await tester.pump();
+
+      final cancel = tester.widget<TextButton>(
+        find.ancestor(
+          of: find.text('إلغاء'),
+          matching: find.byType(TextButton),
+        ),
+      );
+      expect(cancel.onPressed, isNull);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('a tap in the field before the check still gets (2)', (
+      tester,
+    ) async {
+      final today = DefaultTournamentName.forDate(DateTime.now());
+      await app.addTournament(today, createdAt: DateTime(2026));
+      await app.pump(tester);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('إنشاء بطولة جديدة'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.byType(TextFormField));
+      await tester.pumpAndSettle();
+
+      final controller = field(tester).controller!;
+      expect(controller.text, '$today (2)');
+      // The tap placed the cursor, so the name is not selected again.
+      expect(controller.selection.isCollapsed, isTrue);
+    });
+
     testWidgets('typing replaces the default name', (tester) async {
       await app.pump(tester);
       await tester.pumpAndSettle();

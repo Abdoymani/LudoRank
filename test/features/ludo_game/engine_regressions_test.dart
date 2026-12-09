@@ -337,6 +337,85 @@ void main() {
       expect(hand(engine), isEmpty);
     });
 
+    group('capture with the last 3 while 6,6,6 are in hand', () {
+      // a: token 0 on step 18, token 1 on step 8. b has tokens on green's
+      // steps 14 (token 1 captures with a 6) and 24 (token 0 captures
+      // after 3 + 3).
+      LudoGameEngine twoVictims() {
+        final green = LudoPaths.green;
+        final yellow = LudoPaths.yellow;
+        final first = green.positionAt(step: 14, useHomeLane: false);
+        final second = green.positionAt(step: 24, useHomeLane: false);
+        LudoToken victim(int index, Position cell) => _token(
+          'b',
+          index,
+          state: LudoTokenState.normal,
+          step: yellow.mainLoopPath.indexOf(cell),
+          position: cell,
+        );
+
+        return LudoGameEngine(
+          initialState: LudoGameState.initial(
+            players: [
+              _player('a', 1, LudoPlayerColor.green, [
+                _onMainLoop(green, 'a', 0, 18),
+                _onMainLoop(green, 'a', 1, 8),
+                _token('a', 2),
+                _token('a', 3),
+              ]),
+              _player('b', 2, LudoPlayerColor.yellow, [
+                victim(0, first),
+                victim(1, second),
+                _token('b', 2),
+                _token('b', 3),
+              ]),
+            ],
+          ),
+        )..startGame();
+      }
+
+      /// 6,6,3, capture with a 6, bonus 6,6,3, play a 3, capture with
+      /// the other 3: the turn rolls again holding 6,6,6.
+      LudoGameEngine reachSixSixSixRolling() {
+        final engine = twoVictims();
+        roll(engine, [6, 6, 3]);
+        engine.executeMove(
+          const MoveToken(tokenId: 'a-token-1', steps: 6, rollSequence: 1),
+        );
+        roll(engine, [6, 6, 3]);
+        engine.executeMove(
+          const MoveToken(tokenId: 'a-token-0', steps: 3, rollSequence: 3),
+        );
+        expect(hand(engine), [6, 6, 6, 3]);
+        engine.executeMove(
+          const MoveToken(tokenId: 'a-token-0', steps: 3, rollSequence: 6),
+        );
+        return engine;
+      }
+
+      test('the turn rolls again with 6,6,6 in hand', () {
+        final engine = reachSixSixSixRolling();
+        expect(engine.currentPlayer.playerId, 'a');
+        expect(engine.state.turnState.phase, TurnPhase.rolling);
+        expect(hand(engine), [6, 6, 6]);
+      });
+
+      test('a non-six then plays on with the whole hand', () {
+        final engine = reachSixSixSixRolling();
+        roll(engine, [2]);
+        expect(engine.currentPlayer.playerId, 'a');
+        expect(engine.state.turnState.phase, TurnPhase.playing);
+        expect(hand(engine), [6, 6, 6, 2]);
+      });
+
+      test('a six then cancels the turn', () {
+        final engine = reachSixSixSixRolling();
+        roll(engine, [6]);
+        expect(engine.currentPlayer.playerId, 'b');
+        expect(hand(engine), isEmpty);
+      });
+    });
+
     test('6,6,6 at the start of a turn cancels it', () {
       final engine = setup();
       roll(engine, [6, 6, 6]);

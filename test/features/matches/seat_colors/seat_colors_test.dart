@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
 import 'package:ludo_rank/core/settings/app_settings.dart';
@@ -14,6 +15,8 @@ import 'package:ludo_rank/features/matches/domain/repositories/match_repository.
 import 'package:ludo_rank/features/matches/domain/services/match_game_service.dart';
 import 'package:ludo_rank/features/matches/domain/use_cases/create_match.dart';
 import 'package:ludo_rank/features/matches/presentation/pages/create_match_page.dart';
+import 'package:ludo_rank/features/matches/presentation/seat_colors.dart';
+import 'package:ludo_rank/features/ludo_game/presentation/widgets/match_ui/match_ui_colors.dart';
 import 'package:ludo_rank/features/matches/presentation/widgets/seat_order_dialog.dart';
 import 'package:ludo_rank/features/tournaments/domain/entities/tournament.dart';
 
@@ -150,6 +153,12 @@ void main() {
       );
     });
 
+    test('seat colours in lists are the board colours', () {
+      for (final color in LudoPlayerColor.values) {
+        expect(boardColor(color), matchUiColorFor(color), reason: '$color');
+      }
+    });
+
     test('a colour set the match may not play is refused', () async {
       await seed();
       for (final bad in ['green,yellow', 'green,blue', 'nonsense']) {
@@ -207,6 +216,36 @@ void main() {
       expect(sl<AppSettings>().twoPlayerColorPair, 1);
     });
 
+    testWidgets('a colour choice that fails to save still starts the match', (
+      tester,
+    ) async {
+      await seed();
+      final prefs = await SharedPreferences.getInstance();
+      sl.unregister<AppSettings>();
+      sl.registerSingleton<AppSettings>(_FailingColorSettings(prefs));
+
+      await app.pumpPage(
+        tester,
+        CreateMatchPage(tournamentId: tournamentId, random: Random(1)),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('2 لاعبين'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('إنشاء المباراة'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('إنشاء المباراة'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('ابدأ المباراة'));
+      await tester.pumpAndSettle();
+
+      // One match, no "create failed" message: the user won't make it again.
+      final made = await sl<MatchRepository>().getTournamentMatches(
+        tournamentId,
+      );
+      expect(made, hasLength(1));
+      expect(find.textContaining('مشكلة في إنشاء المباراة'), findsNothing);
+    });
+
     testWidgets('three players: the chip picks the colour that sits out, '
         'which is saved and remembered', (tester) async {
       await seed(players: 3);
@@ -255,4 +294,51 @@ void main() {
       expect(sl<AppSettings>().twoPlayerColorPair, 0);
     });
   });
+
+  group('seatTextColor', () {
+    double contrast(Color a, Color b) {
+      final la = a.computeLuminance(), lb = b.computeLuminance();
+      return ((la > lb ? la : lb) + 0.05) / ((la > lb ? lb : la) + 0.05);
+    }
+
+    for (final color in LudoPlayerColor.values) {
+      test('${color.name} text is readable on light and dark cards', () {
+        final seat = boardColor(color);
+        const light = Colors.white, dark = Color(0xFF1E1E22);
+        // The selected card: the page with 16% of the seat colour on top.
+        final lightCard = Color.alphaBlend(seat.withValues(alpha: 0.16), light);
+        final darkCard = Color.alphaBlend(seat.withValues(alpha: 0.16), dark);
+
+        expect(
+          contrast(seatTextColor(seat, Brightness.light), lightCard),
+          greaterThan(4.0),
+        );
+        expect(
+          contrast(seatTextColor(seat, Brightness.dark), darkCard),
+          greaterThan(4.0),
+        );
+        // The number / "بيبدأ" on a full seat-colour badge.
+        final onBadge = onSeatColor(seat);
+        expect(contrast(onBadge, seat), greaterThan(3.0));
+        // Same hue: it still reads as the seat colour.
+        expect(
+          HSLColor.fromColor(seatTextColor(seat, Brightness.light)).hue,
+          closeTo(HSLColor.fromColor(seat).hue, 1),
+        );
+      });
+    }
+  });
+}
+
+/// Settings whose colour-choice writes fail (a full disk, say).
+class _FailingColorSettings extends AppSettings {
+  _FailingColorSettings(super.prefs);
+
+  @override
+  Future<void> setTwoPlayerColorPair(int value) async =>
+      throw StateError('disk full');
+
+  @override
+  Future<void> setThreePlayerColorSet(int value) async =>
+      throw StateError('disk full');
 }

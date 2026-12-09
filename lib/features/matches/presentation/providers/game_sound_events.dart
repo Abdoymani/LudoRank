@@ -1,7 +1,6 @@
 import 'package:ludo_rank/core/audio/game_sound.dart';
 import 'package:ludo_rank/features/ludo_game/domain/entities/ludo_token.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/ludo_game_state.dart';
-import 'package:ludo_rank/features/ludo_game/domain/models/match_record.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/move_option.dart';
 
 /// Decides which sound effects a game event should play, by comparing the
@@ -13,11 +12,11 @@ class GameSoundEvents {
   ///
   /// The engine moves straight to the next player when three sixes cancel
   /// the turn, so that case is read from the match log (see
-  /// [turnCancelledBySixes]).
+  /// [LudoGameState.turnCancelledBySixesSince]).
   static List<GameSound> forRoll(LudoGameState before, LudoGameState after) {
     final turnPassed = after.currentPlayerIndex != before.currentPlayerIndex;
 
-    if (turnCancelledBySixes(before, after)) {
+    if (after.turnCancelledBySixesSince(before)) {
       return const [GameSound.dice, GameSound.cancelled];
     }
 
@@ -26,20 +25,6 @@ class GameSoundEvents {
     }
 
     return const [GameSound.dice];
-  }
-
-  /// Whether the roll between [before] and [after] cancelled the turn
-  /// with three sixes: the log's last event is that player's three-sixes
-  /// event of this very turn. (A turn can also pass after a roll with no
-  /// legal move while sixes are held, so counting sixes is not enough.)
-  static bool turnCancelledBySixes(LudoGameState before, LudoGameState after) {
-    if (after.currentPlayerIndex == before.currentPlayerIndex) return false;
-    final events = after.record.events;
-    if (events.isEmpty) return false;
-    final last = events.last;
-    return last.type == MatchEventType.threeSixes &&
-        last.playerId == before.currentPlayer.playerId &&
-        last.turn == before.record.turns;
   }
 
   /// The vibration that goes with a move's [sound], if any: light for a

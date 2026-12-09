@@ -191,6 +191,21 @@ class LudoGameState extends Equatable {
     return finishedPlayerIds.length;
   }
 
+  /// Whether the step from [before] to this state cancelled [before]'s
+  /// turn with three sixes: the turn passed and the log's last event is
+  /// that player's three-sixes event of that very turn. (A turn can also
+  /// pass after a roll with no legal move while sixes are held, so
+  /// counting sixes is not enough.)
+  bool turnCancelledBySixesSince(LudoGameState before) {
+    if (currentPlayerIndex == before.currentPlayerIndex) return false;
+    final events = record.events;
+    if (events.isEmpty) return false;
+    final last = events.last;
+    return last.type == MatchEventType.threeSixes &&
+        last.playerId == before.currentPlayer.playerId &&
+        last.turn == before.record.turns;
+  }
+
   /// هل ما زال هناك لاعبون لم ينهوا اللعبة؟
   bool get hasUnfinishedPlayers {
     return finishedPlayerIds.length < players.length;

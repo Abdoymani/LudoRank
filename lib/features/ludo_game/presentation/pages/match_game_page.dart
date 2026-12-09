@@ -422,7 +422,7 @@ class _MatchTitle extends StatelessWidget {
               key: const ValueKey('match-mode-label'),
               mode: mode,
               // A match saved under the mode's older rules (old Hunter).
-              legacy: rules != mode.rules,
+              legacy: mode.isLegacy(rules!),
             ),
           ],
         ],

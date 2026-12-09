@@ -1534,7 +1534,7 @@ class MatchGameProvider extends ChangeNotifier {
       playerId: roller.playerId,
       playerName: roller.name,
       value: value,
-      turnCancelled: GameSoundEvents.turnCancelledBySixes(before, after),
+      turnCancelled: after.turnCancelledBySixesSince(before),
     );
 
     _rollNoticeTimer?.cancel();

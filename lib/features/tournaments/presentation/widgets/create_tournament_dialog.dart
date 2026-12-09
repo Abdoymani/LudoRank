@@ -55,9 +55,10 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> {
   /// waits for it so a quick "إنشاء" still gets the numbered name.
   late final Future<void> _nameCheck;
 
-  /// Set once the user taps or types in the field: the check then leaves
-  /// the name (and the cursor) alone.
-  bool _touched = false;
+  /// Set once the user taps in the field: the check then still numbers an
+  /// unchanged default name, but keeps the user's cursor instead of
+  /// selecting the whole name. A name the user typed is never replaced.
+  bool _tapped = false;
 
   static TextEditingController _selected(String text) {
     return TextEditingController.fromValue(
@@ -79,19 +80,22 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> {
   /// be loaded when the dialog opens from home).
   Future<void> _numberIfTaken() async {
     try {
-      final all = await context
+      final names = await context
           .read<TournamentProvider>()
-          .repository
-          .getAllTournaments();
-      final name = DefaultTournamentName.unique(_defaultName, [
-        for (final tournament in all) tournament.name,
-      ]);
-      // Only while the field still holds the untouched default.
-      if (!mounted || name == _defaultName || _touched) return;
-      if (_nameController.text != _defaultName) return;
+          .allTournamentNames();
+      final name = DefaultTournamentName.unique(_defaultName, names);
+      // Only while the field still holds the default name.
+      if (!mounted || name == _defaultName) return;
+      final current = _nameController.value;
+      if (current.text != _defaultName) return;
+      // Mid-composition (a keyboard still building a word): leave it.
+      if (current.composing.isValid && !current.composing.isCollapsed) return;
+      // "(2)" goes at the end, so a cursor the user placed stays valid.
       _nameController.value = TextEditingValue(
         text: name,
-        selection: TextSelection(baseOffset: 0, extentOffset: name.length),
+        selection: _tapped && current.selection.isValid
+            ? current.selection
+            : TextSelection(baseOffset: 0, extentOffset: name.length),
       );
     } catch (e) {
       debugPrint('Tournament names load failed: $e');
@@ -105,8 +109,16 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> {
   }
 
   Future<void> _save() async {
+    // Locked before the name check so a second quick tap can't make a
+    // second tournament.
+    if (_saving) return;
+    setState(() => _saving = true);
     await _nameCheck;
-    if (!mounted || !_formKey.currentState!.validate()) return;
+    if (!mounted) return;
+    if (!_formKey.currentState!.validate()) {
+      setState(() => _saving = false);
+      return;
+    }
 
     final tournament = Tournament(
       id: const Uuid().v4(),
@@ -117,17 +129,19 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> {
       gameModes: _gameModes,
     );
 
-    setState(() => _saving = true);
     final provider = context.read<TournamentProvider>();
     final saved = await provider.addTournament(tournament);
     if (!mounted) return;
-    setState(() => _saving = false);
 
     if (saved) {
+      // Stays locked while the dialog closes, so a tap during the closing
+      // animation can't make a second tournament.
       playUiSound(GameSound.uiSuccess);
       Navigator.pop(context, tournament.id);
       return;
     }
+
+    setState(() => _saving = false);
 
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -166,8 +180,7 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> {
                   textAlign: TextAlign.left,
                   controller: _nameController,
                   autofocus: true,
-                  onTap: () => _touched = true,
-                  onChanged: (_) => _touched = true,
+                  onTap: () => _tapped = true,
                   maxLength: Tournament.maxNameLength,
                   decoration: const InputDecoration(labelText: "اسم البطولة"),
                   validator: (value) {
@@ -192,7 +205,9 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> {
 
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(context),
+          // Locked while saving too: a cancel during the write would close
+          // the dialog as cancelled while the tournament is still made.
+          onPressed: _saving ? null : () => Navigator.pop(context),
           child: const Text(
             "إلغاء",
             textDirection: TextDirection.rtl,

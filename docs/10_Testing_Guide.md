@@ -22,6 +22,7 @@ flutter test test/features/ludo_game/engine_regressions_test.dart
 | --- | --- |
 | `test/ludo_game_engine_test.dart` | قواعد اللعبة كلها |
 | `test/features/ludo_game/engine_regressions_test.dart` | باج خانة 51 + قاعدة الثلاث ستات (أمثلة 2026-12-08) |
+| `test/features/ludo_game/sixes_rule_table_test.dart` | جدول قاعدة الستات اللي اتأكد في 2026-12-09، كل حالة في الأنماط الأربعة |
 | `test/features/ludo_game/engine_simulation_test.dart` | 1000 مباراة عشوائية كاملة للسريع و600 لكل نمط تاني (200 لكل عدد لاعبين، وبتلعب كل مجموعات الألوان المسموحة)، وبيتأكد من القواعد بعد كل حركة. لو وقع، الرسالة فيها النمط ورقم الـ seed عشان تعيد نفس المباراة |
 | `test/features/ludo_game/game_modes_engine_test.dart` | قواعد كل نمط: الصياد الجديد (قفل بأكلتين، مفيش إعادة قفل، قطعتين)، والصياد القديم للمباريات المتحفظة (قفلين، نقص العدّاد، آخر قطعة برّه)، ونهاية الكلاسيك والقطعتين |
 | `test/features/ludo_game/domain/game_rules_test.dart` | قيم الأنماط وحفظها في الـ snapshot، وقراية النسخة 1 القديمة |
