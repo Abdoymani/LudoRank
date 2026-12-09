@@ -510,11 +510,17 @@ class MatchGameStateValidator {
 
     // The three-sixes rule is judged when a die is rolled (the unused
     // rolls then end in three sixes), and a cancelled turn passes to the
-    // next player at once, so a turn still rolling never ends in three.
-    // A turn being played may: sixes already played do not count, and
-    // playing a non-six can leave sixes from different rolls side by side
-    // (6,3,6,6,2 -> play the 3 -> 6,6,6,2).
+    // next player at once. So a turn still rolling whose LATEST roll is a
+    // six still in hand never ends in three sixes. Other hands may: sixes
+    // already played do not count, and playing a non-six can leave sixes
+    // from different rolls side by side (6,3,6,6,2 -> play the 3 ->
+    // 6,6,6,2), and a capture or a token home made with that last non-six
+    // gives a bonus roll with 6,6,6 still in hand.
+    final latestRoll = turn.rolls.isEmpty ? null : turn.rolls.last;
     if (turn.phase == TurnPhase.rolling &&
+        latestRoll != null &&
+        latestRoll.isSix &&
+        turn.availableRolls.containsSequence(latestRoll.sequence) &&
         turn.availableRolls.trailingSixes >= 3) {
       _fail('دور لسه بيرمي وفي إيده تلات ستات ورا بعض: كان المفروض يتلغي.');
     }

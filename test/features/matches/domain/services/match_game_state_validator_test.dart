@@ -286,6 +286,54 @@ void main() {
       expect(() => validate(state), throwsStateError);
     });
 
+    test('accepts 6,6,6 in hand after a capture with the last non-six', () {
+      // 6,6,3 then a capture with a 6, bonus 6,6,3: play one 3 (the hand
+      // is 6,6,6,3, not a cancel), then capture with the other 3. The turn
+      // rolls again with 6,6,6 still in hand: none of them was the latest
+      // roll, so nothing was cancelled.
+      final state = _state(
+        phase: TurnPhase.rolling,
+        rolls: const [
+          DiceRoll(value: 6, sequence: 1),
+          DiceRoll(value: 6, sequence: 2),
+          DiceRoll(value: 3, sequence: 3),
+          DiceRoll(value: 6, sequence: 4),
+          DiceRoll(value: 6, sequence: 5),
+          DiceRoll(value: 3, sequence: 6),
+        ],
+        availableRolls: const [
+          DiceRoll(value: 6, sequence: 2),
+          DiceRoll(value: 6, sequence: 4),
+          DiceRoll(value: 6, sequence: 5),
+        ],
+        sixRollCount: 4,
+      );
+
+      expect(() => validate(state), returnsNormally);
+    });
+
+    test('rejects a latest six that leaves the hand ending in three', () {
+      // Holding 6,6 after a capture with the 4, the bonus roll is a 6:
+      // that roll cancels the turn, so a save still rolling is damaged.
+      final state = _state(
+        phase: TurnPhase.rolling,
+        rolls: const [
+          DiceRoll(value: 6, sequence: 1),
+          DiceRoll(value: 6, sequence: 2),
+          DiceRoll(value: 4, sequence: 3),
+          DiceRoll(value: 6, sequence: 4),
+        ],
+        availableRolls: const [
+          DiceRoll(value: 6, sequence: 1),
+          DiceRoll(value: 6, sequence: 2),
+          DiceRoll(value: 6, sequence: 4),
+        ],
+        sixRollCount: 3,
+      );
+
+      expect(() => validate(state), throwsStateError);
+    });
+
     test('rejects playing phase without available rolls', () {
       final state = _state(phase: TurnPhase.playing);
 
