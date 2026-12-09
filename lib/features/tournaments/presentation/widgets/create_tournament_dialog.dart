@@ -55,9 +55,10 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> {
   /// waits for it so a quick "إنشاء" still gets the numbered name.
   late final Future<void> _nameCheck;
 
-  /// Set once the user taps or types in the field: the check then leaves
-  /// the name (and the cursor) alone.
-  bool _touched = false;
+  /// Set once the user taps in the field: the check then still numbers an
+  /// unchanged default name, but puts the cursor at the end instead of
+  /// selecting the whole name. A name the user typed is never replaced.
+  bool _tapped = false;
 
   static TextEditingController _selected(String text) {
     return TextEditingController.fromValue(
@@ -86,12 +87,14 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> {
       final name = DefaultTournamentName.unique(_defaultName, [
         for (final tournament in all) tournament.name,
       ]);
-      // Only while the field still holds the untouched default.
-      if (!mounted || name == _defaultName || _touched) return;
+      // Only while the field still holds the default name.
+      if (!mounted || name == _defaultName) return;
       if (_nameController.text != _defaultName) return;
       _nameController.value = TextEditingValue(
         text: name,
-        selection: TextSelection(baseOffset: 0, extentOffset: name.length),
+        selection: _tapped
+            ? TextSelection.collapsed(offset: name.length)
+            : TextSelection(baseOffset: 0, extentOffset: name.length),
       );
     } catch (e) {
       debugPrint('Tournament names load failed: $e');
@@ -105,8 +108,16 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> {
   }
 
   Future<void> _save() async {
+    // Locked before the name check so a second quick tap can't make a
+    // second tournament.
+    if (_saving) return;
+    setState(() => _saving = true);
     await _nameCheck;
-    if (!mounted || !_formKey.currentState!.validate()) return;
+    if (!mounted) return;
+    if (!_formKey.currentState!.validate()) {
+      setState(() => _saving = false);
+      return;
+    }
 
     final tournament = Tournament(
       id: const Uuid().v4(),
@@ -117,17 +128,19 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> {
       gameModes: _gameModes,
     );
 
-    setState(() => _saving = true);
     final provider = context.read<TournamentProvider>();
     final saved = await provider.addTournament(tournament);
     if (!mounted) return;
-    setState(() => _saving = false);
 
     if (saved) {
+      // Stays locked while the dialog closes, so a tap during the closing
+      // animation can't make a second tournament.
       playUiSound(GameSound.uiSuccess);
       Navigator.pop(context, tournament.id);
       return;
     }
+
+    setState(() => _saving = false);
 
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -166,8 +179,7 @@ class _CreateTournamentDialogState extends State<CreateTournamentDialog> {
                   textAlign: TextAlign.left,
                   controller: _nameController,
                   autofocus: true,
-                  onTap: () => _touched = true,
-                  onChanged: (_) => _touched = true,
+                  onTap: () => _tapped = true,
                   maxLength: Tournament.maxNameLength,
                   decoration: const InputDecoration(labelText: "اسم البطولة"),
                   validator: (value) {

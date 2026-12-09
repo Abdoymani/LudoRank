@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
 import 'package:ludo_rank/core/settings/app_settings.dart';
@@ -207,6 +208,36 @@ void main() {
       expect(sl<AppSettings>().twoPlayerColorPair, 1);
     });
 
+    testWidgets('a colour choice that fails to save still starts the match', (
+      tester,
+    ) async {
+      await seed();
+      final prefs = await SharedPreferences.getInstance();
+      sl.unregister<AppSettings>();
+      sl.registerSingleton<AppSettings>(_FailingColorSettings(prefs));
+
+      await app.pumpPage(
+        tester,
+        CreateMatchPage(tournamentId: tournamentId, random: Random(1)),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('2 لاعبين'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('إنشاء المباراة'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('إنشاء المباراة'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('ابدأ المباراة'));
+      await tester.pumpAndSettle();
+
+      // One match, no "create failed" message: the user won't make it again.
+      final made = await sl<MatchRepository>().getTournamentMatches(
+        tournamentId,
+      );
+      expect(made, hasLength(1));
+      expect(find.textContaining('مشكلة في إنشاء المباراة'), findsNothing);
+    });
+
     testWidgets('three players: the chip picks the colour that sits out, '
         'which is saved and remembered', (tester) async {
       await seed(players: 3);
@@ -255,4 +286,17 @@ void main() {
       expect(sl<AppSettings>().twoPlayerColorPair, 0);
     });
   });
+}
+
+/// Settings whose colour-choice writes fail (a full disk, say).
+class _FailingColorSettings extends AppSettings {
+  _FailingColorSettings(super.prefs);
+
+  @override
+  Future<void> setTwoPlayerColorPair(int value) async =>
+      throw StateError('disk full');
+
+  @override
+  Future<void> setThreePlayerColorSet(int value) async =>
+      throw StateError('disk full');
 }
