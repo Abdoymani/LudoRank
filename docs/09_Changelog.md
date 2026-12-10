@@ -4,6 +4,16 @@
 
 ---
 
+## 2026-12-10: CI أأمن، وAPK متعمله obfuscate
+
+- **صلاحيات الـ CI:** `permissions: contents: read` للـ workflow كله، وكل action متثبّتة بالـ SHA الكامل والنسخة في تعليق (`# v7.0.1`)، والـ checkout من غير ما يسيب الـ token على الجهاز (`persist-credentials: false`).
+- **Dependabot:** `.github/dependabot.yml` لـ pub وGitHub Actions وGradle (`/android`)، كل أسبوع، الـ minor والـ patch في PR واحد لكل نوع، وأقصى 3 PRs مفتوحين.
+- **OSV-Scanner:** job جديد بيفحص `pubspec.lock` على osv.dev وبيفشل لو فيه ثغرة معروفة. من غير رفع SARIF، فمش محتاج صلاحيات زيادة.
+- **Obfuscation:** الـ release APK بيتبني بـ `--obfuscate --split-debug-info=build/symbols`. الـ symbols artifact لوحده (`ludorank-release-symbols`، 90 يوم) ومش جوه الـ APK. الـ APKs لسه واحد لكل معالج.
+- **فحص الـ APK:** `tool/ci/check_release_apk.sh` بعد البناء: `targetSdk` 36 أو أعلى، مفيش صلاحية `INTERNET`، و`zipalign -c -P 16` (صفحات 16 KB).
+- **environment `release`:** الـ job اللي بيقرا مفاتيح التوقيع بيدخل environment `release` بس في push أو تشغيل يدوي على `main` في `iso-abdo/LudoRank`. الـ PRs والفروع التانية والـ forks بتتبني بمفتاح debug زي الأول. الـ secrets لسه في الريبو لحد ما تتنقل للـ environment، والاتنين شغالين.
+- `10_Testing_Guide` و`11_Team_Workflow`: الفحوصات الجديدة، وإزاي تقرا stack trace بالـ symbols، ومكان مفاتيح التوقيع.
+
 ## 2026-12-10: مستندات على قد الكود، وتنضيف صغير
 
 - **المستندات:** اتشال "Round" من حقول المباراة في 01 (الجولات اتشالت في schema 8)، و"البطولة بتخزّن إحصائيات لاعيبتها" بقت "بتتحسب". وفي 02 الكمبيوتر بيقعد في أي مباراة **ما عدا النهائي**. وفي 03 النهائي بيبدأ بأول نمط متختار وتقدر تغيّره. وفي 05 المواجهة المباشرة لـ 3 متعادلين أو أكتر بالمجموع. وفي 07 بند 10 خلص، لأن اللوحة بتستخدم `LudoMoveTracer`.
