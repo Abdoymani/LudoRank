@@ -113,7 +113,7 @@ String daysAgoLabel(int days) {
 /// 2026-12-10, docs/08).
 const String backupNotEncryptedNote =
     'ملف النسخة مش متشفّر: أي حد ياخده يقدر يقرا اللي فيه. ابعته لنفسك '
-    'أو لحد تثق فيه.';
+    'أو لحد بتثق فيه.';
 
 /// Days after the last backup before the home page reminds the user.
 const int backupReminderDays = 7;
@@ -562,7 +562,7 @@ class _BackupSheetState extends State<BackupSheet> {
       await widget.deps.shareErrorLog(path, origin);
     } catch (e) {
       debugPrint('Error log export failed: $e');
-      if (mounted) _showMessage('حصلت مشكلة، جرّب تاني.');
+      if (mounted) _showMessage('حصلت مشكلة في تصدير السجل، جرّب تاني.');
     }
   }
 
@@ -751,8 +751,9 @@ class _BackupSheetState extends State<BackupSheet> {
                 textAlign: TextAlign.left,
               ),
               Text(
-                'لو حصلت مشكلة ابعت السجل ده للي بيطوّر التطبيق. فيه الأخطاء '
-                'التقنية بتاعة آخر 30 يوم بس، مش بيانات البطولات.',
+                'لو حصلت مشكلة ابعت السجل ده للي بيطوّر التطبيق. فيه نوع كل '
+                'خطأ في آخر 30 يوم ومكانه في الكود، وأول سطر من رسالة الخطأ. '
+                'السطر ده نادرًا ممكن يكون فيه اسم أو كلمة من بياناتك.',
                 style: theme.textTheme.bodySmall,
                 textDirection: TextDirection.rtl,
                 textAlign: TextAlign.left,

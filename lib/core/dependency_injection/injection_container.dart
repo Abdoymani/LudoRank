@@ -165,6 +165,7 @@ Future<void> initDependencies({
     () => TournamentLifecycleService(
       tournamentRepository: sl<TournamentRepository>(),
       matchRepository: sl<MatchRepository>(),
+      errorLog: sl<ErrorLog>(),
     ),
   );
 

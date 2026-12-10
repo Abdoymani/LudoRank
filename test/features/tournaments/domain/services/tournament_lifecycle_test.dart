@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ludo_rank/core/database/drift_transaction_runner.dart';
 import 'package:ludo_rank/core/database/database.dart' as db;
+import 'package:ludo_rank/features/error_log/domain/error_log.dart';
 import 'package:ludo_rank/features/match_players/data/repositories/match_player_repository_impl.dart';
 import 'package:ludo_rank/features/match_players/domain/entities/match_player.dart';
 import 'package:ludo_rank/features/matches/data/repositories/match_game_state_repository_impl.dart';
@@ -337,6 +338,40 @@ void main() {
       );
     });
 
+    test('a finished final that cannot end the tournament is noted in the '
+        'error log, without names', () async {
+      final log = _RecordingErrorLog();
+      final logged = TournamentLifecycleService(
+        tournamentRepository: tournaments,
+        matchRepository: matches,
+        errorLog: log,
+      );
+      final open = await create();
+
+      // Another match is still open: the tournament stays running.
+      await logged.finishAfterFinal('t1');
+      expect(await tournamentStatus(), TournamentStatus.running);
+      final noted = log.recorded.single;
+      expect(
+        noted,
+        isA<FinalNotFinished>().having(
+          (e) => e.blocker,
+          'blocker',
+          TournamentFinishBlocker.unfinishedMatches,
+        ),
+      );
+      final entry = ErrorLogEntry.fromError(noted, null, time: _now);
+      expect(entry.message, 'final-not-finished: unfinishedMatches');
+      expect(entry.toLine(), isNot(contains('t1')));
+      expect(entry.toLine(), isNot(contains('T1')));
+
+      // Once it can end, it ends and nothing more is noted.
+      await setStatus(open, MatchStatus.finished);
+      await logged.finishAfterFinal('t1');
+      expect(await tournamentStatus(), TournamentStatus.finished);
+      expect(log.recorded, hasLength(1));
+    });
+
     test('a draft tournament cannot be finished', () async {
       expect(
         await lifecycle.finishBlocker('t1'),
@@ -412,4 +447,24 @@ class _FailingClearRepository implements MatchGameStateRepository {
     required String matchId,
     required LudoGameState state,
   }) async {}
+}
+
+class _RecordingErrorLog implements ErrorLog {
+  final recorded = <Object>[];
+
+  @override
+  void record(Object error, StackTrace? stack, {String source = 'app'}) =>
+      recorded.add(error);
+
+  @override
+  Future<void> clear() async {}
+
+  @override
+  Future<int> count() async => recorded.length;
+
+  @override
+  Future<String?> exportFile() async => null;
+
+  @override
+  Future<void> prune() async {}
 }

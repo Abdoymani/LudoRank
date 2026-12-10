@@ -3,11 +3,13 @@ import 'dart:convert';
 /// A small log of the app's errors, kept on the device so a user can
 /// send it when something goes wrong (temporary, decision 2026-12-10).
 ///
-/// It only keeps the error itself: when, its type, its message and the
-/// top of its stack ([ErrorLogEntry]). Nothing from the app's data is
-/// added. An error's message could in theory hold some text (a player
-/// name inside an exception, say), so it is cut to
-/// [ErrorLogLimits.maxMessageChars].
+/// It only keeps the error itself: when, its type, the first line of its
+/// message and the top of its stack ([ErrorLogEntry]). Nothing from the
+/// app's data is added. The lines after the first, where exceptions put
+/// the statement, its parameters or the text being read, are dropped
+/// ([ErrorLogEntry.messageOf]). The first line could in theory still
+/// hold some text (a player name inside an exception, say), so it is
+/// cut to [ErrorLogLimits.maxMessageChars].
 abstract interface class ErrorLog {
   /// Adds an error. Never throws, and an error while writing is not
   /// recorded again.
@@ -39,7 +41,8 @@ abstract final class ErrorLogLimits {
   /// Entries older than this are dropped.
   static const Duration maxAge = Duration(days: 30);
 
-  /// An error's message is cut to this many characters.
+  /// The first line of an error's message is cut to this many
+  /// characters.
   static const int maxMessageChars = 500;
 
   /// The top stack frames kept.
@@ -82,7 +85,7 @@ class ErrorLogEntry {
   }) {
     String message;
     try {
-      message = error.toString();
+      message = messageOf(error);
     } catch (_) {
       message = '(no message)';
     }
@@ -105,6 +108,17 @@ class ErrorLogEntry {
       message: _cut(message, ErrorLogLimits.maxMessageChars),
       frames: frames,
     );
+  }
+
+  /// What is kept of [error]'s message: its first line only. The lines
+  /// after it are where exceptions put data: a SqliteException's
+  /// "Causing statement … parameters: …", a FormatException's excerpt
+  /// of the text it was reading. For a FormatException only its own
+  /// message is kept (never its source).
+  static String messageOf(Object error) {
+    final text = error is FormatException ? error.message : error.toString();
+    final end = text.indexOf(RegExp(r'[\r\n]'));
+    return (end < 0 ? text : text.substring(0, end)).trimRight();
   }
 
   /// The first [max] characters of [text] (whole characters, not half of

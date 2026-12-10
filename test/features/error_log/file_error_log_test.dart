@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ludo_rank/bootstrap/error_handlers.dart';
 import 'package:ludo_rank/features/error_log/data/file_error_log.dart';
 import 'package:ludo_rank/features/error_log/domain/error_log.dart';
+import 'package:sqlite3/sqlite3.dart' as sqlite;
 
 final _start = DateTime.utc(2026, 12, 10, 12);
 
@@ -106,6 +107,41 @@ void main() {
     // A character outside the BMP is never split in half.
     final cut = ErrorLogEntry.fromError('😀' * 600, null, time: _start).message;
     expect(cut, '${'😀' * ErrorLogLimits.maxMessageChars}…');
+  });
+
+  test('only the first line of a message is kept, and no data after it', () {
+    ErrorLogEntry entry(Object error) =>
+        ErrorLogEntry.fromError(error, null, time: _start);
+
+    // A real SqliteException: its later lines hold the statement and its
+    // parameters (here a player's name).
+    final db = sqlite.sqlite3.openInMemory();
+    addTearDown(db.close);
+    db.execute('CREATE TABLE players (name TEXT UNIQUE)');
+    db.execute('INSERT INTO players VALUES (?)', ['منى']);
+    late Object sqliteError;
+    try {
+      db.execute('INSERT INTO players VALUES (?)', ['منى']);
+      fail('the second insert should fail');
+    } on sqlite.SqliteException catch (e) {
+      sqliteError = e;
+    }
+    expect(sqliteError.toString(), contains('منى'));
+    final fromSqlite = entry(sqliteError);
+    expect(fromSqlite.message, contains('UNIQUE constraint failed'));
+    expect(fromSqlite.message, isNot(contains('منى')));
+    expect(fromSqlite.message, isNot(contains('\n')));
+
+    // A FormatException: its message only, never the text it was reading.
+    final fromFormat = entry(
+      const FormatException('Unexpected character', '{"name": "منى" x}', 15),
+    );
+    expect(fromFormat.message, 'Unexpected character');
+
+    // Any other error: the lines after the first are dropped.
+    final fromState = entry(StateError('save failed\nplayer: منى'));
+    expect(fromState.message, 'Bad state: save failed');
+    expect(fromState.toLine(), isNot(contains('منى')));
   });
 
   test('keeps the newest 200 entries', () async {

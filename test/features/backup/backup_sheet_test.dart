@@ -375,7 +375,10 @@ void main() {
     late _FakeErrorLog errorLog;
     late List<String> sharedLogs;
 
-    Future<void> openWithLog(WidgetTester tester) async {
+    Future<void> openWithLog(
+      WidgetTester tester, {
+      bool shareFails = false,
+    }) async {
       errorLog = _FakeErrorLog();
       sharedLogs = [];
       BackupDependencies withLog() => BackupDependencies(
@@ -384,7 +387,10 @@ void main() {
         settings: settings,
         now: () => _now,
         errorLog: () => errorLog,
-        shareErrorLog: (path, origin) async => sharedLogs.add(path),
+        shareErrorLog: (path, origin) async {
+          if (shareFails) throw const FileSystemException('no share');
+          sharedLogs.add(path);
+        },
       );
       await tester.pumpWidget(
         MaterialApp(
@@ -417,6 +423,16 @@ void main() {
       errorLog.path = '/support/ludorank-errors.txt';
       await tapKey(tester, 'error-log-export');
       expect(sharedLogs, ['/support/ludorank-errors.txt']);
+    });
+
+    testWidgets('a failed export says so', (tester) async {
+      await openWithLog(tester, shareFails: true);
+      errorLog.path = '/support/ludorank-errors.txt';
+      await tapKey(tester, 'error-log-export');
+      expect(
+        find.text('حصلت مشكلة في تصدير السجل، جرّب تاني.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('clearing asks first', (tester) async {
