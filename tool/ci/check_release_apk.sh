@@ -36,7 +36,8 @@ find_build_tools() {
 # without an APK.
 parse_badging() {
   awk '
-    /^sdkVersion:/ { v = $0; sub(/^sdkVersion:\047/, "", v); sub(/\047.*$/, "", v); min = v }
+    # Older aapt2 prints sdkVersion:, newer ones minSdkVersion:.
+    /^(min)?[sS]dkVersion:/ { v = $0; sub(/^(min)?[sS]dkVersion:\047/, "", v); sub(/\047.*$/, "", v); min = v }
     /^targetSdkVersion:/ { v = $0; sub(/^targetSdkVersion:\047/, "", v); sub(/\047.*$/, "", v); target = v }
     /^uses-permission(-sdk-23)?: name=\047android\.permission\.INTERNET\047/ { internet = "yes" }
     END {

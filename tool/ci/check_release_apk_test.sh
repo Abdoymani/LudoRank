@@ -45,6 +45,8 @@ uses-permission: name='android.permission.ACCESS_NETWORK_STATE'
 uses-permission: name='android.permission.INTERNET_EXTRA'
 uses-permission: name='com.example.android.permission.INTERNET'"
 
+check "newer aapt2 minSdkVersion" "24 36 no" "minSdkVersion:'24'
+targetSdkVersion:'36'"
 check "missing targetSdk" "21 ? no" "sdkVersion:'21'"
 
 check "empty output" "? ? no" ""
