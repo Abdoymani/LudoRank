@@ -21,6 +21,8 @@ import 'package:ludo_rank/core/database/database_checkpointer.dart';
 import 'package:ludo_rank/features/backup/data/backup_restore_service.dart';
 import 'package:ludo_rank/features/tournaments/domain/services/honours_service.dart';
 import 'package:ludo_rank/features/backup/data/data_export_service.dart';
+import 'package:ludo_rank/features/error_log/data/file_error_log.dart';
+import 'package:ludo_rank/features/error_log/domain/error_log.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:ludo_rank/features/home/data/data_sources/local/home_dao.dart';
@@ -74,11 +76,18 @@ final sl = GetIt.instance;
 /// Registers every app dependency.
 ///
 /// Tests pass an in-memory [database] and turn [preloadSounds] off (there
-/// are no audio plugins in widget tests).
+/// are no audio plugins in widget tests). main() passes the [errorLog] it
+/// already hooked to the error handlers.
 Future<void> initDependencies({
   AppDatabase? database,
   bool preloadSounds = true,
+  ErrorLog? errorLog,
 }) async {
+  // The on-device error log (temporary, docs/08).
+  sl.registerLazySingleton<ErrorLog>(
+    () => errorLog ?? FileErrorLog(directory: getApplicationSupportDirectory),
+  );
+
   // Settings (theme, sound) and app-wide sound effects.
   final settings = await AppSettings.load();
   sl.registerSingleton<AppSettings>(settings);

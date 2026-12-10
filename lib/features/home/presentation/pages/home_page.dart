@@ -10,6 +10,7 @@ import 'package:ludo_rank/core/settings/app_settings.dart';
 import 'package:ludo_rank/features/backup/data/backup_restore_service.dart';
 import 'package:ludo_rank/features/backup/presentation/weekly_backup_platform.dart';
 import 'package:ludo_rank/features/backup/presentation/widgets/backup_sheet.dart';
+import 'package:ludo_rank/features/error_log/domain/error_log.dart';
 import 'package:ludo_rank/features/home/domain/entities/dashboard_summary.dart';
 import 'package:ludo_rank/features/home/presentation/match_resumer.dart';
 import 'package:ludo_rank/features/home/presentation/providers/home_provider.dart';
@@ -78,6 +79,7 @@ class _HomePageState extends State<HomePage> {
     exportService: () => sl<DataExportService>(),
     restoreService: () => sl<BackupRestoreService>(),
     settings: sl<AppSettings>(),
+    errorLog: () => sl<ErrorLog>(),
   );
 
   /// After a backup or a restore: the counts and the reminder change.
