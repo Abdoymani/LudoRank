@@ -36,13 +36,6 @@ class TournamentProvider extends ChangeNotifier {
 
   TournamentProvider(this.repository);
 
-  /// Every tournament's name, read from the database (the loaded list may
-  /// be empty or filtered when a page asks).
-  Future<List<String>> allTournamentNames() async {
-    final all = await repository.getAllTournaments();
-    return [for (final tournament in all) tournament.name];
-  }
-
   final List<Tournament> _tournaments = [];
 
   /// Newest first (the DAO's order).
@@ -77,6 +70,13 @@ class TournamentProvider extends ChangeNotifier {
       if (needle.isEmpty) return true;
       return normalizePlayerName(tournament.name).contains(needle);
     }).toList();
+  }
+
+  /// Every tournament's name, read from the database (the loaded list may
+  /// be empty or filtered when a page asks).
+  Future<List<String>> allTournamentNames() async {
+    final all = await repository.getAllTournaments();
+    return [for (final tournament in all) tournament.name];
   }
 
   Future<void> loadTournaments() async {

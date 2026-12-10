@@ -416,13 +416,14 @@ class _MatchTitle extends StatelessWidget {
             'LudoRank',
             style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
           ),
-          if (mode != null) ...[
+          // Both locals are final, so the check promotes them (no `!`).
+          if (rules != null && mode != null) ...[
             const SizedBox(width: 8),
             GameModeLabel(
               key: const ValueKey('match-mode-label'),
               mode: mode,
               // A match saved under the mode's older rules (old Hunter).
-              legacy: mode.isLegacy(rules!),
+              legacy: mode.isLegacy(rules),
             ),
           ],
         ],

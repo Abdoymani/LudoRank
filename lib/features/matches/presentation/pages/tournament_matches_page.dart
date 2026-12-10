@@ -255,6 +255,7 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
           final player = await playerRepository.getPlayerById(
             matchPlayer.playerId,
           );
+          final seatColor = match.colorOfSeat(matchPlayer.seat);
 
           return _FinishedPlayerResult(
             playerId: matchPlayer.playerId,
@@ -262,8 +263,8 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
             seat: matchPlayer.seat,
             rank: matchPlayer.rank,
             points: matchPlayer.points,
-            color: boardColor(match.colorOfSeat(matchPlayer.seat)),
-            colorName: boardColorName(match.colorOfSeat(matchPlayer.seat)),
+            color: boardColor(seatColor),
+            colorName: boardColorName(seatColor),
           );
         }),
       );
