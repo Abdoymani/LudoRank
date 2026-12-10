@@ -4,6 +4,20 @@
 
 ---
 
+## 2026-12-10: CI أأمن، وAPK متعمله obfuscate
+
+- **صلاحيات الـ CI:** `permissions: contents: read` للـ workflow كله، وكل action متثبّتة بالـ SHA الكامل والنسخة في تعليق (`# v7.0.1`)، والـ checkout من غير ما يسيب الـ token على الجهاز (`persist-credentials: false`).
+- **Dependabot:** `.github/dependabot.yml` لـ pub وGitHub Actions وGradle (`/android`)، كل أسبوع، الـ minor والـ patch في PR واحد لكل نوع، وأقصى 3 PRs مفتوحين.
+- **OSV-Scanner:** job جديد بيفحص `pubspec.lock` على osv.dev وبيفشل لو فيه ثغرة معروفة. من غير رفع SARIF، فمش محتاج صلاحيات زيادة. بناء الـ APK مش مستنيه عن قصد: ثغرة جديدة في باكدج ما توقفش الـ APK اللي محتاجينه للتجربة، والـ job الأحمر باين في الـ PR ولازم يتشاف قبل الـ merge.
+- **Obfuscation:** الـ release APK بيتبني بـ `--obfuscate --split-debug-info=build/symbols`. الـ symbols artifact لوحده (`ludorank-release-symbols`، 90 يوم) ومش جوه الـ APK. الـ APKs لسه واحد لكل معالج.
+- **فحص الـ APK:** `tool/ci/check_release_apk.sh` بعد البناء: `targetSdk` 36 أو أعلى، مفيش صلاحية `INTERNET`، و`zipalign -c -P 16` (صفحات 16 KB). والجزء اللي بيقرا ناتج `aapt2 dump badging` عليه اختبار (`tool/ci/check_release_apk_test.sh`، من غير APK ولا Android SDK) بيشتغل في job الـ `check`.
+- **environment `release`:** الـ job اللي بيقرا مفاتيح التوقيع بيدخل environment `release` بس في push أو تشغيل يدوي على `main` في `iso-abdo/LudoRank`. الـ PRs والفروع التانية والـ forks بتتبني بمفتاح debug زي الأول. الـ secrets لسه في الريبو لحد ما تتنقل للـ environment، والاتنين شغالين.
+- **المفتاح الحقيقي بنفس الشرط بالظبط:** خطوة التوقيع عليها `if:` بنفس شرط الـ environment، فبرّه `main` في `iso-abdo/LudoRank` ما بتشتغلش خالص ومش بتقرا الـ secrets حتى لو موجودين في secrets الريبو، والـ APK بيتوقّع بمفتاح debug مع warning. وعلى `main` لو secret ناقص الـ build بيفشل.
+- **الـ symbols على `main` بس:** أي حد يقدر يشوف Actions الريبو يقدر ينزّل الـ artifacts (والريبو العام = أي حد)، والـ symbols بترجّع الأسماء اللي الـ obfuscation خبّاها. فبقت بتترفع بس في push أو تشغيل يدوي على `main`، مش في الـ PRs. والـ obfuscation نفسه مطبّ صغير مش حماية.
+- **concurrency:** push جديد على PR بيلغي الـ run القديم بتاعه، لكن runs الـ `main` ما بتتلغيش (كل واحد بيطلع APK وsymbols).
+- **OSV كل أسبوع:** `schedule` يوم الاتنين 06:00 UTC، وفيه job الـ OSV بس بيشتغل (الفحوصات والبناء بيتعدّوا)، عشان ثغرة جديدة تبان حتى في أسبوع مفيهوش push.
+- `10_Testing_Guide` و`11_Team_Workflow`: الفحوصات الجديدة، وإزاي تقرا stack trace بالـ symbols، ومكان مفاتيح التوقيع.
+
 ## 2026-12-10: مستندات على قد الكود، وتنضيف صغير
 
 - **المستندات:** اتشال "Round" من حقول المباراة في 01 (الجولات اتشالت في schema 8)، و"البطولة بتخزّن إحصائيات لاعيبتها" بقت "بتتحسب". وفي 02 الكمبيوتر بيقعد في أي مباراة **ما عدا النهائي**. وفي 03 النهائي بيبدأ بأول نمط متختار وتقدر تغيّره. وفي 05 المواجهة المباشرة لـ 3 متعادلين أو أكتر بالمجموع. وفي 07 بند 10 خلص، لأن اللوحة بتستخدم `LudoMoveTracer`.

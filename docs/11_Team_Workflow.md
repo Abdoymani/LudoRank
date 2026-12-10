@@ -42,6 +42,8 @@
 - **الطبقات:** ملفات `domain` ما تستوردش `drift` ولا `flutter` ولا أي حاجة من `data`. اللي محتاج قاعدة البيانات يبقى واجهة في `domain` وتنفيذها في `data`، ويتسجل في `injection_container.dart`. ولو حاجة في `core` هتتستورد من `domain` لازم تبقى Dart صافي (زي `core/errors/user_facing_error.dart`). اختبار `test/architecture/domain_layer_test.dart` بيتأكد من ده. الشاشات تستورد من `domain`، ما عدا النسخ الاحتياطي، وشاشة البداية اللي بتفتح قاعدة البيانات بدري، وحفظ قاعدة البيانات لما التطبيق يروح الخلفية في شاشة اللعب (ودول مقصودين).
 - **قواعد اللعبة:** أي تغيير لازم يتكتب في [08_Decisions.md](08_Decisions.md) ويكون عليه اختبار.
 - **ما ترفعش** ملفات `build/` ولا مفاتيح التوقيع (`key.properties`، `*.jks`).
+- **مفاتيح التوقيع على GitHub** في environment اسمها `release`، و`main` بس اللي يقدر يستخدمها. ما تحطش secrets التوقيع في secrets الريبو العادية، وما توسّعش فروع الـ environment لفروع تانية.
+- **الـ CI:** كل action في `ci.yml` متثبّت بالـ SHA بتاعه (والنسخة في تعليق جنبه)، والـ token بيقرا بس (`permissions: contents: read`). لو هتضيف action، ثبّتها بنفس الطريقة. وPRs الـ Dependabot اتعامل معاها زي أي PR: راجع وجرّب وبعدين merge.
 
 ## لو حصل conflict
 

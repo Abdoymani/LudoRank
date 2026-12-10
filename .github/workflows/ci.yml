@@ -5,22 +5,38 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  # Every Monday 06:00 UTC: only the OSV job runs (the others skip on
+  # schedule), so a new advisory against a locked package shows up even in a
+  # week with no pushes.
+  schedule:
+    - cron: '0 6 * * 1'
 
+# A new push to a pull request cancels its older run. Runs on main (and
+# manual / scheduled runs) are never cancelled: each one builds an APK and
+# symbols someone may need.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# The GITHUB_TOKEN can only read the code. No job writes anything back to the
+# repo (artifacts don't need a token permission).
+permissions:
+  contents: read
 
 jobs:
   check:
     name: Format, analyze, test
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # Pinned to the version android/ is built for (AGP 9.3.3, Gradle 9.5.0,
       # Kotlin 2.4.20). Bump it together with those.
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
           flutter-version: 3.50.1
@@ -39,13 +55,52 @@ jobs:
       - name: Test
         run: flutter test
 
+      # Sample `aapt2 dump badging` text through the APK check's parser (no
+      # APK or Android SDK needed), so a broken parser fails here and not
+      # only after a release build.
+      - name: Test the release APK check
+        run: tool/ci/check_release_apk_test.sh
+
+  # Looks up every package in pubspec.lock in the OSV database
+  # (https://osv.dev) and fails if one has a known vulnerability. A plain scan:
+  # no SARIF upload, so it needs no security-events permission. To see what it
+  # found, open the "Scan pubspec.lock" step.
+  osv-scan:
+    name: Dependency vulnerabilities (OSV-Scanner)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Scan pubspec.lock
+        uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+        with:
+          scan-args: |-
+            --lockfile=pubspec.lock
+
   build-android:
     name: Build Android APK
+    # Needs check only, not osv-scan, on purpose: a new advisory against a
+    # dependency should not stop the APK from being built (people still need
+    # it to test). The OSV job turns red on its own in the PR and has to be
+    # looked at before merging.
     needs: check
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # The signing secrets live in the `release` environment, which only main
+    # may use. Only pushes / manual runs on main in iso-abdo/LudoRank enter it;
+    # pull requests, other branches and forks get no environment (an empty
+    # name = none) and so no signing secrets: they build with the debug key.
+    # The same condition is repeated on the two signing steps below (the
+    # environment line can't read a job env variable): keep all three equal.
+    environment: ${{ github.repository == 'iso-abdo/LudoRank' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && 'release' || '' }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # Caches ~/.gradle (dependencies + the Gradle wrapper) between runs.
       # Without it every run downloads everything again from Maven Central and
@@ -57,7 +112,7 @@ jobs:
       # files, the Flutter plugins (pubspec.lock) or the pinned Flutter
       # version (this file). A cache saved by a run on main is shared with
       # pull requests; a pull request's own cache stays with that PR.
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '17'
@@ -71,7 +126,7 @@ jobs:
 
       # Pinned to the version android/ is built for (AGP 9.3.3, Gradle 9.5.0,
       # Kotlin 2.4.20). Bump it together with those.
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
           flutter-version: 3.50.1
@@ -79,26 +134,23 @@ jobs:
 
       - run: flutter pub get
 
-      # Writes android/key.properties + the keystore from the repo secrets.
-      # Only iso-abdo/LudoRank holds the key. Forks, and PRs from forks, get
-      # no secrets: they build with the debug key and a warning (never hand
-      # those APKs out). In iso-abdo/LudoRank itself a missing secret fails
-      # the build, so a debug-signed APK is never mistaken for a release.
+      # Writes android/key.properties + the keystore from the signing
+      # secrets (in the `release` environment, or still in the repo secrets
+      # until they are moved: environment secrets win). Runs ONLY for a push /
+      # manual run on main in iso-abdo/LudoRank, and there a missing secret
+      # fails the build, so a debug-signed APK is never mistaken for a
+      # release. Everywhere else this step is skipped, so its env (the
+      # secrets) is never even read, even if the secrets are visible there.
       - name: Set up release signing key
+        if: github.repository == 'iso-abdo/LudoRank' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          EVENT_NAME: ${{ github.event_name }}
-          REPO: ${{ github.repository }}
         run: |
           if [ -z "$KEYSTORE_BASE64" ]; then
-            if [ "$EVENT_NAME" = "pull_request" ] || [ "$REPO" != "iso-abdo/LudoRank" ]; then
-              echo "::warning::No signing secrets here: this APK is signed with the debug key. Do not hand it out."
-              exit 0
-            fi
-            echo "::error::ANDROID_KEYSTORE_BASE64 secret is not set"
+            echo "::error::ANDROID_KEYSTORE_BASE64 secret is not set (it belongs in the release environment)"
             exit 1
           fi
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload-keystore.jks"
@@ -128,6 +180,14 @@ jobs:
             prop keyPassword "$KEY_PASSWORD"
           } > android/key.properties
 
+      # Pull requests, other branches and forks: no key.properties, so
+      # build.gradle.kts signs with the debug key (even if signing secrets
+      # are visible to this run: they are not used).
+      - name: Use the debug key (not a release build)
+        if: ${{ !(github.repository == 'iso-abdo/LudoRank' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request') }}
+        run: |
+          echo "::warning::Not main in iso-abdo/LudoRank: this APK is signed with the debug key. Do not hand it out."
+
       # A release build (compiled ahead of time). A debug APK is ~80 MB and
       # runs the Dart code through the JIT, which feels laggy on a phone:
       # test the game with this one. It is signed with the release key (see
@@ -135,17 +195,43 @@ jobs:
       # One APK per CPU type: almost every phone takes the arm64 one.
       # versionCode = the run number, so every CI build installs over the
       # last one. The version people see (1.0.0) stays in pubspec.yaml.
-      - run: flutter build apk --release --split-per-abi --build-number=${{ github.run_number }}
+      # --obfuscate hides the Dart class and function names in the APK. Its
+      # stack traces are then unreadable without the symbols that
+      # --split-debug-info writes to build/symbols (outside the APK folder,
+      # so they never go into the APK artifact). They are uploaded below:
+      # `flutter symbolize -i <trace> -d build/symbols/app.android-arm64.symbols`.
+      - run: flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/symbols --build-number=${{ github.run_number }}
+
+      # targetSdk >= 36, no INTERNET permission (the app is offline-only),
+      # and 16 KB page alignment (zipalign -P 16), for every APK.
+      - name: Check release APKs
+        run: tool/ci/check_release_apk.sh
 
       # Prints the signing certificate: its SHA-256 must match the one from
       # `keytool -list -v` on the upload keystore.
       - name: Show APK signing certificate
         run: |
-          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          APKSIGNER=$(find "$ANDROID_HOME"/build-tools -mindepth 2 -maxdepth 2 -name apksigner | sort -V | tail -n 1)
           "$APKSIGNER" verify --print-certs build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ludorank-release-apk
           path: build/app/outputs/flutter-apk/app-*-release.apk
+          if-no-files-found: error
           retention-days: 7
+
+      # Kept longer than the APKs: a crash report from a phone can only be
+      # read with the symbols of the exact build it came from (match the
+      # run number = versionCode).
+      # Only for pushes / manual runs on main (the builds people get). Anyone
+      # who can see this repo's Actions can download an artifact (in a public
+      # repo: everyone), and the symbols undo the obfuscation, so they are
+      # not uploaded for pull requests or other branches.
+      - if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ludorank-release-symbols
+          path: build/symbols/
+          if-no-files-found: error
+          retention-days: 90

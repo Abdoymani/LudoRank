@@ -46,7 +46,13 @@ flutter analyze   # المفروض ما يطلعش غير infos بتاعة mater
 dart format --output=none --set-exit-if-changed lib test   # لازم يعدّي، والـ CI بيفحصه
 ```
 
-نفس الفحوصات دي بتشتغل أوتوماتيك على GitHub Actions مع كل Pull Request (`.github/workflows/ci.yml`)، ومعاها بناء APK. لو الـ CI أحمر، افتح الـ run واقرا الخطوة اللي فشلت.
+نفس الفحوصات دي بتشتغل أوتوماتيك على GitHub Actions مع كل Pull Request (`.github/workflows/ci.yml`)، ومعاها بناء APK. لو الـ CI أحمر، افتح الـ run واقرا الخطوة اللي فشلت. الـ CI كمان بيعمل:
+
+- **فحص الثغرات (OSV-Scanner):** بيدوّر على كل باكدج في `pubspec.lock` في قاعدة [osv.dev](https://osv.dev)، ولو فيه ثغرة معروفة الـ job بيفشل. افتح خطوة "Scan pubspec.lock" تشوف الباكدج والثغرة، وحدّث الباكدج. بناء الـ APK مش مستني الفحص ده عن قصد، فالـ APK بيتبني حتى لو هو أحمر، بس ما تعملش merge وهو أحمر من غير ما تبص عليه.
+- **فحص الـ APK بعد البناء (`tool/ci/check_release_apk.sh`):** بيفشل لو `targetSdk` أقل من 36، أو لو الـ APK طالب صلاحية `INTERNET` (التطبيق أوفلاين)، أو لو الـ APK مش متظبط على صفحات 16 KB (`zipalign -c -P 16`). تقدر تشغّله على جهازك بعد `flutter build apk --release --split-per-abi` لو عندك Android SDK. والجزء اللي بيقرا ناتج `aapt2` له اختبار من غير APK: `tool/ci/check_release_apk_test.sh` (بيشتغل في الـ CI مع الفحوصات).
+- **الـ APK متعمله obfuscate:** أسماء الكود متلخبطة جوه الـ APK، فأي stack trace من موبايل مش هيتقري غير بالـ symbols بتاعة نفس البناء. الـ CI بيرفعهم artifact لوحدهم اسمه `ludorank-release-symbols` (بيفضلوا 90 يوم، والـ APK بيفضل 7)، **في push أو تشغيل يدوي على `main` بس**: أي حد يقدر يشوف Actions الريبو يقدر ينزّل الـ artifacts (الريبو العام = أي حد)، والـ symbols بترجّع الأسماء، فالـ obfuscation مطبّ صغير مش حماية، وما بنرفعهاش من الـ PRs. نزّل الـ symbols بتاعة نفس رقم الـ run (= `versionCode`) وشغّل: `flutter symbolize -i trace.txt -d app.android-arm64.symbols`.
+- **OSV كل أسبوع:** الـ CI بيشتغل لوحده يوم الاتنين 06:00 UTC، وفيه job الـ OSV بس (الفحوصات والبناء بيتعدّوا). وفي الـ PRs، push جديد بيلغي الـ run القديم، لكن runs الـ `main` ما بتتلغيش.
+- **Dependabot (`.github/dependabot.yml`):** كل أسبوع بيفتح PR لتحديثات pub وGitHub Actions وGradle (الـ minor والـ patch في PR واحد لكل نوع). بيعدّي على الـ CI زي أي PR.
 
 ## 2. التجربة على الموبايل
 
@@ -56,7 +62,7 @@ flutter build apk --release --split-per-abi   # APK لكل معالج في build
 flutter build appbundle --release            # AAB لو هيترفع على المتجر
 ```
 
-- **التوقيع:** لو فيه `android/key.properties` (مش في الريبو) النسخة بتتوقّع بالمفتاح الحقيقي، وإلا بمفتاح debug، و`flutter build` بيطبع تحذير "WARNING: android/key.properties is missing". النسخة دي للتجربة بس. الـ CI على `iso-abdo/LudoRank` بس اللي عنده المفتاح، فأي APK هيتوزع ييجي من هناك.
+- **التوقيع:** لو فيه `android/key.properties` (مش في الريبو) النسخة بتتوقّع بالمفتاح الحقيقي، وإلا بمفتاح debug، و`flutter build` بيطبع تحذير "WARNING: android/key.properties is missing". النسخة دي للتجربة بس. الـ CI على `main` في `iso-abdo/LudoRank` بس اللي عنده المفتاح (في environment اسمها `release`)، فأي APK هيتوزع ييجي من هناك. الـ PRs والفروع التانية بتتبني بمفتاح debug، حتى لو الـ secrets باينة لها (خطوة التوقيع عليها نفس شرط الـ environment، فما بتشتغلش).
 - **رقم النسخة:** الـ CI بيبني بـ `--build-number=${{ github.run_number }}`. النسخة المبنية على جهازك رقمها 1، فما تتسطبش فوق نسخة من الـ CI.
 
 > ⚠️ **لو عندك بيانات قديمة على الموبايل:** نزّل الـ APK الجديد **فوق** القديم من غير ما تمسحه، عشان تتأكد إن الـ migration بتنقل البيانات صح.
