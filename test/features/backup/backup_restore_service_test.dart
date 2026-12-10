@@ -7,7 +7,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ludo_rank/core/database/database.dart';
 import 'package:ludo_rank/features/backup/data/backup_restore_service.dart';
 import 'package:ludo_rank/features/backup/data/data_export_service.dart';
+import 'package:drift_dev/api/migrations_native.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
+
+import '../../core/database/generated/schema.dart';
 
 final _now = DateTime.utc(2026, 11, 29, 20, 15, 0);
 
@@ -131,11 +134,12 @@ void main() {
       now: () => _now,
     ).export();
 
-    // The app's own data: one other player.
+    // The app's own data: one other player, on a connection set up like
+    // the app's (WAL, trusted_schema off).
     live = AppDatabase.forTesting(
       NativeDatabase(
         File('${dir.path}/live.db'),
-        setup: (raw) => raw.execute('PRAGMA journal_mode = WAL'),
+        setup: AppDatabase.setUpConnection,
       ),
     );
     await _addPlayer(live, 'other', 'Mona');
@@ -601,6 +605,147 @@ void main() {
       expect(await service.safetyBackups(), isEmpty);
     });
 
+    test('a virtual table is refused whatever its name or SQL text', () async {
+      final before = await _dump(live);
+      // Each made as a normal virtual table, then renamed in
+      // sqlite_master (writable_schema) the way a hand-made file could.
+      File renamed(String file, String module, String name, String sql) =>
+          tampered(file, [
+            'CREATE VIRTUAL TABLE zz USING $module',
+            'PRAGMA writable_schema = ON',
+            "UPDATE sqlite_master SET name = '$name', tbl_name = '$name', "
+                "sql = '$sql' WHERE name = 'zz'",
+            'PRAGMA writable_schema = OFF',
+          ]);
+      final files = [
+        renamed(
+          'dbstat_sqlite_zz',
+          'dbstat',
+          'sqlite_zz',
+          'CREATE VIRTUAL TABLE sqlite_zz USING dbstat',
+        ),
+        renamed(
+          'double_space',
+          'dbstat',
+          'sqlite_zz',
+          'CREATE  VIRTUAL TABLE sqlite_zz USING dbstat',
+        ),
+        renamed(
+          'new_line',
+          'dbstat',
+          'sqlite_zz',
+          'CREATE\nVIRTUAL TABLE sqlite_zz USING dbstat',
+        ),
+        // A name on the list of SQLite's own tables.
+        renamed(
+          'stat1',
+          'dbstat',
+          'sqlite_stat1',
+          'CREATE VIRTUAL TABLE sqlite_stat1 USING dbstat',
+        ),
+        renamed(
+          'fts5_sqlite_zz',
+          'fts5(body)',
+          'sqlite_zz',
+          'CREATE  VIRTUAL TABLE sqlite_zz USING fts5(body)',
+        ),
+        // sqlite_master says it has pages and the name is allowed; SQLite
+        // still knows it is virtual (pragma_table_list).
+        tampered('fake_rootpage', [
+          'CREATE VIRTUAL TABLE zz USING dbstat',
+          'PRAGMA writable_schema = ON',
+          "UPDATE sqlite_master SET name = 'sqlite_stat1', tbl_name = "
+              "'sqlite_stat1', rootpage = 2, sql = 'CREATE VIRTUAL TABLE "
+              "sqlite_stat1 USING dbstat' WHERE name = 'zz'",
+          'PRAGMA writable_schema = OFF',
+        ]),
+        // A stored table whose name starts with sqlite_ but is not one of
+        // SQLite's own.
+        tampered('stored_sqlite_zz', [
+          'CREATE TABLE zz (id INTEGER)',
+          'PRAGMA writable_schema = ON',
+          "UPDATE sqlite_master SET name = 'sqlite_zz', tbl_name = "
+              "'sqlite_zz', sql = 'CREATE TABLE sqlite_zz (id INTEGER)' "
+              "WHERE name = 'zz'",
+          'PRAGMA writable_schema = OFF',
+        ]),
+      ];
+
+      for (final file in files) {
+        final failure = await failureFor(file);
+        expect(
+          failure.reason,
+          RestoreFailureReason.unexpectedContent,
+          reason: '${file.path}: ${failure.cause}',
+        );
+        expect(
+          File('${dir.path}/staging/restore/staging.db').existsSync(),
+          isFalse,
+        );
+      }
+      expect(await _dump(live), before);
+      expect(await service.safetyBackups(), isEmpty);
+    });
+
+    test(
+      'after the upgrade, columns and value types must be the app\'s',
+      () async {
+        final before = await _dump(live);
+        final files = {
+          'extra_column': tampered('extra_column', [
+            'ALTER TABLE players ADD COLUMN extra TEXT',
+          ]),
+          'missing_column': tampered('missing_column', [
+            'ALTER TABLE players DROP COLUMN notes',
+          ]),
+          'text_in_integer': tampered('text_in_integer', [
+            "UPDATE match_players SET points = 'abc' WHERE id = 'm1-p1'",
+          ]),
+          'text_date': tampered('text_date', [
+            "UPDATE players SET created_at = '2026-11-29' WHERE id = 'p1'",
+          ]),
+          'blob_in_text': tampered('blob_in_text', [
+            "UPDATE players SET name = x'00ff' WHERE id = 'p1'",
+          ]),
+        };
+
+        for (final MapEntry(key: name, value: file) in files.entries) {
+          final failure = await failureFor(file);
+          expect(
+            failure.reason,
+            RestoreFailureReason.incompatibleData,
+            reason: '$name: ${failure.cause}',
+          );
+          expect(failure.message, contains('مش بالشكل اللي التطبيق بيعمله'));
+          expect(
+            File('${dir.path}/staging/restore/staging.db').existsSync(),
+            isFalse,
+          );
+        }
+        expect(await _dump(live), before);
+        expect(await service.safetyBackups(), isEmpty);
+      },
+    );
+
+    test(
+      'an empty database of every old schema passes the column check',
+      () async {
+        final verifier = SchemaVerifier(GeneratedHelper());
+        for (final version in GeneratedHelper.versions) {
+          final schema = await verifier.schemaAt(version);
+          final file = File('${dir.path}/schema_$version.db');
+          schema.rawDatabase.execute('PRAGMA user_version = $version');
+          schema.rawDatabase.execute('VACUUM INTO ?', [file.path]);
+          schema.close();
+
+          final preview = await service.inspect(file);
+          expect(preview.sourceSchemaVersion, version);
+          expect(preview.counts.isEmpty, isTrue);
+          await service.discard(preview);
+        }
+      },
+    );
+
     test('every table in drift_schemas/ (and schema 1) is allowed', () {
       final allowed = service.allowedTableNames;
       final files = Directory('drift_schemas')
@@ -663,6 +808,51 @@ void main() {
 
       final failure = await failureFor(big);
       expect(failure.reason, RestoreFailureReason.tooManyRows);
+      expect(await _dump(live), before);
+    });
+
+    test('a JSON list at its limit restores, one more is refused', () async {
+      BackupRestoreService withLimits(Map<String, int> limits) =>
+          BackupRestoreService(
+            database: live,
+            waitForPendingSaves: () async {},
+            stagingDirectory: () async => Directory('${dir.path}/staging'),
+            safetyDirectory: () async => Directory('${dir.path}/safety'),
+            now: () => _now,
+            jsonRowLimits: limits,
+          );
+      final before = await _dump(live);
+
+      // The export has 4 match players.
+      final atLimit = withLimits({
+        ...JsonImportLimits.maxRows,
+        'matchPlayers': 4,
+      });
+      await atLimit.discard(await atLimit.inspect(export.jsonFile));
+
+      final overLimit = withLimits({
+        ...JsonImportLimits.maxRows,
+        'matchPlayers': 3,
+      });
+      await expectLater(
+        overLimit.inspect(export.jsonFile),
+        throwsA(
+          isA<RestoreFailure>().having(
+            (e) => e.reason,
+            'reason',
+            RestoreFailureReason.tooManyRows,
+          ),
+        ),
+      );
+
+      // A list without a limit is never read, in release builds too.
+      final noLimit = withLimits(
+        {...JsonImportLimits.maxRows}..remove('matchPlayerStats'),
+      );
+      await expectLater(
+        noLimit.inspect(export.jsonFile),
+        throwsA(isA<RestoreFailure>()),
+      );
       expect(await _dump(live), before);
     });
 

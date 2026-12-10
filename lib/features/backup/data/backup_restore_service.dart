@@ -30,6 +30,11 @@ enum RestoreFailureReason {
   /// tables or tables that are not the app's.
   unexpectedContent,
 
+  /// After the upgrade, a table's columns are not the ones this app makes
+  /// (missing, extra or of another type), or a value has the wrong type
+  /// (text in a number column, say).
+  incompatibleData,
+
   /// Made by a newer app version (its schema is newer than this one).
   newerVersion,
 
@@ -63,6 +68,9 @@ class RestoreFailure implements Exception {
     RestoreFailureReason.unexpectedContent =>
       'الملف ده فيه حاجات التطبيق مبيعملهاش (جداول أو أوامر زيادة)، '
           'فمش هنسترجعه عشان الأمان. بياناتك الحالية زي ما هي.',
+    RestoreFailureReason.incompatibleData =>
+      'جداول الملف ده أو بياناته مش بالشكل اللي التطبيق بيعمله، فممكن '
+          'يكون بايظ أو حد عدّل فيه. مش هنسترجعه، وبياناتك الحالية زي ما هي.',
     RestoreFailureReason.newerVersion =>
       'النسخة دي اتعملت من إصدار أحدث من التطبيق. حدّث التطبيق الأول '
           'وبعدين استرجعها.',
@@ -134,8 +142,13 @@ class RestorePreview {
 ///    older is upgraded with the normal migrations) and counted.
 ///    A .db is opened read-only with SQLite's schema code locked down
 ///    ([hardenConnection]) and refused when it has triggers, views,
-///    virtual tables or tables the app never made ([allowedTableNames]).
+///    virtual tables or tables the app never made ([allowedTableNames],
+///    [sqliteInternalTableNames]). The same check runs again on the copy
+///    that is restored, since the file could change between the two.
 ///    A JSON export has its own size and row limits ([JsonImportLimits]).
+///    After the upgrade, every table must have exactly the columns of a
+///    fresh install (name, type, not null, key) and every value the type
+///    of its column; otherwise it is refused.
 /// 2. [apply] first saves the current data to [safetyDirectory]
 ///    (the newest [keepSafetyBackups] are kept), then replaces every table
 ///    in ONE transaction: either all of the backup is in, or nothing
@@ -152,16 +165,24 @@ class BackupRestoreService {
   /// table is dropped or renamed, add its old name here.
   static const Set<String> legacyTableNames = {};
 
-  /// The tables a backup may have: the app's tables now, the
-  /// [legacyTableNames], and SQLite's own (sqlite_sequence,
-  /// sqlite_stat1, ...).
+  /// The app's tables a backup may have: the ones now and the
+  /// [legacyTableNames]. SQLite's own are in [sqliteInternalTableNames].
   Set<String> get allowedTableNames => {
     for (final table in _database.allTables) table.actualTableName,
     ...legacyTableNames,
   };
 
-  static bool _isSqliteInternal(String name) =>
-      name.toLowerCase().startsWith('sqlite_');
+  /// SQLite's own tables that a normal database can have (AUTOINCREMENT
+  /// and ANALYZE). Exact names: any other sqlite_* table is refused.
+  /// (Indexes SQLite makes for UNIQUE / PRIMARY KEY are named
+  /// sqlite_autoindex_*, and are allowed only on [allowedTableNames].)
+  static const Set<String> sqliteInternalTableNames = {
+    'sqlite_sequence',
+    'sqlite_stat1',
+    'sqlite_stat2',
+    'sqlite_stat3',
+    'sqlite_stat4',
+  };
 
   /// Locks down a connection to a file from outside before anything is
   /// read from it: functions and virtual tables in its schema may not do
@@ -197,17 +218,23 @@ class BackupRestoreService {
 
   final DateTime Function() _now;
 
+  /// The most rows in each JSON list ([JsonImportLimits.maxRows] unless a
+  /// test passes smaller ones).
+  final Map<String, int> _jsonRowLimits;
+
   BackupRestoreService({
     required AppDatabase database,
     required Future<void> Function() waitForPendingSaves,
     required Future<Directory> Function() stagingDirectory,
     required Future<Directory> Function() safetyDirectory,
     DateTime Function()? now,
+    @visibleForTesting Map<String, int>? jsonRowLimits,
   }) : _database = database,
        _waitForPendingSaves = waitForPendingSaves,
        _stagingDirectory = stagingDirectory,
        _safetyDirectory = safetyDirectory,
-       _now = now ?? DateTime.now;
+       _now = now ?? DateTime.now,
+       _jsonRowLimits = jsonRowLimits ?? JsonImportLimits.maxRows;
 
   /// Tables in parent-first order (insert order; delete runs backwards).
   List<TableInfo> _tablesOf(AppDatabase db) => [
@@ -293,48 +320,18 @@ class BackupRestoreService {
       throw RestoreFailure(RestoreFailureReason.unreadable, e);
     }
 
+    final int version;
     try {
       // Before anything is read from the file.
       hardenConnection(raw);
 
-      final version = raw.select('PRAGMA user_version').first.values.first;
-      if (version is! int || version < 1) {
+      final stored = raw.select('PRAGMA user_version').first.values.first;
+      if (stored is! int || stored < 1) {
         throw const RestoreFailure(RestoreFailureReason.notABackup);
       }
+      version = stored;
 
-      final entries = [
-        for (final row in raw.select(
-          'SELECT type, name, tbl_name, sql FROM sqlite_master',
-        ))
-          (
-            type: row['type'] as String?,
-            name: row['name'] as String?,
-            table: row['tbl_name'] as String?,
-            sql: row['sql'] as String?,
-          ),
-      ];
-      final tables = {
-        for (final entry in entries)
-          if (entry.type == 'table' && entry.name != null) entry.name!,
-      };
-      const required = {
-        'players',
-        'tournaments',
-        'tournament_players',
-        'matches',
-        'match_players',
-      };
-      if (!tables.containsAll(required)) {
-        throw const RestoreFailure(RestoreFailureReason.notABackup);
-      }
-
-      final unexpected = _unexpectedSchemaEntry(entries);
-      if (unexpected != null) {
-        throw RestoreFailure(
-          RestoreFailureReason.unexpectedContent,
-          unexpected,
-        );
-      }
+      _checkSchema(raw);
 
       if (version > _database.schemaVersion) {
         throw const RestoreFailure(RestoreFailureReason.newerVersion);
@@ -344,8 +341,41 @@ class BackupRestoreService {
 
       // A compact copy of one consistent snapshot of the file.
       raw.execute('VACUUM INTO ?', [staging.path]);
+    } on RestoreFailure {
+      rethrow;
+    } on sqlite.SqliteException catch (e) {
+      throw RestoreFailure(RestoreFailureReason.damaged, e);
+    } finally {
+      raw.close();
+    }
 
-      return version;
+    // The checks above and the copy are separate reads: the file could
+    // have changed in between. What is restored is the copy, so it is
+    // checked again.
+    _checkCopy(staging, version);
+
+    return version;
+  }
+
+  /// Runs [_checkSchema] on the copy in [staging], which must still have
+  /// the schema [version] read from the backup.
+  void _checkCopy(File staging, int version) {
+    final sqlite.Database raw;
+    try {
+      raw = sqlite.sqlite3.open(staging.path, mode: sqlite.OpenMode.readOnly);
+    } catch (e) {
+      throw RestoreFailure(RestoreFailureReason.damaged, e);
+    }
+    try {
+      hardenConnection(raw);
+      final copyVersion = raw.select('PRAGMA user_version').first.values.first;
+      if (copyVersion != version) {
+        throw RestoreFailure(
+          RestoreFailureReason.damaged,
+          'version changed: $version -> $copyVersion',
+        );
+      }
+      _checkSchema(raw);
     } on RestoreFailure {
       rethrow;
     } on sqlite.SqliteException catch (e) {
@@ -355,35 +385,94 @@ class BackupRestoreService {
     }
   }
 
+  /// Checks that [raw] holds the app's tables and nothing LudoRank never
+  /// makes (see [_unexpectedSchemaEntry]); throws [RestoreFailure].
+  void _checkSchema(sqlite.Database raw) {
+    final entries = [
+      for (final row in raw.select(
+        'SELECT type, name, tbl_name, rootpage FROM sqlite_master',
+      ))
+        (
+          type: row['type'] as String?,
+          name: row['name'] as String?,
+          table: row['tbl_name'] as String?,
+          rootpage: row['rootpage'] as int?,
+        ),
+    ];
+    final tables = {
+      for (final entry in entries)
+        if (entry.type == 'table' && entry.name != null) entry.name!,
+    };
+    const required = {
+      'players',
+      'tournaments',
+      'tournament_players',
+      'matches',
+      'match_players',
+    };
+    if (!tables.containsAll(required)) {
+      throw const RestoreFailure(RestoreFailureReason.notABackup);
+    }
+
+    final unexpected = _unexpectedSchemaEntry(entries);
+    if (unexpected != null) {
+      throw RestoreFailure(RestoreFailureReason.unexpectedContent, unexpected);
+    }
+
+    // SQLite's own view of the tables: a virtual table (or the shadow
+    // table of one) whose sqlite_master row was edited to look normal
+    // still shows up here.
+    for (final row in raw.select(
+      "SELECT name, type FROM pragma_table_list WHERE schema = 'main'",
+    )) {
+      final type = row['type'] as String?;
+      if (type != 'table') {
+        // 'virtual', 'shadow', 'view', or anything newer.
+        throw RestoreFailure(
+          RestoreFailureReason.unexpectedContent,
+          '$type ${row['name']}',
+        );
+      }
+    }
+  }
+
   /// The first thing in a backup's sqlite_master that LudoRank never
   /// makes, as a short description for the log; null when there is none.
   ///
-  /// Allowed: the [allowedTableNames] (not virtual), SQLite's own tables,
-  /// and indexes on those tables (including sqlite_autoindex_*).
-  /// Refused: triggers, views, virtual tables, any other table, and an
+  /// Allowed: the [allowedTableNames] and [sqliteInternalTableNames]
+  /// (stored tables: rootpage above 0), and indexes on the
+  /// [allowedTableNames] (including sqlite_autoindex_*).
+  /// Refused: triggers, views, virtual tables (rootpage 0, whatever their
+  /// name or SQL text), any other table, any other sqlite_* name, and an
   /// index on any other table.
   String? _unexpectedSchemaEntry(
-    List<({String? type, String? name, String? table, String? sql})> entries,
+    List<({String? type, String? name, String? table, int? rootpage})> entries,
   ) {
     final allowed = allowedTableNames;
-    bool allowedTable(String? name) =>
-        name != null && (allowed.contains(name) || _isSqliteInternal(name));
 
     for (final entry in entries) {
+      final name = entry.name;
       switch (entry.type) {
         case 'table':
-          final sql = (entry.sql ?? '').trimLeft().toUpperCase();
-          if (sql.startsWith('CREATE VIRTUAL')) {
-            return 'virtual table ${entry.name}';
+          // Only a virtual table has no pages of its own.
+          if ((entry.rootpage ?? 0) <= 0) return 'virtual table $name';
+          if (name == null ||
+              !(allowed.contains(name) ||
+                  sqliteInternalTableNames.contains(name))) {
+            return 'table $name';
           }
-          if (!allowedTable(entry.name)) return 'table ${entry.name}';
         case 'index':
-          if (!allowedTable(entry.table)) {
-            return 'index ${entry.name} on ${entry.table}';
+          if (!allowed.contains(entry.table)) {
+            return 'index $name on ${entry.table}';
+          }
+          if (name == null ||
+              (name.toLowerCase().startsWith('sqlite_') &&
+                  !name.startsWith('sqlite_autoindex_${entry.table}_'))) {
+            return 'index $name on ${entry.table}';
           }
         default:
           // 'trigger', 'view', or anything else.
-          return '${entry.type} ${entry.name}';
+          return '${entry.type} $name';
       }
     }
     return null;
@@ -408,15 +497,8 @@ class BackupRestoreService {
     }
 
     // Before any row is read.
-    for (final MapEntry(key: key, value: limit)
-        in JsonImportLimits.maxRows.entries) {
-      final value = data[key];
-      if (value is List && value.length > limit) {
-        throw RestoreFailure(
-          RestoreFailureReason.tooManyRows,
-          '$key: ${value.length} > $limit',
-        );
-      }
+    for (final key in _jsonLists) {
+      _checkRowLimit(key, data[key]);
     }
 
     final version = data['schemaVersion'];
@@ -444,6 +526,33 @@ class BackupRestoreService {
     );
   }
 
+  /// The lists a JSON export is read from (see [_writeJsonToFile]).
+  static const List<String> _jsonLists = [
+    'players',
+    'tournaments',
+    'tournamentPlayers',
+    'matches',
+    'matchPlayers',
+    'matchPlayerStats',
+  ];
+
+  /// Refuses [value] (the list under [key]) when it is longer than its
+  /// limit. A list without a limit is refused too: every list read from a
+  /// JSON export must have one (a check that also runs in release builds,
+  /// where an assert would not).
+  void _checkRowLimit(String key, Object? value) {
+    final limit = _jsonRowLimits[key];
+    if (limit == null) {
+      throw StateError('no JsonImportLimits.maxRows entry for "$key"');
+    }
+    if (value is List && value.length > limit) {
+      throw RestoreFailure(
+        RestoreFailureReason.tooManyRows,
+        '$key: ${value.length} > $limit',
+      );
+    }
+  }
+
   /// Builds a new database at this app's schema from the JSON lists.
   /// Columns added after the export's schema get their defaults.
   Future<void> _writeJsonToFile(Map<String, Object?> data, File file) async {
@@ -452,11 +561,8 @@ class BackupRestoreService {
       final rows = <(TableInfo, List<Insertable>)>[];
 
       List<Map<String, dynamic>> list(String key) {
-        assert(
-          JsonImportLimits.maxRows.containsKey(key),
-          'add a limit for "$key" to JsonImportLimits',
-        );
         final value = data[key];
+        _checkRowLimit(key, value);
         if (value == null) return const [];
         if (value is! List) {
           throw RestoreFailure(
@@ -563,7 +669,8 @@ class BackupRestoreService {
   }
 
   /// Runs the normal migrations on [file] (an older backup becomes this
-  /// schema), then checks integrity and foreign keys.
+  /// schema), then checks integrity, foreign keys, the columns of every
+  /// table and the type of every value ([_checkColumnsAndTypes]).
   Future<void> _upgradeAndCheck(File file) async {
     final db = _openCopy(file);
     try {
@@ -580,12 +687,108 @@ class BackupRestoreService {
           'foreign keys: ${broken.length}',
         );
       }
+      await _checkColumnsAndTypes(db);
     } on RestoreFailure {
       rethrow;
     } catch (e) {
       throw RestoreFailure(RestoreFailureReason.damaged, e);
     } finally {
       await db.close();
+    }
+  }
+
+  /// The columns of [table] in [db], by name: (declared type, not null,
+  /// primary key position, hidden). Default values are left out: an
+  /// upgraded table can spell them differently from a fresh one.
+  static Future<Map<String, (String, int, int, int)>> _columnsOf(
+    AppDatabase db,
+    String table,
+  ) async {
+    final rows = await db
+        .customSelect(
+          'SELECT name, type, "notnull", pk, hidden '
+          'FROM pragma_table_xinfo(?)',
+          variables: [Variable.withString(table)],
+        )
+        .get();
+    return {
+      for (final row in rows)
+        (row.read<String>('name')).toLowerCase(): (
+          row.read<String>('type').toUpperCase(),
+          row.read<int>('notnull'),
+          row.read<int>('pk'),
+          row.read<int>('hidden'),
+        ),
+    };
+  }
+
+  /// The storage classes (typeof) a value may have in a column declared
+  /// as [declaredType], by SQLite's affinity rules. Drift stores booleans
+  /// and dates as INTEGER here (no store_date_time_values_as_text in a
+  /// build.yaml), text and JSON as TEXT, doubles as REAL.
+  static List<String> _allowedStorage(String declaredType) {
+    final type = declaredType.toUpperCase();
+    if (type.contains('INT')) return const ['integer'];
+    if (type.contains('CHAR') ||
+        type.contains('CLOB') ||
+        type.contains('TEXT')) {
+      return const ['text'];
+    }
+    if (type.isEmpty || type.contains('BLOB')) return const ['blob'];
+    if (type.contains('REAL') ||
+        type.contains('FLOA') ||
+        type.contains('DOUB')) {
+      return const ['real', 'integer'];
+    }
+    // NUMERIC affinity.
+    return const ['integer', 'real'];
+  }
+
+  /// After the upgrade, every app table in [db] must have exactly the
+  /// columns of a fresh install (made by the same code, in memory), and
+  /// every value the storage class of its column. A file edited by hand
+  /// (an extra column, text in a number column) is refused here, before
+  /// anything is restored.
+  Future<void> _checkColumnsAndTypes(AppDatabase db) async {
+    final fresh = AppDatabase.forTesting(NativeDatabase.memory());
+    try {
+      for (final table in _tablesOf(fresh)) {
+        final name = table.actualTableName;
+        final expected = await _columnsOf(fresh, name);
+        final actual = await _columnsOf(db, name);
+        if (actual.isEmpty) {
+          throw RestoreFailure(
+            RestoreFailureReason.incompatibleData,
+            'missing table $name',
+          );
+        }
+        for (final column in {...expected.keys, ...actual.keys}) {
+          if (expected[column] != actual[column]) {
+            throw RestoreFailure(
+              RestoreFailureReason.incompatibleData,
+              '$name.$column: ${actual[column]}, expected ${expected[column]}',
+            );
+          }
+        }
+
+        final wrongType = [
+          for (final MapEntry(key: column, value: shape) in expected.entries)
+            '("$column" IS NOT NULL AND typeof("$column") NOT IN '
+                '(${_allowedStorage(shape.$1).map((t) => "'$t'").join(', ')}))',
+        ].join(' OR ');
+        final count = await db
+            .customSelect('SELECT count(*) AS n FROM "$name" WHERE $wrongType')
+            .getSingle();
+        final n = count.read<int>('n');
+        if (n > 0) {
+          throw RestoreFailure(
+            RestoreFailureReason.incompatibleData,
+            '$name: $n rows with a value of the wrong type',
+          );
+        }
+      }
+    } finally {
+      await fresh.close();
     }
   }
 
@@ -891,8 +1094,10 @@ class BackupRestoreService {
 /// revisit [maxBytes]: a log like that is much bigger than the lists
 /// today.
 abstract final class JsonImportLimits {
-  /// The biggest JSON file accepted (the whole file is read into memory).
-  static const int maxBytes = 64 * 1024 * 1024;
+  /// The biggest JSON file accepted (the whole file is read into memory,
+  /// then decoded into maps several times its size). Revisit with the
+  /// per-match action log (schema 14).
+  static const int maxBytes = 32 * 1024 * 1024;
 
   /// The most items in each list of the export, by its key.
   static const Map<String, int> maxRows = {
