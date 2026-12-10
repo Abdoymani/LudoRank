@@ -403,6 +403,14 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    /// The result line under the error-log buttons, scrolled into view the
+    /// way a person would see it.
+    Future<Finder> note(WidgetTester tester, String text) async {
+      await tester.ensureVisible(find.byKey(const ValueKey('error-log-note')));
+      await tester.pumpAndSettle();
+      return find.text(text).hitTestable();
+    }
+
     Future<void> tapKey(WidgetTester tester, String key) async {
       await tester.ensureVisible(find.byKey(ValueKey(key)));
       await tester.pumpAndSettle();
@@ -414,7 +422,7 @@ void main() {
       await openWithLog(tester);
       expect(find.text('تصدير سجل الأخطاء'), findsOneWidget);
       await tapKey(tester, 'error-log-export');
-      expect(find.text('مفيش أخطاء متسجلة'), findsOneWidget);
+      expect(await note(tester, 'مفيش أخطاء متسجلة'), findsOneWidget);
       expect(sharedLogs, isEmpty);
     });
 
@@ -430,7 +438,7 @@ void main() {
       errorLog.path = '/support/ludorank-errors.txt';
       await tapKey(tester, 'error-log-export');
       expect(
-        find.text('حصلت مشكلة في تصدير السجل، جرّب تاني.'),
+        await note(tester, 'حصلت مشكلة في تصدير السجل، جرّب تاني.'),
         findsOneWidget,
       );
     });
@@ -449,7 +457,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('confirm-clear-error-log')));
       await tester.pumpAndSettle();
       expect(errorLog.cleared, 1);
-      expect(find.text('سجل الأخطاء اتمسح.'), findsOneWidget);
+      expect(await note(tester, 'سجل الأخطاء اتمسح.'), findsOneWidget);
     });
   });
 }

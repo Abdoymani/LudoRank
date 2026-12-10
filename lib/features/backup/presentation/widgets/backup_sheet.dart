@@ -532,18 +532,12 @@ class _BackupSheetState extends State<BackupSheet> {
     if (shared) widget.onChanged?.call();
   }
 
+  /// The last error-log result, shown under its buttons. A snackbar would
+  /// open on the page behind this sheet, where nobody sees it.
+  String? _errorLogNote;
+
   void _showMessage(String text) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            text,
-            textDirection: textDirectionOf(text),
-            textAlign: TextAlign.left,
-          ),
-        ),
-      );
+    setState(() => _errorLogNote = text);
   }
 
   Future<void> _exportErrorLog(ErrorLog log) async {
@@ -774,6 +768,16 @@ class _BackupSheetState extends State<BackupSheet> {
                 subtitle: 'بيمسح الأخطاء المتسجلة بس، مش بياناتك.',
                 onTap: _busy ? null : () => _clearErrorLog(errorLog),
               ),
+              if (_errorLogNote case final note?) ...[
+                const SizedBox(height: 8),
+                Text(
+                  note,
+                  key: const ValueKey('error-log-note'),
+                  textDirection: textDirectionOf(note),
+                  textAlign: TextAlign.left,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
             ],
           ],
         ),
