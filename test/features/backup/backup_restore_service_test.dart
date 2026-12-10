@@ -879,6 +879,79 @@ void main() {
       );
     });
 
+    test('an index on an expression or a partial index is refused, '
+        "unless it is the app's own", () async {
+      final before = await _dump(live);
+      final files = {
+        'expression': tampered('expression_index', [
+          'CREATE INDEX idx_lower_name ON players (lower(name))',
+        ]),
+        'partial': tampered('partial_index', [
+          "CREATE INDEX idx_some ON players (name) WHERE name <> ''",
+        ]),
+        // Same name as one of the app's indexes, other SQL.
+        'renamed': tampered('renamed_expression_index', [
+          'DROP INDEX idx_matches_tournament',
+          'CREATE INDEX idx_matches_tournament ON matches '
+              '(abs(match_number))',
+        ]),
+      };
+      for (final MapEntry(key: name, value: file) in files.entries) {
+        final failure = await failureFor(file);
+        expect(
+          failure.reason,
+          RestoreFailureReason.unexpectedContent,
+          reason: '$name: ${failure.cause}',
+        );
+        expect(
+          failure.cause.toString(),
+          contains(name == 'partial' ? 'partial index' : 'expression index'),
+          reason: name,
+        );
+      }
+      expect(await _dump(live), before);
+
+      // A plain extra index on an app table is still fine.
+      final plain = tampered('plain_index', [
+        'CREATE INDEX idx_extra_name ON players (name)',
+      ]);
+      await service.discard(await service.inspect(plain));
+    });
+
+    test('the backup is opened read-only with query_only on', () {
+      final raw = SourceDatabaseCheck.openReadOnly(export.databaseFile.path);
+      try {
+        expect(raw.select('PRAGMA query_only').first.values.first, 1);
+        expect(raw.select('PRAGMA trusted_schema').first.values.first, 0);
+        expect(
+          () => raw.execute("DELETE FROM players WHERE id = 'p1'"),
+          throwsA(isA<sqlite.SqliteException>()),
+        );
+      } finally {
+        raw.close();
+      }
+    });
+
+    test('a .db over 50 MB is refused before it is opened', () {
+      expect(BackupRestoreService.maxFileBytes, 50 * 1024 * 1024);
+      final big = File('${dir.path}/huge.db')
+        ..writeAsBytesSync(utf8.encode('SQLite format 3\x00'));
+      final handle = big.openSync(mode: FileMode.append);
+      handle.truncateSync(BackupRestoreService.maxFileBytes + 1);
+      handle.closeSync();
+
+      return expectLater(
+        failureFor(big),
+        completion(
+          isA<RestoreFailure>().having(
+            (e) => e.reason,
+            'reason',
+            RestoreFailureReason.tooLarge,
+          ),
+        ),
+      );
+    });
+
     test('a large but legal JSON export restores', () async {
       final data =
           jsonDecode(await export.jsonFile.readAsString())

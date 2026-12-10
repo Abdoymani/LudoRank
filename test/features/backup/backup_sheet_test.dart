@@ -426,17 +426,40 @@ void main() {
       expect(sharedLogs, isEmpty);
     });
 
-    testWidgets('a log with entries is shared', (tester) async {
+    testWidgets('a log with entries is shared after a warning', (tester) async {
       await openWithLog(tester);
       errorLog.path = '/support/ludorank-errors.txt';
       await tapKey(tester, 'error-log-export');
+      expect(
+        find.text('السجل ممكن يكون فيه أسامي لاعبين. تبعته؟'),
+        findsOneWidget,
+      );
+      expect(sharedLogs, isEmpty);
+      await tester.tap(find.byKey(const ValueKey('confirm-send-error-log')));
+      await tester.pumpAndSettle();
       expect(sharedLogs, ['/support/ludorank-errors.txt']);
+    });
+
+    testWidgets('going back from the warning shares nothing', (tester) async {
+      await openWithLog(tester);
+      errorLog.path = '/support/ludorank-errors.txt';
+      await tapKey(tester, 'error-log-export');
+      await tester.tap(find.text('رجوع'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('السجل ممكن يكون فيه أسامي لاعبين. تبعته؟'),
+        findsNothing,
+      );
+      expect(sharedLogs, isEmpty);
+      expect(find.byKey(const ValueKey('error-log-note')), findsNothing);
     });
 
     testWidgets('a failed export says so', (tester) async {
       await openWithLog(tester, shareFails: true);
       errorLog.path = '/support/ludorank-errors.txt';
       await tapKey(tester, 'error-log-export');
+      await tester.tap(find.byKey(const ValueKey('confirm-send-error-log')));
+      await tester.pumpAndSettle();
       expect(
         await note(tester, 'حصلت مشكلة في تصدير السجل، جرّب تاني.'),
         findsOneWidget,

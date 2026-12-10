@@ -553,11 +553,48 @@ class _BackupSheetState extends State<BackupSheet> {
         _showMessage('مفيش أخطاء متسجلة');
         return;
       }
+      // Asked only when there is something to send.
+      if (!await _confirmSendErrorLog() || !mounted) return;
       await widget.deps.shareErrorLog(path, origin);
     } catch (e) {
       debugPrint('Error log export failed: $e');
       if (mounted) _showMessage('حصلت مشكلة في تصدير السجل، جرّب تاني.');
     }
+  }
+
+  /// The log keeps error messages as they were, and those can hold player
+  /// or tournament names: say so before it leaves the phone.
+  Future<bool> _confirmSendErrorLog() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        content: const Text(
+          'السجل ممكن يكون فيه أسامي لاعبين. تبعته؟',
+          textDirection: TextDirection.rtl,
+          textAlign: TextAlign.left,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text(
+              'رجوع',
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
+            ),
+          ),
+          FilledButton(
+            key: const ValueKey('confirm-send-error-log'),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text(
+              'تبعته',
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
+            ),
+          ),
+        ],
+      ),
+    );
+    return confirmed == true;
   }
 
   Future<void> _clearErrorLog(ErrorLog log) async {
