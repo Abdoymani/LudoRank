@@ -521,4 +521,287 @@ void main() {
     );
     expect(await weekly.weeklyBackupIfDue(), isNull);
   });
+
+  group('hardening', () {
+    Future<RestoreFailure> failureFor(File file) async {
+      try {
+        final preview = await service.inspect(file);
+        await service.discard(preview);
+      } on RestoreFailure catch (e) {
+        return e;
+      }
+      fail('accepted ${file.path}');
+    }
+
+    /// A copy of the real export with [sql] run on it.
+    File tampered(String name, List<String> sql) {
+      final file = File('${dir.path}/$name.db');
+      final raw = sqlite.sqlite3.open(export.databaseFile.path);
+      raw.execute('VACUUM INTO ?', [file.path]);
+      raw.close();
+      final db = sqlite.sqlite3.open(file.path);
+      for (final statement in sql) {
+        db.execute(statement);
+      }
+      db.close();
+      return file;
+    }
+
+    test('a .db with a trigger, a view, a virtual table or another table '
+        'is refused and nothing changes', () async {
+      final before = await _dump(live);
+      final files = [
+        tampered('trigger', [
+          'CREATE TRIGGER t_wipe AFTER INSERT ON players '
+              'BEGIN DELETE FROM matches; END',
+        ]),
+        tampered('view', ['CREATE VIEW v_players AS SELECT * FROM players']),
+        tampered('unknown', ['CREATE TABLE extra (id INTEGER PRIMARY KEY)']),
+        tampered('index_on_unknown', [
+          'CREATE TABLE extra (id INTEGER, x TEXT)',
+          'CREATE INDEX idx_extra ON extra (x)',
+        ]),
+      ];
+
+      // fts5 and rtree are in the SQLite the tests use; skip if not.
+      final probe = sqlite.sqlite3.openInMemory();
+      String? module;
+      for (final candidate in ['fts5(body)', 'rtree(id, a, b)']) {
+        try {
+          probe.execute('CREATE VIRTUAL TABLE probe USING $candidate');
+          module = candidate;
+          break;
+        } on sqlite.SqliteException {
+          continue;
+        }
+      }
+      probe.close();
+      if (module != null) {
+        files.add(
+          tampered('virtual', ['CREATE VIRTUAL TABLE notes USING $module']),
+        );
+      } else {
+        markTestSkipped('no fts5 or rtree here: virtual table not tried');
+      }
+
+      for (final file in files) {
+        final failure = await failureFor(file);
+        expect(
+          failure.reason,
+          RestoreFailureReason.unexpectedContent,
+          reason: file.path,
+        );
+        expect(failure.message, contains('عشان الأمان'));
+        expect(
+          File('${dir.path}/staging/restore/staging.db').existsSync(),
+          isFalse,
+        );
+      }
+      expect(await _dump(live), before);
+      expect(await service.safetyBackups(), isEmpty);
+    });
+
+    test('every table in drift_schemas/ (and schema 1) is allowed', () {
+      final allowed = service.allowedTableNames;
+      final files = Directory('drift_schemas')
+          .listSync()
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.json'))
+          .toList();
+      expect(files, isNotEmpty);
+      for (final file in files) {
+        final schema = jsonDecode(file.readAsStringSync()) as Map;
+        for (final entity in schema['entities'] as List) {
+          final type = (entity as Map)['type'];
+          // A view or trigger in an old schema would make its backups
+          // fail the check.
+          expect(['table', 'index'], contains(type), reason: file.path);
+          if (type == 'table') {
+            final name = (entity['data'] as Map)['name'] as String;
+            expect(allowed, contains(name), reason: '${file.path}: $name');
+          }
+        }
+      }
+      // Schema 1 has no snapshot: the same five tables as schema 2
+      // (matches without players_count), see _createVersion1Database.
+      expect(
+        allowed,
+        containsAll([
+          'players',
+          'tournaments',
+          'tournament_players',
+          'matches',
+          'match_players',
+        ]),
+      );
+    });
+
+    test('a schema 1 .db still restores', () async {
+      final file = File('${dir.path}/v1.db');
+      _createVersion1Database(file.path);
+
+      final preview = await service.inspect(file);
+      expect(preview.sourceSchemaVersion, 1);
+      expect(preview.counts.players, 2);
+      expect(preview.counts.matches, 1);
+      await service.apply(preview);
+
+      final matches = await live.select(live.matches).get();
+      expect(matches.single.playersCount, 2);
+      expect(await live.select(live.players).get(), hasLength(2));
+    });
+
+    test('a JSON export over a list limit is refused', () async {
+      final before = await _dump(live);
+      final data =
+          jsonDecode(await export.jsonFile.readAsString())
+              as Map<String, dynamic>;
+      final limit = JsonImportLimits.maxRows['players']!;
+      data['players'] = List.filled(limit + 1, <String, Object?>{});
+      final big = File('${dir.path}/many.json')
+        ..writeAsStringSync(jsonEncode(data));
+
+      final failure = await failureFor(big);
+      expect(failure.reason, RestoreFailureReason.tooManyRows);
+      expect(await _dump(live), before);
+    });
+
+    test('a JSON file over its size limit is refused before it is read', () {
+      final big = File('${dir.path}/huge.json')..writeAsStringSync('{');
+      final handle = big.openSync(mode: FileMode.append);
+      handle.truncateSync(JsonImportLimits.maxBytes + 1);
+      handle.closeSync();
+      // Smaller than the .db limit, so the JSON one is what refuses it.
+      expect(
+        JsonImportLimits.maxBytes,
+        lessThan(BackupRestoreService.maxFileBytes),
+      );
+
+      return expectLater(
+        failureFor(big),
+        completion(
+          isA<RestoreFailure>().having(
+            (e) => e.reason,
+            'reason',
+            RestoreFailureReason.tooLarge,
+          ),
+        ),
+      );
+    });
+
+    test('a large but legal JSON export restores', () async {
+      final data =
+          jsonDecode(await export.jsonFile.readAsString())
+              as Map<String, dynamic>;
+      Map<String, dynamic> first(String key) =>
+          Map<String, dynamic>.from((data[key] as List).first as Map);
+
+      const players = 3000;
+      const matches = 3000;
+      final player = first('players');
+      final tournamentPlayer = first('tournamentPlayers');
+      final match = first('matches');
+      final matchPlayer = first('matchPlayers');
+
+      data['players'] = [
+        for (var i = 0; i < players; i++)
+          {...player, 'id': 'p$i', 'name': 'P $i', 'normalizedName': 'p $i'},
+      ];
+      data['tournamentPlayers'] = [
+        for (var i = 0; i < players; i++)
+          {...tournamentPlayer, 'id': 'tp$i', 'playerId': 'p$i'},
+      ];
+      data['matches'] = [
+        for (var i = 0; i < matches; i++)
+          {...match, 'id': 'm$i', 'matchNumber': i + 1},
+      ];
+      data['matchPlayers'] = [
+        for (var i = 0; i < matches; i++)
+          for (var seat = 1; seat <= 4; seat++)
+            {
+              ...matchPlayer,
+              'id': 'mp$i-$seat',
+              'matchId': 'm$i',
+              'playerId': 'p${(i + seat) % players}',
+              'seat': seat,
+            },
+      ];
+      data['matchPlayerStats'] = <Object?>[];
+      final file = File('${dir.path}/large.json')
+        ..writeAsStringSync(jsonEncode(data));
+
+      final preview = await service.inspect(file);
+      expect(preview.counts.players, players);
+      expect(preview.counts.matches, matches);
+      await service.apply(preview);
+      expect(
+        await live.select(live.matchPlayers).get(),
+        hasLength(4 * matches),
+      );
+    });
+  });
+}
+
+/// A database as schema 1 made it: schema 2 without matches.players_count
+/// (see database_migration_test.dart).
+void _createVersion1Database(String path) {
+  final db = sqlite.sqlite3.open(path);
+  try {
+    db.execute(
+      'CREATE TABLE players (id TEXT NOT NULL PRIMARY KEY, '
+      'name TEXT NOT NULL UNIQUE, nickname TEXT, avatar TEXT, notes TEXT, '
+      'is_active INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL, '
+      'updated_at INTEGER NOT NULL)',
+    );
+    db.execute(
+      'CREATE TABLE tournaments (id TEXT NOT NULL PRIMARY KEY, '
+      'name TEXT NOT NULL, rounds INTEGER NOT NULL, status TEXT NOT NULL, '
+      'created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)',
+    );
+    db.execute(
+      'CREATE TABLE tournament_players (id TEXT NOT NULL, '
+      'tournament_id TEXT NOT NULL REFERENCES tournaments (id), '
+      'player_id TEXT NOT NULL REFERENCES players (id), '
+      'joined_at INTEGER NOT NULL)',
+    );
+    db.execute(
+      'CREATE TABLE matches (id TEXT NOT NULL PRIMARY KEY, '
+      'tournament_id TEXT NOT NULL REFERENCES tournaments (id), '
+      'match_number INTEGER NOT NULL, status TEXT NOT NULL, '
+      'created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)',
+    );
+    db.execute(
+      'CREATE TABLE match_players (id TEXT NOT NULL PRIMARY KEY, '
+      'match_id TEXT NOT NULL REFERENCES matches (id), '
+      'player_id TEXT NOT NULL REFERENCES players (id), '
+      'seat INTEGER NOT NULL, rank INTEGER, '
+      'points INTEGER NOT NULL DEFAULT 0, '
+      'finished INTEGER NOT NULL DEFAULT 0)',
+    );
+    db.execute(
+      "INSERT INTO tournaments VALUES ('t-1', 'Old Cup', 3, 'active', "
+      '1760000000, 1760000000)',
+    );
+    for (final id in ['p-1', 'p-2']) {
+      db.execute(
+        "INSERT INTO players (id, name, created_at, updated_at) VALUES "
+        "('$id', 'Player $id', 1760000000, 1760000000)",
+      );
+      db.execute(
+        "INSERT INTO tournament_players VALUES ('tp-$id', 't-1', '$id', "
+        '1760000000)',
+      );
+    }
+    db.execute(
+      "INSERT INTO matches VALUES ('m-1', 't-1', 1, 'playing', "
+      '1760000000, 1760000000)',
+    );
+    db.execute(
+      "INSERT INTO match_players (id, match_id, player_id, seat) VALUES "
+      "('mp-1', 'm-1', 'p-1', 0), ('mp-2', 'm-1', 'p-2', 1)",
+    );
+    db.execute('PRAGMA user_version = 1');
+  } finally {
+    db.close();
+  }
 }
