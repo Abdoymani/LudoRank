@@ -46,6 +46,12 @@ jobs:
       - name: Test
         run: flutter test
 
+      # Sample `aapt2 dump badging` text through the APK check's parser (no
+      # APK or Android SDK needed), so a broken parser fails here and not
+      # only after a release build.
+      - name: Test the release APK check
+        run: tool/ci/check_release_apk_test.sh
+
   # Looks up every package in pubspec.lock in the OSV database
   # (https://osv.dev) and fails if one has a known vulnerability. A plain scan:
   # no SARIF upload, so it needs no security-events permission. To see what it
@@ -67,6 +73,10 @@ jobs:
 
   build-android:
     name: Build Android APK
+    # Needs check only, not osv-scan, on purpose: a new advisory against a
+    # dependency should not stop the APK from being built (people still need
+    # it to test). The OSV job turns red on its own in the PR and has to be
+    # looked at before merging.
     needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 30

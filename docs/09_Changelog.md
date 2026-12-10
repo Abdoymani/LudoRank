@@ -8,9 +8,9 @@
 
 - **صلاحيات الـ CI:** `permissions: contents: read` للـ workflow كله، وكل action متثبّتة بالـ SHA الكامل والنسخة في تعليق (`# v7.0.1`)، والـ checkout من غير ما يسيب الـ token على الجهاز (`persist-credentials: false`).
 - **Dependabot:** `.github/dependabot.yml` لـ pub وGitHub Actions وGradle (`/android`)، كل أسبوع، الـ minor والـ patch في PR واحد لكل نوع، وأقصى 3 PRs مفتوحين.
-- **OSV-Scanner:** job جديد بيفحص `pubspec.lock` على osv.dev وبيفشل لو فيه ثغرة معروفة. من غير رفع SARIF، فمش محتاج صلاحيات زيادة.
+- **OSV-Scanner:** job جديد بيفحص `pubspec.lock` على osv.dev وبيفشل لو فيه ثغرة معروفة. من غير رفع SARIF، فمش محتاج صلاحيات زيادة. بناء الـ APK مش مستنيه عن قصد: ثغرة جديدة في باكدج ما توقفش الـ APK اللي محتاجينه للتجربة، والـ job الأحمر باين في الـ PR ولازم يتشاف قبل الـ merge.
 - **Obfuscation:** الـ release APK بيتبني بـ `--obfuscate --split-debug-info=build/symbols`. الـ symbols artifact لوحده (`ludorank-release-symbols`، 90 يوم) ومش جوه الـ APK. الـ APKs لسه واحد لكل معالج.
-- **فحص الـ APK:** `tool/ci/check_release_apk.sh` بعد البناء: `targetSdk` 36 أو أعلى، مفيش صلاحية `INTERNET`، و`zipalign -c -P 16` (صفحات 16 KB).
+- **فحص الـ APK:** `tool/ci/check_release_apk.sh` بعد البناء: `targetSdk` 36 أو أعلى، مفيش صلاحية `INTERNET`، و`zipalign -c -P 16` (صفحات 16 KB). والجزء اللي بيقرا ناتج `aapt2 dump badging` عليه اختبار (`tool/ci/check_release_apk_test.sh`، من غير APK ولا Android SDK) بيشتغل في job الـ `check`.
 - **environment `release`:** الـ job اللي بيقرا مفاتيح التوقيع بيدخل environment `release` بس في push أو تشغيل يدوي على `main` في `iso-abdo/LudoRank`. الـ PRs والفروع التانية والـ forks بتتبني بمفتاح debug زي الأول. الـ secrets لسه في الريبو لحد ما تتنقل للـ environment، والاتنين شغالين.
 - `10_Testing_Guide` و`11_Team_Workflow`: الفحوصات الجديدة، وإزاي تقرا stack trace بالـ symbols، ومكان مفاتيح التوقيع.
 
