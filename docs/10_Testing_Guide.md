@@ -29,7 +29,8 @@ flutter test test/features/ludo_game/engine_regressions_test.dart
 | `test/features/matches/game_modes_flow_test.dart` | أنماط البطولة، رفض مباراة بنمط مش مسموح، اختيار النمط في إنشاء مباراة، ومايجريشن 6 ← 7 |
 | `test/core/database/*` | الجداول، الفهارس، المايجريشن |
 | `test/core/database/schema_snapshots_test.dart` | كل إصدار قديم من قاعدة البيانات (2..13 في `drift_schemas/`) بيترقّى ويطلع زي التثبيت الجديد بالظبط. لما تغيّر جدول: زوّد `schemaVersion` واكتب المايجريشن، وبعدين `dart run drift_dev schema dump lib/core/database/database.dart drift_schemas/` و`dart run drift_dev schema generate drift_schemas/ test/core/database/generated/` |
-| `test/features/tournaments/...` | حالة البطولة، الترتيب، إلغاء المباراة |
+| `test/features/tournaments/...` | حالة البطولة، الترتيب (ومنه 3 متعادلين بالمجموع)، إلغاء المباراة |
+| `test/features/tournament_final_test.dart` | النهائي: بطله هو البطل ونقطه برّه الترتيب، نهائي واحد ومن غير كمبيوتر، بـ 3 لاعبين مسموح، بيخلّص البطولة، وفي البطولة اللي فيها كذا نمط بيبدأ بأول نمط وتقدر تغيّره |
 | `test/features/matches/...` | تشغيل المباراة وحفظها واسترجاعها، واختيار الصوت لكل رمية وحركة |
 | `test/features/backup/backup_restore_service_test.dart` | الاسترجاع من `.db` و`.json`، النسخ القديمة والأحدث والبايظة، ونسخة الأمان، وإن الفشل في النص ما بيغيرش حاجة |
 | `test/features/tournaments/tournament_management_test.dart` | تغيير الاسم والأنماط والإلغاء والمسح، وشيل ومسح اللاعبين، والقايمة في الشاشة |
