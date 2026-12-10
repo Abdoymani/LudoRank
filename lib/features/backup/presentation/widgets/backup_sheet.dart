@@ -11,6 +11,7 @@ import 'package:ludo_rank/core/settings/app_settings.dart';
 import 'package:ludo_rank/features/backup/presentation/weekly_backup_platform.dart';
 import 'package:ludo_rank/features/backup/data/backup_restore_service.dart';
 import 'package:ludo_rank/features/backup/data/data_export_service.dart';
+import 'package:ludo_rank/features/error_log/domain/error_log.dart';
 import 'package:ludo_rank/shared/widgets/app_ui.dart';
 
 /// Opens the system share sheet with the export files. Returns false when
@@ -40,6 +41,20 @@ Future<bool> shareExportWithSystemSheet(
   return result.status != ShareResultStatus.dismissed;
 }
 
+/// Opens the system share sheet with the error log at [path].
+typedef ShareErrorLog = Future<void> Function(String path, Rect? origin);
+
+Future<void> shareErrorLogWithSystemSheet(String path, Rect? origin) async {
+  await SharePlus.instance.share(
+    ShareParams(
+      files: [XFile(path, mimeType: 'text/plain')],
+      subject: 'سجل أخطاء LudoRank',
+      text: 'سجل أخطاء LudoRank: الأخطاء اللي حصلت في التطبيق بس.',
+      sharePositionOrigin: origin,
+    ),
+  );
+}
+
 Future<File?> pickBackupFileWithSystemPicker() async {
   final picked = await FilePicker.pickFile(
     dialogTitle: 'اختار ملف النسخة الاحتياطية',
@@ -57,6 +72,10 @@ class BackupDependencies {
   final PickBackupFile pickFile;
   final DateTime Function() now;
 
+  /// The on-device error log; null hides its section.
+  final ErrorLog Function()? errorLog;
+  final ShareErrorLog shareErrorLog;
+
   BackupDependencies({
     required this.exportService,
     required this.restoreService,
@@ -64,6 +83,8 @@ class BackupDependencies {
     this.share = shareExportWithSystemSheet,
     this.pickFile = pickBackupFileWithSystemPicker,
     DateTime Function()? now,
+    this.errorLog,
+    this.shareErrorLog = shareErrorLogWithSystemSheet,
   }) : now = now ?? DateTime.now;
 }
 
@@ -87,6 +108,12 @@ String daysAgoLabel(int days) {
   if (days == 2) return 'من يومين';
   return 'من ${arabicCount(days, one: 'يوم', few: 'أيام')}';
 }
+
+/// Under "make a backup": the files are not encrypted (decision
+/// 2026-12-10, docs/08).
+const String backupNotEncryptedNote =
+    'ملف النسخة مش متشفّر: أي حد ياخده يقدر يقرا اللي فيه. ابعته لنفسك '
+    'أو لحد بتثق فيه.';
 
 /// Days after the last backup before the home page reminds the user.
 const int backupReminderDays = 7;
@@ -505,6 +532,112 @@ class _BackupSheetState extends State<BackupSheet> {
     if (shared) widget.onChanged?.call();
   }
 
+  /// The last error-log result, shown under its buttons. A snackbar would
+  /// open on the page behind this sheet, where nobody sees it.
+  String? _errorLogNote;
+
+  void _showMessage(String text) {
+    setState(() => _errorLogNote = text);
+  }
+
+  Future<void> _exportErrorLog(ErrorLog log) async {
+    if (_busy) return;
+    final box = context.findRenderObject() as RenderBox?;
+    final origin = box == null || !box.hasSize
+        ? null
+        : box.localToGlobal(Offset.zero) & box.size;
+    try {
+      final path = await log.exportFile();
+      if (!mounted) return;
+      if (path == null) {
+        _showMessage('مفيش أخطاء متسجلة');
+        return;
+      }
+      // Asked only when there is something to send.
+      if (!await _confirmSendErrorLog() || !mounted) return;
+      await widget.deps.shareErrorLog(path, origin);
+    } catch (e) {
+      debugPrint('Error log export failed: $e');
+      if (mounted) _showMessage('حصلت مشكلة في تصدير السجل، جرّب تاني.');
+    }
+  }
+
+  /// The log keeps error messages as they were, and those can hold player
+  /// or tournament names: say so before it leaves the phone.
+  Future<bool> _confirmSendErrorLog() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        content: const Text(
+          'السجل ممكن يكون فيه أسامي لاعبين. تبعته؟',
+          textDirection: TextDirection.rtl,
+          textAlign: TextAlign.left,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text(
+              'رجوع',
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
+            ),
+          ),
+          FilledButton(
+            key: const ValueKey('confirm-send-error-log'),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text(
+              'تبعته',
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
+            ),
+          ),
+        ],
+      ),
+    );
+    return confirmed == true;
+  }
+
+  Future<void> _clearErrorLog(ErrorLog log) async {
+    if (_busy) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text(
+          'مسح سجل الأخطاء؟',
+          textDirection: TextDirection.rtl,
+          textAlign: TextAlign.left,
+        ),
+        content: const Text(
+          'كل الأخطاء المتسجلة على الموبايل هتتمسح. بياناتك مش هتتأثر.',
+          textDirection: TextDirection.rtl,
+          textAlign: TextAlign.left,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text(
+              'رجوع',
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
+            ),
+          ),
+          FilledButton(
+            key: const ValueKey('confirm-clear-error-log'),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text(
+              'امسح',
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.left,
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await log.clear();
+    if (mounted) _showMessage('سجل الأخطاء اتمسح.');
+  }
+
   Future<void> _restore({File? file}) async {
     if (_busy) return;
     final navigator = Navigator.of(context);
@@ -527,6 +660,7 @@ class _BackupSheetState extends State<BackupSheet> {
     final safetyDate = safety == null
         ? null
         : BackupRestoreService.safetyBackupDate(safety);
+    final errorLog = widget.deps.errorLog?.call();
 
     return SafeArea(
       child: SingleChildScrollView(
@@ -560,6 +694,28 @@ class _BackupSheetState extends State<BackupSheet> {
               subtitle: 'ملف .db وملف .json تحفظهم في Drive أو واتساب.',
               busy: _busy,
               onTap: _busy ? null : _export,
+            ),
+            const SizedBox(height: 6),
+            // Decision 2026-12-10 (docs/08): backups are not encrypted.
+            Row(
+              key: const ValueKey('backup-not-encrypted-note'),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.lock_open_rounded,
+                  size: 16,
+                  color: theme.textTheme.bodySmall?.color,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    backupNotEncryptedNote,
+                    style: theme.textTheme.bodySmall,
+                    textDirection: TextDirection.rtl,
+                    textAlign: TextAlign.left,
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 8),
             _SheetAction(
@@ -612,6 +768,51 @@ class _BackupSheetState extends State<BackupSheet> {
                   title: 'رجّع النسخة الأسبوعية',
                   subtitle: _weeklyLabel(file),
                   onTap: _busy ? null : () => _restore(file: file),
+                ),
+              ],
+            ],
+            if (errorLog != null) ...[
+              const SizedBox(height: 14),
+              Text(
+                'سجل الأخطاء',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+                textDirection: TextDirection.rtl,
+                textAlign: TextAlign.left,
+              ),
+              Text(
+                'لو حصلت مشكلة ابعت السجل ده للي بيطوّر التطبيق. فيه نوع كل '
+                'خطأ في آخر 30 يوم ومكانه في الكود، وأول سطر من رسالة الخطأ. '
+                'السطر ده نادرًا ممكن يكون فيه اسم أو كلمة من بياناتك.',
+                style: theme.textTheme.bodySmall,
+                textDirection: TextDirection.rtl,
+                textAlign: TextAlign.left,
+              ),
+              const SizedBox(height: 8),
+              _SheetAction(
+                key: const ValueKey('error-log-export'),
+                icon: Icons.bug_report_outlined,
+                title: 'تصدير سجل الأخطاء',
+                subtitle: 'ملف نصي صغير تبعته في واتساب أو الإيميل.',
+                onTap: _busy ? null : () => _exportErrorLog(errorLog),
+              ),
+              const SizedBox(height: 8),
+              _SheetAction(
+                key: const ValueKey('error-log-clear'),
+                icon: Icons.delete_sweep_outlined,
+                title: 'مسح سجل الأخطاء',
+                subtitle: 'بيمسح الأخطاء المتسجلة بس، مش بياناتك.',
+                onTap: _busy ? null : () => _clearErrorLog(errorLog),
+              ),
+              if (_errorLogNote case final note?) ...[
+                const SizedBox(height: 8),
+                Text(
+                  note,
+                  key: const ValueKey('error-log-note'),
+                  textDirection: textDirectionOf(note),
+                  textAlign: TextAlign.left,
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
               ],
             ],

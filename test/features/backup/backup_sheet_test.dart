@@ -9,6 +9,7 @@ import 'package:ludo_rank/core/settings/app_settings.dart';
 import 'package:ludo_rank/features/backup/data/backup_restore_service.dart';
 import 'package:ludo_rank/features/backup/data/data_export_service.dart';
 import 'package:ludo_rank/features/backup/presentation/widgets/backup_sheet.dart';
+import 'package:ludo_rank/features/error_log/domain/error_log.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 final _now = DateTime(2026, 11, 29, 21);
@@ -89,6 +90,29 @@ class _FakeRestore extends BackupRestoreService {
 
   @override
   Future<List<File>> weeklyBackups() async => weekly;
+}
+
+class _FakeErrorLog implements ErrorLog {
+  String? path;
+  var cleared = 0;
+
+  @override
+  void record(Object error, StackTrace? stack, {String source = 'app'}) {}
+
+  @override
+  Future<void> clear() async {
+    cleared++;
+    path = null;
+  }
+
+  @override
+  Future<int> count() async => path == null ? 0 : 1;
+
+  @override
+  Future<String?> exportFile() async => path;
+
+  @override
+  Future<void> prune() async {}
 }
 
 void main() {
@@ -334,5 +358,129 @@ void main() {
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
+  });
+
+  testWidgets('the backup note says the file is not encrypted', (tester) async {
+    await openSheet(tester);
+    expect(
+      find.byKey(const ValueKey('backup-not-encrypted-note')),
+      findsOneWidget,
+    );
+    expect(find.text(backupNotEncryptedNote), findsOneWidget);
+    // Without an error log there is no error log section.
+    expect(find.byKey(const ValueKey('error-log-export')), findsNothing);
+  });
+
+  group('error log', () {
+    late _FakeErrorLog errorLog;
+    late List<String> sharedLogs;
+
+    Future<void> openWithLog(
+      WidgetTester tester, {
+      bool shareFails = false,
+    }) async {
+      errorLog = _FakeErrorLog();
+      sharedLogs = [];
+      BackupDependencies withLog() => BackupDependencies(
+        exportService: () => exporter,
+        restoreService: () => restorer,
+        settings: settings,
+        now: () => _now,
+        errorLog: () => errorLog,
+        shareErrorLog: (path, origin) async {
+          if (shareFails) throw const FileSystemException('no share');
+          sharedLogs.add(path);
+        },
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            appBar: AppBar(actions: [BackupButton(dependencies: withLog)]),
+          ),
+        ),
+      );
+      await tester.tap(find.byTooltip('النسخ الاحتياطي'));
+      await tester.pumpAndSettle();
+    }
+
+    /// The result line under the error-log buttons, scrolled into view the
+    /// way a person would see it.
+    Future<Finder> note(WidgetTester tester, String text) async {
+      await tester.ensureVisible(find.byKey(const ValueKey('error-log-note')));
+      await tester.pumpAndSettle();
+      return find.text(text).hitTestable();
+    }
+
+    Future<void> tapKey(WidgetTester tester, String key) async {
+      await tester.ensureVisible(find.byKey(ValueKey(key)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey(key)));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('an empty log says so instead of sharing', (tester) async {
+      await openWithLog(tester);
+      expect(find.text('تصدير سجل الأخطاء'), findsOneWidget);
+      await tapKey(tester, 'error-log-export');
+      expect(await note(tester, 'مفيش أخطاء متسجلة'), findsOneWidget);
+      expect(sharedLogs, isEmpty);
+    });
+
+    testWidgets('a log with entries is shared after a warning', (tester) async {
+      await openWithLog(tester);
+      errorLog.path = '/support/ludorank-errors.txt';
+      await tapKey(tester, 'error-log-export');
+      expect(
+        find.text('السجل ممكن يكون فيه أسامي لاعبين. تبعته؟'),
+        findsOneWidget,
+      );
+      expect(sharedLogs, isEmpty);
+      await tester.tap(find.byKey(const ValueKey('confirm-send-error-log')));
+      await tester.pumpAndSettle();
+      expect(sharedLogs, ['/support/ludorank-errors.txt']);
+    });
+
+    testWidgets('going back from the warning shares nothing', (tester) async {
+      await openWithLog(tester);
+      errorLog.path = '/support/ludorank-errors.txt';
+      await tapKey(tester, 'error-log-export');
+      await tester.tap(find.text('رجوع'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('السجل ممكن يكون فيه أسامي لاعبين. تبعته؟'),
+        findsNothing,
+      );
+      expect(sharedLogs, isEmpty);
+      expect(find.byKey(const ValueKey('error-log-note')), findsNothing);
+    });
+
+    testWidgets('a failed export says so', (tester) async {
+      await openWithLog(tester, shareFails: true);
+      errorLog.path = '/support/ludorank-errors.txt';
+      await tapKey(tester, 'error-log-export');
+      await tester.tap(find.byKey(const ValueKey('confirm-send-error-log')));
+      await tester.pumpAndSettle();
+      expect(
+        await note(tester, 'حصلت مشكلة في تصدير السجل، جرّب تاني.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('clearing asks first', (tester) async {
+      await openWithLog(tester);
+      errorLog.path = '/support/ludorank-errors.txt';
+
+      await tapKey(tester, 'error-log-clear');
+      expect(find.text('مسح سجل الأخطاء؟'), findsOneWidget);
+      await tester.tap(find.text('رجوع'));
+      await tester.pumpAndSettle();
+      expect(errorLog.cleared, 0);
+
+      await tapKey(tester, 'error-log-clear');
+      await tester.tap(find.byKey(const ValueKey('confirm-clear-error-log')));
+      await tester.pumpAndSettle();
+      expect(errorLog.cleared, 1);
+      expect(await note(tester, 'سجل الأخطاء اتمسح.'), findsOneWidget);
+    });
   });
 }

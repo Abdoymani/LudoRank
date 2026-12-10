@@ -13,4 +13,9 @@
     <exclude domain="root" path="app_flutter/backups/" />
     <!-- A restore's temporary staging copy (application support folder). -->
     <exclude domain="file" path="restore/" />
+    <!-- The error log (FileErrorLog, application support folder = files/
+         on Android): it can hold player names, and it only matters on the
+         phone it was written on. -->
+    <exclude domain="file" path="ludorank-errors.txt" />
+    <exclude domain="file" path="ludorank-errors.txt.tmp" />
 </full-backup-content>
