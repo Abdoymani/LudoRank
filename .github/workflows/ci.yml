@@ -5,10 +5,18 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  # Every Monday 06:00 UTC: only the OSV job runs (the others skip on
+  # schedule), so a new advisory against a locked package shows up even in a
+  # week with no pushes.
+  schedule:
+    - cron: '0 6 * * 1'
 
+# A new push to a pull request cancels its older run. Runs on main (and
+# manual / scheduled runs) are never cancelled: each one builds an APK and
+# symbols someone may need.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # The GITHUB_TOKEN can only read the code. No job writes anything back to the
 # repo (artifacts don't need a token permission).
@@ -18,6 +26,7 @@ permissions:
 jobs:
   check:
     name: Format, analyze, test
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -78,12 +87,15 @@ jobs:
     # it to test). The OSV job turns red on its own in the PR and has to be
     # looked at before merging.
     needs: check
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # The signing secrets live in the `release` environment, which only main
     # may use. Only pushes / manual runs on main in iso-abdo/LudoRank enter it;
     # pull requests, other branches and forks get no environment (an empty
     # name = none) and so no signing secrets: they build with the debug key.
+    # The same condition is repeated on the two signing steps below (the
+    # environment line can't read a job env variable): keep all three equal.
     environment: ${{ github.repository == 'iso-abdo/LudoRank' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && 'release' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -124,27 +136,20 @@ jobs:
 
       # Writes android/key.properties + the keystore from the signing
       # secrets (in the `release` environment, or still in the repo secrets
-      # until they are moved: environment secrets win). Only main in
-      # iso-abdo/LudoRank must have them: there a missing secret fails the
-      # build, so a debug-signed APK is never mistaken for a release.
-      # Everything else (pull requests, other branches, forks) without the
-      # secrets builds with the debug key and a warning (never hand those
-      # APKs out).
+      # until they are moved: environment secrets win). Runs ONLY for a push /
+      # manual run on main in iso-abdo/LudoRank, and there a missing secret
+      # fails the build, so a debug-signed APK is never mistaken for a
+      # release. Everywhere else this step is skipped, so its env (the
+      # secrets) is never even read, even if the secrets are visible there.
       - name: Set up release signing key
+        if: github.repository == 'iso-abdo/LudoRank' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          EVENT_NAME: ${{ github.event_name }}
-          REPO: ${{ github.repository }}
-          REF: ${{ github.ref }}
         run: |
           if [ -z "$KEYSTORE_BASE64" ]; then
-            if [ "$EVENT_NAME" = "pull_request" ] || [ "$REPO" != "iso-abdo/LudoRank" ] || [ "$REF" != "refs/heads/main" ]; then
-              echo "::warning::No signing secrets here: this APK is signed with the debug key. Do not hand it out."
-              exit 0
-            fi
             echo "::error::ANDROID_KEYSTORE_BASE64 secret is not set (it belongs in the release environment)"
             exit 1
           fi
@@ -174,6 +179,14 @@ jobs:
             prop keyAlias "$KEY_ALIAS"
             prop keyPassword "$KEY_PASSWORD"
           } > android/key.properties
+
+      # Pull requests, other branches and forks: no key.properties, so
+      # build.gradle.kts signs with the debug key (even if signing secrets
+      # are visible to this run: they are not used).
+      - name: Use the debug key (not a release build)
+        if: ${{ !(github.repository == 'iso-abdo/LudoRank' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request') }}
+        run: |
+          echo "::warning::Not main in iso-abdo/LudoRank: this APK is signed with the debug key. Do not hand it out."
 
       # A release build (compiled ahead of time). A debug APK is ~80 MB and
       # runs the Dart code through the JIT, which feels laggy on a phone:
@@ -211,7 +224,12 @@ jobs:
       # Kept longer than the APKs: a crash report from a phone can only be
       # read with the symbols of the exact build it came from (match the
       # run number = versionCode).
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      # Only for pushes / manual runs on main (the builds people get). Anyone
+      # who can see this repo's Actions can download an artifact (in a public
+      # repo: everyone), and the symbols undo the obfuscation, so they are
+      # not uploaded for pull requests or other branches.
+      - if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ludorank-release-symbols
           path: build/symbols/
