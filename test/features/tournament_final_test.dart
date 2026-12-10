@@ -5,7 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
 import 'package:ludo_rank/core/errors/user_message.dart';
+import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
+import 'package:ludo_rank/features/ludo_game/presentation/pages/match_game_page.dart';
 import 'package:ludo_rank/features/match_players/domain/entities/match_player.dart';
+import 'package:ludo_rank/features/match_players/domain/repositories/match_player_repository.dart';
+import 'package:ludo_rank/features/matches/domain/repositories/match_repository.dart';
 import 'package:ludo_rank/features/matches/domain/use_cases/create_match.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
@@ -33,6 +37,7 @@ void main() {
   /// علي leads (two wins), then منى, سارة, كريم.
   Future<void> seed({
     TournamentStatus status = TournamentStatus.running,
+    Set<GameMode> gameModes = const {GameMode.fast},
   }) async {
     ali = await app.addPlayer('علي');
     mona = await app.addPlayer('منى');
@@ -43,6 +48,7 @@ void main() {
       status: status,
       createdAt: DateTime(2026),
       playerIds: [ali, mona, sara, karim],
+      gameModes: gameModes,
     );
     await app.addMatch(
       t,
@@ -163,6 +169,22 @@ void main() {
       createMatch(players: [sara, karim]),
       throwsA(isA<UserFacingError>()),
     );
+  });
+
+  // Decision 2026-12-10: a final with 3 players is allowed.
+  test('a final can have 3 players', () async {
+    await seed();
+    await createMatch(players: [ali, mona, sara], isFinal: true);
+
+    final finals = [
+      for (final match in await sl<MatchRepository>().getTournamentMatches(t))
+        if (match.isFinal) match,
+    ];
+    expect(finals.single.playersCount, 3);
+    final players = await sl<MatchPlayerRepository>().getMatchPlayers(
+      finals.single.id,
+    );
+    expect(players.map((p) => p.playerId).toSet(), {ali, mona, sara});
   });
 
   test('a final needs a running tournament with settled standings', () async {
@@ -299,5 +321,57 @@ void main() {
       finalWinnerId: mona,
     );
     expect(text, contains('البطل: منى (كسب النهائي)'));
+  });
+
+  // Decision 2026-12-10: in a tournament with several modes the final
+  // starts on the first chosen mode, and the organiser can change it.
+  testWidgets('the final starts on the first mode and the mode can change', (
+    tester,
+  ) async {
+    await seed(gameModes: {GameMode.hunter, GameMode.classic});
+    await app.pumpPage(tester, TournamentDetailsPage(tournamentId: t));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byKey(const ValueKey('create-final')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('create-final')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('final-top-2')));
+    await tester.pumpAndSettle();
+    expect(find.byType(CreateMatchPage), findsOneWidget);
+
+    bool isChosen(GameMode mode) => find
+        .descendant(
+          of: find.byKey(ValueKey('match-mode-${mode.id}')),
+          matching: find.byIcon(Icons.radio_button_checked_rounded),
+        )
+        .evaluate()
+        .isNotEmpty;
+
+    // Classic comes before hunter in the app's order of modes.
+    expect(isChosen(GameMode.classic), isTrue);
+    expect(isChosen(GameMode.hunter), isFalse);
+
+    await tester.ensureVisible(find.byKey(const ValueKey('match-mode-hunter')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('match-mode-hunter')));
+    await tester.pumpAndSettle();
+    expect(isChosen(GameMode.hunter), isTrue);
+    expect(isChosen(GameMode.classic), isFalse);
+
+    await tester.ensureVisible(find.text('إنشاء المباراة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('إنشاء المباراة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ابدأ المباراة'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(MatchGamePage), findsOneWidget);
+
+    final saved = [
+      for (final match in await sl<MatchRepository>().getTournamentMatches(t))
+        if (match.isFinal) match,
+    ].single;
+    expect(saved.gameModeId, GameMode.hunter.id);
   });
 }

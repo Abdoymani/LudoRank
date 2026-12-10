@@ -57,7 +57,7 @@ Matches are created manually by the Tournament Manager.
 ### Validation Rules
 Before saving a match, the system verifies:
 * The correct number of players is selected.
-* All players belong to the tournament (computer players are the exception: they can fill a seat in any match).
+* All players belong to the tournament (computer players are the exception: they can fill a seat in any match except the final).
 * No duplicate players within the same match.
 
 ## 8. Scoring System

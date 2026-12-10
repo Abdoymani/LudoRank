@@ -490,7 +490,7 @@ class LudoGameEngine {
     if (tokenIndex == -1) return null;
 
     final token = player.tokens[tokenIndex];
-    final path = _pathFor(player.color);
+    final path = LudoPaths.forColor(player.color);
 
     if (move is ExitToken) {
       return token.isInitial ? path.startingPosition : null;
@@ -736,7 +736,7 @@ class LudoGameEngine {
       return null;
     }
 
-    final path = _pathFor(player.color);
+    final path = LudoPaths.forColor(player.color);
 
     // ==========================================================
     // DESTINATION
@@ -895,7 +895,7 @@ class LudoGameEngine {
       throw StateError('الـ Token ليس في الحالة Initial.');
     }
 
-    final path = _pathFor(player.color);
+    final path = LudoPaths.forColor(player.color);
 
     final startingPosition = path.startingPosition;
 
@@ -945,7 +945,7 @@ class LudoGameEngine {
       throw StateError('الـ Token غير قابل للحركة.');
     }
 
-    final path = _pathFor(player.color);
+    final path = LudoPaths.forColor(player.color);
 
     // ==========================================================
     // DESTINATION
@@ -1156,7 +1156,7 @@ class LudoGameEngine {
     // We check all Home Lanes because physical positions
     // belonging to Home Lane are never valid capture targets.
     for (final player in _state.players) {
-      final path = _pathFor(player.color);
+      final path = LudoPaths.forColor(player.color);
 
       if (path.homePath.contains(destination)) {
         return false;
@@ -1611,14 +1611,6 @@ class LudoGameEngine {
   }
 
   // ============================================================
-  // PATH
-  // ============================================================
-
-  LudoPath _pathFor(LudoPlayerColor color) {
-    return LudoPaths.forColor(color);
-  }
-
-  // ============================================================
   // MOVE COMPARISON
   // ============================================================
 
@@ -1651,7 +1643,7 @@ class LudoGameEngine {
       throw StateError('اللاعب ${player.playerId} لا يملك أي Token.');
     }
 
-    final path = _pathFor(player.color);
+    final path = LudoPaths.forColor(player.color);
     final startingPosition = path.startingPosition;
     final startOut = _state.rules.startTokensOut;
 
