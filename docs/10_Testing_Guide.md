@@ -29,7 +29,8 @@ flutter test test/features/ludo_game/engine_regressions_test.dart
 | `test/features/matches/game_modes_flow_test.dart` | أنماط البطولة، رفض مباراة بنمط مش مسموح، اختيار النمط في إنشاء مباراة، ومايجريشن 6 ← 7 |
 | `test/core/database/*` | الجداول، الفهارس، المايجريشن |
 | `test/core/database/schema_snapshots_test.dart` | كل إصدار قديم من قاعدة البيانات (2..13 في `drift_schemas/`) بيترقّى ويطلع زي التثبيت الجديد بالظبط. لما تغيّر جدول: زوّد `schemaVersion` واكتب المايجريشن، وبعدين `dart run drift_dev schema dump lib/core/database/database.dart drift_schemas/` و`dart run drift_dev schema generate drift_schemas/ test/core/database/generated/` |
-| `test/features/tournaments/...` | حالة البطولة، الترتيب، إلغاء المباراة |
+| `test/features/tournaments/...` | حالة البطولة، الترتيب (ومنه 3 متعادلين بالمجموع)، إلغاء المباراة |
+| `test/features/tournament_final_test.dart` | النهائي: بطله هو البطل ونقطه برّه الترتيب، نهائي واحد ومن غير كمبيوتر، بـ 3 لاعبين مسموح، بيخلّص البطولة، وفي البطولة اللي فيها كذا نمط بيبدأ بأول نمط وتقدر تغيّره |
 | `test/features/matches/...` | تشغيل المباراة وحفظها واسترجاعها، واختيار الصوت لكل رمية وحركة |
 | `test/features/backup/backup_restore_service_test.dart` | الاسترجاع من `.db` و`.json`، النسخ القديمة (من schema 1) والأحدث والبايظة، ونسخة الأمان، وإن الفشل في النص ما بيغيرش حاجة. ومجموعة "hardening": `.db` فيه trigger أو view أو virtual table (fts5/rtree، ولو مش موجودين بيتخطى) أو جدول غريب بيترفض والبيانات زي ما هي، وكل جدول في `drift_schemas/` مسموح، وJSON فوق حد القايمة أو فوق 64 MB بيترفض، وJSON كبير بس طبيعي (3000 لاعب و3000 مباراة) بيرجع |
 | `test/features/backup/backup_sheet_test.dart` | لوحة النسخ الاحتياطي: النسخ والاسترجاع، وسطر "مش متشفّر"، وتصدير سجل الأخطاء (فاضي = "مفيش أخطاء متسجلة") ومسحه بتأكيد |
@@ -49,8 +50,8 @@ dart format --output=none --set-exit-if-changed lib test   # لازم يعدّي
 
 نفس الفحوصات دي بتشتغل أوتوماتيك على GitHub Actions مع كل Pull Request (`.github/workflows/ci.yml`)، ومعاها بناء APK. لو الـ CI أحمر، افتح الـ run واقرا الخطوة اللي فشلت. الـ CI كمان بيعمل:
 
-- **فحص الثغرات (OSV-Scanner):** بيدوّر على كل باكدج في `pubspec.lock` في قاعدة [osv.dev](https://osv.dev)، ولو فيه ثغرة معروفة الـ job بيفشل. افتح خطوة "Scan pubspec.lock" تشوف الباكدج والثغرة، وحدّث الباكدج.
-- **فحص الـ APK بعد البناء (`tool/ci/check_release_apk.sh`):** بيفشل لو `targetSdk` أقل من 36، أو لو الـ APK طالب صلاحية `INTERNET` (التطبيق أوفلاين)، أو لو الـ APK مش متظبط على صفحات 16 KB (`zipalign -c -P 16`). تقدر تشغّله على جهازك بعد `flutter build apk --release --split-per-abi` لو عندك Android SDK.
+- **فحص الثغرات (OSV-Scanner):** بيدوّر على كل باكدج في `pubspec.lock` في قاعدة [osv.dev](https://osv.dev)، ولو فيه ثغرة معروفة الـ job بيفشل. افتح خطوة "Scan pubspec.lock" تشوف الباكدج والثغرة، وحدّث الباكدج. بناء الـ APK مش مستني الفحص ده عن قصد، فالـ APK بيتبني حتى لو هو أحمر، بس ما تعملش merge وهو أحمر من غير ما تبص عليه.
+- **فحص الـ APK بعد البناء (`tool/ci/check_release_apk.sh`):** بيفشل لو `targetSdk` أقل من 36، أو لو الـ APK طالب صلاحية `INTERNET` (التطبيق أوفلاين)، أو لو الـ APK مش متظبط على صفحات 16 KB (`zipalign -c -P 16`). تقدر تشغّله على جهازك بعد `flutter build apk --release --split-per-abi` لو عندك Android SDK. والجزء اللي بيقرا ناتج `aapt2` له اختبار من غير APK: `tool/ci/check_release_apk_test.sh` (بيشتغل في الـ CI مع الفحوصات).
 - **الـ APK متعمله obfuscate:** أسماء الكود متلخبطة جوه الـ APK، فأي stack trace من موبايل مش هيتقري غير بالـ symbols بتاعة نفس البناء. الـ CI بيرفعهم artifact لوحدهم اسمه `ludorank-release-symbols` (بيفضلوا 90 يوم، والـ APK بيفضل 7). نزّل الـ symbols بتاعة نفس رقم الـ run (= `versionCode`) وشغّل: `flutter symbolize -i trace.txt -d app.android-arm64.symbols`.
 - **Dependabot (`.github/dependabot.yml`):** كل أسبوع بيفتح PR لتحديثات pub وGitHub Actions وGradle (الـ minor والـ patch في PR واحد لكل نوع). بيعدّي على الـ CI زي أي PR.
 
