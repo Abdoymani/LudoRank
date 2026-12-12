@@ -1,4 +1,5 @@
 import 'package:ludo_rank/core/errors/user_facing_error.dart';
+import 'package:ludo_rank/features/error_log/domain/error_log.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
 import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
 import 'package:ludo_rank/features/matches/domain/repositories/match_repository.dart';
@@ -54,15 +55,33 @@ enum TournamentFinishBlocker {
   unfinishedMatches,
 }
 
+/// Put in the error log when a finished final could not end its
+/// tournament. Only the reason, never a name or an id; its message says
+/// what it is even in an obfuscated build (where the type name is not
+/// readable).
+class FinalNotFinished {
+  final TournamentFinishBlocker blocker;
+
+  const FinalNotFinished(this.blocker);
+
+  @override
+  String toString() => 'final-not-finished: ${blocker.name}';
+}
+
 /// Moves a tournament through its statuses based on what happens
 /// to its matches.
 class TournamentLifecycleService {
   final TournamentRepository tournamentRepository;
   final MatchRepository matchRepository;
 
+  /// Where [finishAfterFinal] notes a final that could not end the
+  /// tournament ([FinalNotFinished]). Optional.
+  final ErrorLog? errorLog;
+
   const TournamentLifecycleService({
     required this.tournamentRepository,
     required this.matchRepository,
+    this.errorLog,
   });
 
   Future<Tournament> _load(String tournamentId) async {
@@ -103,10 +122,16 @@ class TournamentLifecycleService {
       (await _load(tournamentId)).status;
 
   /// Called when the final is finished: the tournament ends with it.
-  /// Does nothing if it cannot end now (not running, or another match is
-  /// still open), so saving the final's result never fails because of it.
+  /// If it cannot end now (not running, or another match is still open)
+  /// it stays as it is, so saving the final's result never fails because
+  /// of it; that case goes in the [errorLog] ([FinalNotFinished]), since
+  /// it should not happen.
   Future<void> finishAfterFinal(String tournamentId) async {
-    if (await finishBlocker(tournamentId) != null) return;
+    final blocker = await finishBlocker(tournamentId);
+    if (blocker != null) {
+      errorLog?.record(FinalNotFinished(blocker), StackTrace.current);
+      return;
+    }
     await _transition(await _load(tournamentId), TournamentStatus.finished);
   }
 

@@ -19,6 +19,7 @@ import 'package:ludo_rank/features/tournaments/data/data_sources/local/tournamen
 
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
 part 'database.g.dart';
 
@@ -44,6 +45,23 @@ class AppDatabase extends _$AppDatabase {
 
   /// Constructor used by database migration tests.
   AppDatabase.forTesting(super.executor);
+
+  /// Runs on the app's own connection before anything else.
+  ///
+  /// SQLite runs on its own isolate so saving the board after every roll
+  /// and move never blocks animation frames. WAL + synchronous=NORMAL
+  /// keeps each save to one sequential write instead of a full journal
+  /// fsync. trusted_schema=OFF: functions and virtual tables named in a
+  /// schema may not have side effects. The app's schema has neither
+  /// (no triggers, views or virtual tables; its defaults and CHECKs only
+  /// use built-in functions such as strftime), but a restore ATTACHes a
+  /// backup to this connection, so its schema is not trusted either.
+  static void setUpConnection(sqlite3.Database database) {
+    database.execute('PRAGMA journal_mode = WAL');
+    database.execute('PRAGMA synchronous = NORMAL');
+    database.execute('PRAGMA trusted_schema = OFF');
+  }
+
   @override
   int get schemaVersion => 13;
 
@@ -454,15 +472,9 @@ LazyDatabase _openConnection() {
     final dir = await getApplicationDocumentsDirectory();
     final file = File(p.join(dir.path, 'ludorank.db'));
 
-    // SQLite runs on its own isolate so saving the board after every roll
-    // and move never blocks animation frames. WAL + synchronous=NORMAL keeps
-    // each save to one sequential write instead of a full journal fsync.
     return NativeDatabase.createInBackground(
       file,
-      setup: (database) {
-        database.execute('PRAGMA journal_mode = WAL');
-        database.execute('PRAGMA synchronous = NORMAL');
-      },
+      setup: AppDatabase.setUpConnection,
     );
   });
 }
