@@ -18,6 +18,7 @@ import '../models/move_option.dart';
 import '../models/turn_state.dart';
 import '../rules/game_rules.dart';
 import '../rules/progress_ranking.dart';
+import 'capture_resolver.dart';
 import 'move_generator.dart';
 
 part 'engine/ludo_game_engine_execution.dart';
