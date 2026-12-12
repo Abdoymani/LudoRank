@@ -99,9 +99,7 @@ Finished and Cancelled tournaments are otherwise read-only, except that one with
 
 A player joins a tournament only once.
 
-Each tournament stores its own player statistics.
-
-Player statistics inside Tournament are independent from global statistics.
+Player statistics inside a tournament are not stored: they are computed from the tournament's finished matches, and they are independent from global statistics.
 
 ---
 
@@ -113,7 +111,8 @@ A match has:
 
 - ID
 - Tournament
-- Round
+- Match number
+- Game mode
 - Players
 - Status
 - Winner

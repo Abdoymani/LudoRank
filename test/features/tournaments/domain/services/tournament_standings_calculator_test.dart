@@ -309,6 +309,61 @@ void main() {
       expect(standings.first.aheadBy, TieBreaker.headToHead);
     });
 
+    // Decision 2026-12-10: with 3 or more level, head-to-head adds up how
+    // often each one placed above the others in the group.
+    test('3 level players are ordered by the group sum, not pair by pair', () {
+      // d wins every match. Among a, b, c (0 points, 0 wins, best 2nd):
+      // a beat b once and c once, so pair by pair a is above both.
+      // b beat c five times, so in the group sum b (5) is above a (2).
+      Match match3(String id) => Match(
+        id: id,
+        tournamentId: 'tournament-1',
+        playersCount: 3,
+        status: MatchStatus.finished,
+        createdAt: now,
+        updatedAt: now,
+      );
+      final results = <MatchPlayer>[];
+      var n = 0;
+      void play(String matchId, List<String> order) {
+        for (var i = 0; i < order.length; i++) {
+          results.add(
+            makeResult(
+              id: '${n++}',
+              matchId: matchId,
+              playerId: order[i],
+              points: order[i] == 'd' ? 3 : 0,
+              rank: i + 1,
+            ),
+          );
+        }
+      }
+
+      play('m1', ['d', 'a', 'b']);
+      play('m2', ['d', 'a', 'c']);
+      for (var i = 3; i <= 7; i++) {
+        play('m$i', ['d', 'b', 'c']);
+      }
+      play('m8', ['d', 'c']);
+
+      final standings = calculator.calculate(
+        participantIds: ['a', 'b', 'c', 'd'],
+        playerNames: const {'a': 'Aaa', 'b': 'Bbb', 'c': 'Ccc', 'd': 'Ddd'},
+        matches: [for (var i = 1; i <= 8; i++) match3('m$i')],
+        matchPlayers: results,
+      );
+
+      expect(standings.map((s) => s.playerId), ['d', 'b', 'a', 'c']);
+      expect(standings.map((s) => s.position), [1, 2, 3, 4]);
+      expect(standings.skip(1).map((s) => (s.points, s.wins, s.bestRank)), [
+        (0, 0, 2),
+        (0, 0, 2),
+        (0, 0, 2),
+      ]);
+      expect(standings[1].aheadBy, TieBreaker.headToHead);
+      expect(standings[2].aheadBy, TieBreaker.headToHead);
+    });
+
     test('players who never met stay level after head-to-head', () {
       final standings = calculator.calculate(
         participantIds: ['a', 'b'],
