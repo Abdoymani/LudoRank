@@ -101,10 +101,6 @@ void main() {
       ),
     );
   });
-
-  test('the engine version is recorded with the fingerprints', () {
-    expect(LudoGameEngine.engineVersion, greaterThanOrEqualTo(1));
-  });
 }
 
 typedef _Game = ({

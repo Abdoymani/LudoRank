@@ -176,9 +176,7 @@ class MatchGameProvider extends ChangeNotifier {
   /// It is a computer player's turn (it rolls and moves on its own).
   bool get isBotTurn {
     final player = currentPlayer;
-    return player != null &&
-        BotPlayers.isBot(player.playerId) &&
-        !isGameFinished;
+    return player != null && player.isBot && !isGameFinished;
   }
 
   void _scheduleBot() {
@@ -1179,8 +1177,7 @@ class MatchGameProvider extends ChangeNotifier {
     if (session == null || session.isFinished) return const [];
     return [
       for (final player in session.state.players)
-        if (!BotPlayers.isBot(player.playerId) &&
-            session.engine.canWithdraw(player.playerId))
+        if (!player.isBot && session.engine.canWithdraw(player.playerId))
           player,
     ];
   }

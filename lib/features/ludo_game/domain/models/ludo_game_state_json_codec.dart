@@ -1,4 +1,3 @@
-import 'package:ludo_rank/features/players/domain/bot_players.dart';
 import 'dart:convert';
 
 import '../constants/safe_cells.dart';
@@ -11,6 +10,7 @@ import 'dice_roll.dart';
 import 'ludo_game_state.dart';
 import 'match_record.dart';
 import 'turn_state.dart';
+import '../../../players/domain/bot_players.dart';
 
 /// مسؤول فقط عن تحويل LudoGameState من وإلى JSON.
 ///

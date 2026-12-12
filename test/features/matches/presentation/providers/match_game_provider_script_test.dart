@@ -9,6 +9,7 @@ import 'package:ludo_rank/features/ludo_game/domain/entities/ludo_player.dart';
 import 'package:ludo_rank/features/ludo_game/domain/entities/ludo_token.dart';
 import 'package:ludo_rank/features/ludo_game/domain/entities/position.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/ludo_game_state.dart';
+import 'package:ludo_rank/features/ludo_game/domain/models/ludo_game_state_json_codec.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/match_record.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/move_option.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/turn_state.dart';
@@ -21,6 +22,8 @@ import 'package:ludo_rank/features/matches/domain/entities/seat_colors.dart';
 import 'package:ludo_rank/features/matches/domain/services/match_game_session.dart';
 import 'package:ludo_rank/features/matches/presentation/providers/match_game_provider.dart';
 import 'package:ludo_rank/features/players/domain/bot_players.dart';
+
+import '../../../../helpers/seeded_random.dart';
 
 import '../../domain/services/match_game_service_test.dart'
     show
@@ -44,12 +47,12 @@ import 'match_game_provider_test.dart' show FakeMatchGameService;
 /// and read the diff.
 void main() {
   scriptTest('two people play a full match', (s) {
-    s.start(_session(GameMode.fast, ['a', 'b'], dice: Random(3)));
+    s.start(_session(GameMode.fast, ['a', 'b'], dice: SeededRandom(3)));
     s.play(until: (p) => p.isFinished);
   });
 
   scriptTest('a save fails, the board waits, retry goes on', (s) {
-    s.start(_session(GameMode.classic, ['a', 'b'], dice: Random(5)));
+    s.start(_session(GameMode.classic, ['a', 'b'], dice: SeededRandom(5)));
     s.play(actions: 6);
     s.log('-- saves start failing');
     s.states.throwExceptionOnSave = true;
@@ -67,7 +70,7 @@ void main() {
       _session(
         GameMode.classic,
         ['a', 'b', 'c'],
-        dice: Random(8),
+        dice: SeededRandom(8),
         limit: const MatchLimit(minutes: 1),
       ),
     );
@@ -75,7 +78,9 @@ void main() {
   });
 
   scriptTest('a player withdraws', (s) {
-    s.start(_session(GameMode.twoTokens, ['a', 'b', 'c'], dice: Random(13)));
+    s.start(
+      _session(GameMode.twoTokens, ['a', 'b', 'c'], dice: SeededRandom(13)),
+    );
     s.play(actions: 12);
     s.log('-- b withdraws');
     s.async.run((_) => s.provider.withdrawPlayer('b'));
@@ -84,11 +89,18 @@ void main() {
   });
 
   scriptTest('a paused match is resumed', (s) {
-    final paused = _session(GameMode.hunter, ['a', 'b'], dice: Random(21));
-    // Played before the screen opens: what was saved when it was left.
+    final paused = _session(
+      GameMode.hunter,
+      ['a', BotPlayers.idOf(1)],
+      dice: SeededRandom(21),
+      limit: const MatchLimit(minutes: 3),
+    );
+    // Played before the screen opens: what was saved when it was left
+    // (partway through a turn, with play time already counted).
     final engine = paused.engine;
-    final choice = Random(1);
-    for (var i = 0; i < 40 && !engine.isFinished; i++) {
+    final choice = SeededRandom(1);
+    for (var i = 0; i < 41 && !engine.isFinished; i++) {
+      if (i % 4 == 0) engine.addPlayTime(9);
       if (engine.state.turnState.phase == TurnPhase.rolling) {
         engine.rollDice();
       } else {
@@ -96,7 +108,18 @@ void main() {
         engine.executeMove(moves[choice.nextInt(moves.length)]);
       }
     }
-    s.service.resumeSession = paused;
+    // Read back from the saved JSON, as the app does.
+    final saved = LudoGameStateJsonCodec.decode(
+      LudoGameStateJsonCodec.encode(engine.state),
+    );
+    s.log(
+      '-- resumed at turn ${saved.record.turns}, ${saved.record.playSeconds}s',
+    );
+    s.service.resumeSession = MatchGameSession(
+      match: paused.match,
+      matchPlayers: paused.matchPlayers,
+      engine: LudoGameEngine(initialState: saved, random: SeededRandom(22)),
+    );
     s.async.run((_) => s.provider.resumeMatch(matchId: paused.match.id));
     s.settle();
     s.showScreen();
@@ -105,7 +128,10 @@ void main() {
 
   scriptTest('the computer plays its turns', (s) {
     s.start(
-      _session(GameMode.fast, ['a', BotPlayers.idOf(1)], dice: Random(34)),
+      _session(GameMode.fast, [
+        'a',
+        BotPlayers.idOf(1),
+      ], dice: SeededRandom(34)),
     );
     s.play(until: (p) => p.isFinished, maxSteps: 4000);
   });
@@ -168,7 +194,7 @@ class Script {
   late MatchGameProvider provider;
 
   final _lines = <String>[];
-  final _choice = Random(99);
+  final _choice = SeededRandom(99);
   String? _last;
 
   String get text => '${_lines.join('\n')}\n';

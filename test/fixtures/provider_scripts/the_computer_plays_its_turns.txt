@@ -3,22 +3,22 @@
       0 screen shown
       0 tap roll
       0 sound dice
-      0 notify status playing, turn a playing, rolls [5], selectable [1], moves a-token-0+5#1, dice a 5, saving, seconds 0
-      0 save turn a playing rolls [5] turns 1 seconds 0 finished false
-      0 notify status playing, turn a playing, rolls [5], selectable [1], moves a-token-0+5#1, dice a 5, seconds 0
-    700 notify status playing, turn a playing, rolls [5], selectable [1], moves a-token-0+5#1, seconds 0
-    700 notify status playing, turn a playing, rolls [5], selectable [1], moves a-token-0+5#1, auto a-token-0+5#1, seconds 0
-    700 board plays a-token-0+5#1
+      0 notify status playing, turn a playing, rolls [3], selectable [1], moves a-token-0+3#1, dice a 3, saving, seconds 0
+      0 save turn a playing rolls [3] turns 1 seconds 0 finished false
+      0 notify status playing, turn a playing, rolls [3], selectable [1], moves a-token-0+3#1, dice a 3, seconds 0
+    700 notify status playing, turn a playing, rolls [3], selectable [1], moves a-token-0+3#1, seconds 0
+    700 notify status playing, turn a playing, rolls [3], selectable [1], moves a-token-0+3#1, auto a-token-0+3#1, seconds 0
+    700 board plays a-token-0+3#1
     700 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
     700 save turn bot-1 rolling rolls [] turns 2 seconds 0 finished false
     700 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
    1450 sound dice
-   1450 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1, dice bot-1 2, bot, saving, seconds 0
-   1450 save turn bot-1 playing rolls [2] turns 2 seconds 0 finished false
-   1450 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1, dice bot-1 2, bot, seconds 0
-   2150 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1, bot, seconds 0
-   2150 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1, auto bot-1-token-0+2#1, bot, seconds 0
-   2200 board plays bot-1-token-0+2#1
+   1450 notify status playing, turn bot-1 playing, rolls [5], selectable [1], moves bot-1-token-0+5#1, dice bot-1 5, bot, saving, seconds 0
+   1450 save turn bot-1 playing rolls [5] turns 2 seconds 0 finished false
+   1450 notify status playing, turn bot-1 playing, rolls [5], selectable [1], moves bot-1-token-0+5#1, dice bot-1 5, bot, seconds 0
+   2150 notify status playing, turn bot-1 playing, rolls [5], selectable [1], moves bot-1-token-0+5#1, bot, seconds 0
+   2150 notify status playing, turn bot-1 playing, rolls [5], selectable [1], moves bot-1-token-0+5#1, auto bot-1-token-0+5#1, bot, seconds 0
+   2200 board plays bot-1-token-0+5#1
    2200 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
    2200 save turn a rolling rolls [] turns 3 seconds 0 finished false
    2200 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
@@ -34,501 +34,862 @@
    3000 save turn bot-1 rolling rolls [] turns 4 seconds 0 finished false
    3000 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
    3750 sound dice
-   3750 notify status playing, turn bot-1 playing, rolls [3], selectable [1], moves bot-1-token-0+3#1, dice bot-1 3, bot, saving, seconds 0
-   3750 save turn bot-1 playing rolls [3] turns 4 seconds 0 finished false
-   3750 notify status playing, turn bot-1 playing, rolls [3], selectable [1], moves bot-1-token-0+3#1, dice bot-1 3, bot, seconds 0
-   4450 notify status playing, turn bot-1 playing, rolls [3], selectable [1], moves bot-1-token-0+3#1, bot, seconds 0
-   4450 notify status playing, turn bot-1 playing, rolls [3], selectable [1], moves bot-1-token-0+3#1, auto bot-1-token-0+3#1, bot, seconds 0
-   4500 board plays bot-1-token-0+3#1
+   3750 notify status playing, turn bot-1 playing, rolls [4], selectable [1], moves bot-1-token-0+4#1, dice bot-1 4, bot, saving, seconds 0
+   3750 save turn bot-1 playing rolls [4] turns 4 seconds 0 finished false
+   3750 notify status playing, turn bot-1 playing, rolls [4], selectable [1], moves bot-1-token-0+4#1, dice bot-1 4, bot, seconds 0
+   4450 notify status playing, turn bot-1 playing, rolls [4], selectable [1], moves bot-1-token-0+4#1, bot, seconds 0
+   4450 notify status playing, turn bot-1 playing, rolls [4], selectable [1], moves bot-1-token-0+4#1, auto bot-1-token-0+4#1, bot, seconds 0
+   4500 board plays bot-1-token-0+4#1
    4500 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
    4500 save turn a rolling rolls [] turns 5 seconds 0 finished false
    4500 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
    4600 tap roll
    4600 sound dice
-   4600 notify status playing, turn a playing, rolls [3], selectable [1], moves a-token-0+3#1, dice a 3, saving, seconds 0
-   4600 save turn a playing rolls [3] turns 5 seconds 0 finished false
-   4600 notify status playing, turn a playing, rolls [3], selectable [1], moves a-token-0+3#1, dice a 3, seconds 0
-   5300 notify status playing, turn a playing, rolls [3], selectable [1], moves a-token-0+3#1, seconds 0
-   5300 notify status playing, turn a playing, rolls [3], selectable [1], moves a-token-0+3#1, auto a-token-0+3#1, seconds 0
-   5300 board plays a-token-0+3#1
+   4600 notify status playing, turn a playing, rolls [5], selectable [1], moves a-token-0+5#1, dice a 5, saving, seconds 0
+   4600 save turn a playing rolls [5] turns 5 seconds 0 finished false
+   4600 notify status playing, turn a playing, rolls [5], selectable [1], moves a-token-0+5#1, dice a 5, seconds 0
+   5300 notify status playing, turn a playing, rolls [5], selectable [1], moves a-token-0+5#1, seconds 0
+   5300 notify status playing, turn a playing, rolls [5], selectable [1], moves a-token-0+5#1, auto a-token-0+5#1, seconds 0
+   5300 board plays a-token-0+5#1
    5300 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
    5300 save turn bot-1 rolling rolls [] turns 6 seconds 0 finished false
    5300 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
    6050 sound dice
-   6050 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1, dice bot-1 2, bot, saving, seconds 0
-   6050 save turn bot-1 playing rolls [2] turns 6 seconds 0 finished false
-   6050 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1, dice bot-1 2, bot, seconds 0
-   6750 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1, bot, seconds 0
-   6750 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1, auto bot-1-token-0+2#1, bot, seconds 0
-   6800 board plays bot-1-token-0+2#1
+   6050 notify status playing, turn bot-1 playing, rolls [5], selectable [1], moves bot-1-token-0+5#1, dice bot-1 5, bot, saving, seconds 0
+   6050 save turn bot-1 playing rolls [5] turns 6 seconds 0 finished false
+   6050 notify status playing, turn bot-1 playing, rolls [5], selectable [1], moves bot-1-token-0+5#1, dice bot-1 5, bot, seconds 0
+   6750 notify status playing, turn bot-1 playing, rolls [5], selectable [1], moves bot-1-token-0+5#1, bot, seconds 0
+   6750 notify status playing, turn bot-1 playing, rolls [5], selectable [1], moves bot-1-token-0+5#1, auto bot-1-token-0+5#1, bot, seconds 0
+   6800 board plays bot-1-token-0+5#1
    6800 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
    6800 save turn a rolling rolls [] turns 7 seconds 0 finished false
    6800 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
    6900 tap roll
    6900 sound dice
-   6900 notify status playing, turn a rolling, rolls [6], selectable [], moves , dice a 6, saving, seconds 0
-   6900 save turn a rolling rolls [6] turns 7 seconds 0 finished false
-   6900 notify status playing, turn a rolling, rolls [6], selectable [], moves , dice a 6, seconds 0
-   7320 sound six
-   7600 notify status playing, turn a rolling, rolls [6], selectable [], moves , seconds 0
-   7600 tap roll
-   7600 sound dice
-   7600 notify status playing, turn a rolling, rolls [6, 6], selectable [], moves , dice a 6, saving, seconds 0
-   7600 save turn a rolling rolls [6, 6] turns 7 seconds 0 finished false
-   7600 notify status playing, turn a rolling, rolls [6, 6], selectable [], moves , dice a 6, seconds 0
-   8020 sound six
-   8300 notify status playing, turn a rolling, rolls [6, 6], selectable [], moves , seconds 0
-   8300 tap roll
-   8300 sound dice
-   8300 notify status playing, turn a playing, rolls [6, 6, 3], selectable [1, 2, 3], moves a-token-0+3#3|a-token-0+6#1|a-token-0+6#2|a-token-1:exit#1|a-token-1:exit#2|a-token-2:exit#1|a-token-2:exit#2|a-token-3:exit#1|a-token-3:exit#2, dice a 3, saving, seconds 0
-   8300 save turn a playing rolls [6, 6, 3] turns 7 seconds 0 finished false
-   8300 notify status playing, turn a playing, rolls [6, 6, 3], selectable [1, 2, 3], moves a-token-0+3#3|a-token-0+6#1|a-token-0+6#2|a-token-1:exit#1|a-token-1:exit#2|a-token-2:exit#1|a-token-2:exit#2|a-token-3:exit#1|a-token-3:exit#2, dice a 3, seconds 0
-   9000 notify status playing, turn a playing, rolls [6, 6, 3], selectable [1, 2, 3], moves a-token-0+3#3|a-token-0+6#1|a-token-0+6#2|a-token-1:exit#1|a-token-1:exit#2|a-token-2:exit#1|a-token-2:exit#2|a-token-3:exit#1|a-token-3:exit#2, seconds 0
-   9000 tap a-token-2:exit#2
-   9000 sound enter
-   9000 notify status playing, turn a playing, rolls [6, 6, 3], selectable [1, 3], moves a-token-0+3#3|a-token-0+6#1|a-token-1:exit#1|a-token-2+3#3|a-token-2+6#1|a-token-3:exit#1, saving, seconds 0
-   9000 save turn a playing rolls [6, 6, 3] turns 7 seconds 0 finished false
-   9000 notify status playing, turn a playing, rolls [6, 6, 3], selectable [1, 3], moves a-token-0+3#3|a-token-0+6#1|a-token-1:exit#1|a-token-2+3#3|a-token-2+6#1|a-token-3:exit#1, seconds 0
-   9100 tap a-token-0+6#1
-   9100 notify status playing, turn a playing, rolls [6, 6, 3], selectable [3], moves a-token-0+3#3|a-token-2+3#3, saving, seconds 0
-   9100 save turn a playing rolls [6, 6, 3] turns 7 seconds 0 finished false
-   9100 notify status playing, turn a playing, rolls [6, 6, 3], selectable [3], moves a-token-0+3#3|a-token-2+3#3, seconds 0
-   9200 tap a-token-0+3#3
-   9200 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
-   9200 save turn bot-1 rolling rolls [] turns 8 seconds 0 finished false
-   9200 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
-   9950 sound dice
-   9950 notify status playing, turn bot-1 playing, rolls [4], selectable [1], moves bot-1-token-0+4#1, dice bot-1 4, bot, saving, seconds 0
-   9950 save turn bot-1 playing rolls [4] turns 8 seconds 0 finished false
-   9950 notify status playing, turn bot-1 playing, rolls [4], selectable [1], moves bot-1-token-0+4#1, dice bot-1 4, bot, seconds 0
-  10650 notify status playing, turn bot-1 playing, rolls [4], selectable [1], moves bot-1-token-0+4#1, bot, seconds 0
-  10650 notify status playing, turn bot-1 playing, rolls [4], selectable [1], moves bot-1-token-0+4#1, auto bot-1-token-0+4#1, bot, seconds 0
-  10700 board plays bot-1-token-0+4#1
-  10700 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
-  10700 save turn a rolling rolls [] turns 9 seconds 0 finished false
-  10700 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
-  10800 tap roll
-  10800 sound dice
-  10800 notify status playing, turn a rolling, rolls [6], selectable [], moves , dice a 6, saving, seconds 0
-  10800 save turn a rolling rolls [6] turns 9 seconds 0 finished false
-  10800 notify status playing, turn a rolling, rolls [6], selectable [], moves , dice a 6, seconds 0
-  11220 sound six
-  11500 notify status playing, turn a rolling, rolls [6], selectable [], moves , seconds 0
-  11500 tap roll
-  11500 sound dice
-  11500 notify status playing, turn a playing, rolls [6, 5], selectable [1, 2], moves a-token-0+5#2|a-token-0+6#1|a-token-1:exit#1|a-token-2+5#2|a-token-2+6#1|a-token-3:exit#1, dice a 5, saving, seconds 0
-  11500 save turn a playing rolls [6, 5] turns 9 seconds 0 finished false
-  11500 notify status playing, turn a playing, rolls [6, 5], selectable [1, 2], moves a-token-0+5#2|a-token-0+6#1|a-token-1:exit#1|a-token-2+5#2|a-token-2+6#1|a-token-3:exit#1, dice a 5, seconds 0
-  12200 notify status playing, turn a playing, rolls [6, 5], selectable [1, 2], moves a-token-0+5#2|a-token-0+6#1|a-token-1:exit#1|a-token-2+5#2|a-token-2+6#1|a-token-3:exit#1, seconds 0
-  12200 tap a-token-3:exit#1
-  12200 sound enter
-  12200 notify status playing, turn a playing, rolls [6, 5], selectable [2], moves a-token-0+5#2|a-token-2+5#2|a-token-3+5#2, saving, seconds 0
-  12200 save turn a playing rolls [6, 5] turns 9 seconds 0 finished false
-  12200 notify status playing, turn a playing, rolls [6, 5], selectable [2], moves a-token-0+5#2|a-token-2+5#2|a-token-3+5#2, seconds 0
-  12300 tap a-token-3+5#2
-  12300 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
-  12300 save turn bot-1 rolling rolls [] turns 10 seconds 0 finished false
-  12300 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
-  13050 sound dice
-  13050 notify status playing, turn bot-1 playing, rolls [5], selectable [1], moves bot-1-token-0+5#1, dice bot-1 5, bot, saving, seconds 0
-  13050 save turn bot-1 playing rolls [5] turns 10 seconds 0 finished false
-  13050 notify status playing, turn bot-1 playing, rolls [5], selectable [1], moves bot-1-token-0+5#1, dice bot-1 5, bot, seconds 0
-  13750 notify status playing, turn bot-1 playing, rolls [5], selectable [1], moves bot-1-token-0+5#1, bot, seconds 0
-  13750 notify status playing, turn bot-1 playing, rolls [5], selectable [1], moves bot-1-token-0+5#1, auto bot-1-token-0+5#1, bot, seconds 0
-  13800 board plays bot-1-token-0+5#1
-  13800 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
-  13800 save turn a rolling rolls [] turns 11 seconds 0 finished false
-  13800 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
-  13900 tap roll
-  13900 sound dice
-  13900 notify status playing, turn a playing, rolls [2], selectable [1], moves a-token-0+2#1|a-token-2+2#1|a-token-3+2#1, dice a 2, saving, seconds 0
-  13900 save turn a playing rolls [2] turns 11 seconds 0 finished false
-  13900 notify status playing, turn a playing, rolls [2], selectable [1], moves a-token-0+2#1|a-token-2+2#1|a-token-3+2#1, dice a 2, seconds 0
-  14600 notify status playing, turn a playing, rolls [2], selectable [1], moves a-token-0+2#1|a-token-2+2#1|a-token-3+2#1, seconds 0
-  14600 tap a-token-0+2#1
-  14600 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
-  14600 save turn bot-1 rolling rolls [] turns 12 seconds 0 finished false
-  14600 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
-  15350 sound dice
-  15350 notify status playing, turn bot-1 playing, rolls [5], selectable [1], moves bot-1-token-0+5#1, dice bot-1 5, bot, saving, seconds 0
-  15350 save turn bot-1 playing rolls [5] turns 12 seconds 0 finished false
-  15350 notify status playing, turn bot-1 playing, rolls [5], selectable [1], moves bot-1-token-0+5#1, dice bot-1 5, bot, seconds 0
-  16050 notify status playing, turn bot-1 playing, rolls [5], selectable [1], moves bot-1-token-0+5#1, bot, seconds 0
-  16050 notify status playing, turn bot-1 playing, rolls [5], selectable [1], moves bot-1-token-0+5#1, auto bot-1-token-0+5#1, bot, seconds 0
-  16100 board plays bot-1-token-0+5#1
-  16100 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
-  16100 save turn a rolling rolls [] turns 13 seconds 0 finished false
-  16100 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
-  16200 tap roll
-  16200 sound dice
-  16200 notify status playing, turn a playing, rolls [5], selectable [1], moves a-token-0+5#1|a-token-2+5#1|a-token-3+5#1, dice a 5, saving, seconds 0
-  16200 save turn a playing rolls [5] turns 13 seconds 0 finished false
-  16200 notify status playing, turn a playing, rolls [5], selectable [1], moves a-token-0+5#1|a-token-2+5#1|a-token-3+5#1, dice a 5, seconds 0
-  16900 notify status playing, turn a playing, rolls [5], selectable [1], moves a-token-0+5#1|a-token-2+5#1|a-token-3+5#1, seconds 0
-  16900 tap a-token-2+5#1
-  16900 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
-  16900 save turn bot-1 rolling rolls [] turns 14 seconds 0 finished false
-  16900 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
-  17650 sound dice
-  17650 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1, dice bot-1 2, bot, saving, seconds 0
-  17650 save turn bot-1 playing rolls [2] turns 14 seconds 0 finished false
-  17650 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1, dice bot-1 2, bot, seconds 0
-  18350 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1, bot, seconds 0
-  18350 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1, auto bot-1-token-0+2#1, bot, seconds 0
-  18400 board plays bot-1-token-0+2#1
-  18400 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
-  18400 save turn a rolling rolls [] turns 15 seconds 0 finished false
-  18400 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
-  18500 tap roll
-  18500 sound dice
-  18500 notify status playing, turn a playing, rolls [1], selectable [1], moves a-token-0+1#1|a-token-2+1#1|a-token-3+1#1, dice a 1, saving, seconds 0
-  18500 save turn a playing rolls [1] turns 15 seconds 0 finished false
-  18500 notify status playing, turn a playing, rolls [1], selectable [1], moves a-token-0+1#1|a-token-2+1#1|a-token-3+1#1, dice a 1, seconds 0
-  19200 notify status playing, turn a playing, rolls [1], selectable [1], moves a-token-0+1#1|a-token-2+1#1|a-token-3+1#1, seconds 0
-  19200 tap a-token-0+1#1
-  19200 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
-  19200 save turn bot-1 rolling rolls [] turns 16 seconds 0 finished false
-  19200 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
-  19950 sound dice
-  19950 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1, dice bot-1 2, bot, saving, seconds 0
-  19950 save turn bot-1 playing rolls [2] turns 16 seconds 0 finished false
-  19950 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1, dice bot-1 2, bot, seconds 0
-  20650 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1, bot, seconds 0
-  20650 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1, auto bot-1-token-0+2#1, bot, seconds 0
-  20700 board plays bot-1-token-0+2#1
-  20700 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
-  20700 save turn a rolling rolls [] turns 17 seconds 0 finished false
-  20700 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
-  20800 tap roll
-  20800 sound dice
-  20800 notify status playing, turn a rolling, rolls [6], selectable [], moves , dice a 6, saving, seconds 0
-  20800 save turn a rolling rolls [6] turns 17 seconds 0 finished false
-  20800 notify status playing, turn a rolling, rolls [6], selectable [], moves , dice a 6, seconds 0
-  21220 sound six
-  21500 notify status playing, turn a rolling, rolls [6], selectable [], moves , seconds 0
-  21500 tap roll
-  21500 sound dice
-  21500 notify status playing, turn a playing, rolls [6, 2], selectable [1, 2], moves a-token-0+2#2|a-token-0+6#1|a-token-1:exit#1|a-token-2+2#2|a-token-2+6#1|a-token-3+2#2|a-token-3+6#1, dice a 2, saving, seconds 0
-  21500 save turn a playing rolls [6, 2] turns 17 seconds 0 finished false
-  21500 notify status playing, turn a playing, rolls [6, 2], selectable [1, 2], moves a-token-0+2#2|a-token-0+6#1|a-token-1:exit#1|a-token-2+2#2|a-token-2+6#1|a-token-3+2#2|a-token-3+6#1, dice a 2, seconds 0
-  22200 notify status playing, turn a playing, rolls [6, 2], selectable [1, 2], moves a-token-0+2#2|a-token-0+6#1|a-token-1:exit#1|a-token-2+2#2|a-token-2+6#1|a-token-3+2#2|a-token-3+6#1, seconds 0
-  22200 tap a-token-3+6#1
-  22200 notify status playing, turn a playing, rolls [6, 2], selectable [2], moves a-token-0+2#2|a-token-2+2#2|a-token-3+2#2, saving, seconds 0
-  22200 save turn a playing rolls [6, 2] turns 17 seconds 0 finished false
-  22200 notify status playing, turn a playing, rolls [6, 2], selectable [2], moves a-token-0+2#2|a-token-2+2#2|a-token-3+2#2, seconds 0
-  22300 tap a-token-2+2#2
-  22300 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
-  22300 save turn bot-1 rolling rolls [] turns 18 seconds 0 finished false
-  22300 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
-  23050 sound dice
-  23050 notify status playing, turn bot-1 playing, rolls [1], selectable [1], moves bot-1-token-0+1#1, dice bot-1 1, bot, saving, seconds 0
-  23050 save turn bot-1 playing rolls [1] turns 18 seconds 0 finished false
-  23050 notify status playing, turn bot-1 playing, rolls [1], selectable [1], moves bot-1-token-0+1#1, dice bot-1 1, bot, seconds 0
-  23750 notify status playing, turn bot-1 playing, rolls [1], selectable [1], moves bot-1-token-0+1#1, bot, seconds 0
-  23750 notify status playing, turn bot-1 playing, rolls [1], selectable [1], moves bot-1-token-0+1#1, auto bot-1-token-0+1#1, bot, seconds 0
-  23800 board plays bot-1-token-0+1#1
-  23800 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
-  23800 save turn a rolling rolls [] turns 19 seconds 0 finished false
-  23800 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
-  23900 tap roll
-  23900 sound dice
-  23900 notify status playing, turn a rolling, rolls [6], selectable [], moves , dice a 6, saving, seconds 0
-  23900 save turn a rolling rolls [6] turns 19 seconds 0 finished false
-  23900 notify status playing, turn a rolling, rolls [6], selectable [], moves , dice a 6, seconds 0
-  24320 sound six
-  24600 notify status playing, turn a rolling, rolls [6], selectable [], moves , seconds 0
-  24600 tap roll
-  24600 sound dice
-  24600 notify status playing, turn a rolling, rolls [6, 6], selectable [], moves , dice a 6, saving, seconds 0
-  24600 save turn a rolling rolls [6, 6] turns 19 seconds 0 finished false
-  24600 notify status playing, turn a rolling, rolls [6, 6], selectable [], moves , dice a 6, seconds 0
-  25020 sound six
-  25300 notify status playing, turn a rolling, rolls [6, 6], selectable [], moves , seconds 0
-  25300 tap roll
-  25300 sound dice
-  25300 notify status playing, turn a playing, rolls [6, 6, 4], selectable [1, 2, 3], moves a-token-0+4#3|a-token-0+6#1|a-token-0+6#2|a-token-1:exit#1|a-token-1:exit#2|a-token-2+4#3|a-token-2+6#1|a-token-2+6#2|a-token-3+4#3|a-token-3+6#1|a-token-3+6#2, dice a 4, saving, seconds 0
-  25300 save turn a playing rolls [6, 6, 4] turns 19 seconds 0 finished false
-  25300 notify status playing, turn a playing, rolls [6, 6, 4], selectable [1, 2, 3], moves a-token-0+4#3|a-token-0+6#1|a-token-0+6#2|a-token-1:exit#1|a-token-1:exit#2|a-token-2+4#3|a-token-2+6#1|a-token-2+6#2|a-token-3+4#3|a-token-3+6#1|a-token-3+6#2, dice a 4, seconds 0
-  26000 notify status playing, turn a playing, rolls [6, 6, 4], selectable [1, 2, 3], moves a-token-0+4#3|a-token-0+6#1|a-token-0+6#2|a-token-1:exit#1|a-token-1:exit#2|a-token-2+4#3|a-token-2+6#1|a-token-2+6#2|a-token-3+4#3|a-token-3+6#1|a-token-3+6#2, seconds 0
-  26000 tap a-token-2+4#3
-  26000 notify status playing, turn a playing, rolls [6, 6, 4], selectable [1, 2], moves a-token-0+6#1|a-token-0+6#2|a-token-1:exit#1|a-token-1:exit#2|a-token-2+6#1|a-token-2+6#2|a-token-3+6#1|a-token-3+6#2, saving, seconds 0
-  26000 save turn a playing rolls [6, 6, 4] turns 19 seconds 0 finished false
-  26000 notify status playing, turn a playing, rolls [6, 6, 4], selectable [1, 2], moves a-token-0+6#1|a-token-0+6#2|a-token-1:exit#1|a-token-1:exit#2|a-token-2+6#1|a-token-2+6#2|a-token-3+6#1|a-token-3+6#2, seconds 0
-  26100 tap a-token-3+6#1
-  26100 notify status playing, turn a playing, rolls [6, 6, 4], selectable [2], moves a-token-0+6#2|a-token-1:exit#2|a-token-2+6#2|a-token-3+6#2, saving, seconds 0
-  26100 save turn a playing rolls [6, 6, 4] turns 19 seconds 0 finished false
-  26100 notify status playing, turn a playing, rolls [6, 6, 4], selectable [2], moves a-token-0+6#2|a-token-1:exit#2|a-token-2+6#2|a-token-3+6#2, seconds 0
-  26200 tap a-token-0+6#2
-  26200 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
-  26200 save turn bot-1 rolling rolls [] turns 20 seconds 0 finished false
-  26200 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
-  26950 sound dice
-  26950 notify status playing, turn bot-1 playing, rolls [1], selectable [1], moves bot-1-token-0+1#1, dice bot-1 1, bot, saving, seconds 0
-  26950 save turn bot-1 playing rolls [1] turns 20 seconds 0 finished false
-  26950 notify status playing, turn bot-1 playing, rolls [1], selectable [1], moves bot-1-token-0+1#1, dice bot-1 1, bot, seconds 0
-  27650 notify status playing, turn bot-1 playing, rolls [1], selectable [1], moves bot-1-token-0+1#1, bot, seconds 0
-  27650 notify status playing, turn bot-1 playing, rolls [1], selectable [1], moves bot-1-token-0+1#1, auto bot-1-token-0+1#1, bot, seconds 0
-  27700 board plays bot-1-token-0+1#1
-  27700 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
-  27700 save turn a rolling rolls [] turns 21 seconds 0 finished false
-  27700 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
-  27800 tap roll
-  27800 sound dice
-  27800 notify status playing, turn a playing, rolls [5], selectable [1], moves a-token-0+5#1|a-token-2+5#1|a-token-3+5#1, dice a 5, saving, seconds 0
-  27800 save turn a playing rolls [5] turns 21 seconds 0 finished false
-  27800 notify status playing, turn a playing, rolls [5], selectable [1], moves a-token-0+5#1|a-token-2+5#1|a-token-3+5#1, dice a 5, seconds 0
-  28500 notify status playing, turn a playing, rolls [5], selectable [1], moves a-token-0+5#1|a-token-2+5#1|a-token-3+5#1, seconds 0
-  28500 tap a-token-2+5#1
-  28500 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
-  28500 save turn bot-1 rolling rolls [] turns 22 seconds 0 finished false
-  28500 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
-  29250 sound dice
-  29250 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1, dice bot-1 2, bot, saving, seconds 0
-  29250 save turn bot-1 playing rolls [2] turns 22 seconds 0 finished false
-  29250 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1, dice bot-1 2, bot, seconds 0
-  29950 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1, bot, seconds 0
-  29950 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1, auto bot-1-token-0+2#1, bot, seconds 0
-  30000 board plays bot-1-token-0+2#1
-  30000 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
-  30000 save turn a rolling rolls [] turns 23 seconds 0 finished false
-  30000 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
-  30100 tap roll
-  30100 sound dice
-  30100 notify status playing, turn a playing, rolls [5], selectable [1], moves a-token-0+5#1|a-token-2+5#1|a-token-3+5#1, dice a 5, saving, seconds 0
-  30100 save turn a playing rolls [5] turns 23 seconds 0 finished false
-  30100 notify status playing, turn a playing, rolls [5], selectable [1], moves a-token-0+5#1|a-token-2+5#1|a-token-3+5#1, dice a 5, seconds 0
-  30800 notify status playing, turn a playing, rolls [5], selectable [1], moves a-token-0+5#1|a-token-2+5#1|a-token-3+5#1, seconds 0
-  30800 tap a-token-2+5#1
-  30800 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
-  30800 save turn bot-1 rolling rolls [] turns 24 seconds 0 finished false
-  30800 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
-  31550 sound dice
-  31550 notify status playing, turn bot-1 playing, rolls [4], selectable [1], moves bot-1-token-0+4#1, dice bot-1 4, bot, saving, seconds 0
-  31550 save turn bot-1 playing rolls [4] turns 24 seconds 0 finished false
-  31550 notify status playing, turn bot-1 playing, rolls [4], selectable [1], moves bot-1-token-0+4#1, dice bot-1 4, bot, seconds 0
-  32250 notify status playing, turn bot-1 playing, rolls [4], selectable [1], moves bot-1-token-0+4#1, bot, seconds 0
-  32250 notify status playing, turn bot-1 playing, rolls [4], selectable [1], moves bot-1-token-0+4#1, auto bot-1-token-0+4#1, bot, seconds 0
-  32300 board plays bot-1-token-0+4#1
-  32300 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
-  32300 save turn a rolling rolls [] turns 25 seconds 0 finished false
-  32300 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
-  32400 tap roll
-  32400 sound dice
-  32400 notify status playing, turn a rolling, rolls [6], selectable [], moves , dice a 6, saving, seconds 0
-  32400 save turn a rolling rolls [6] turns 25 seconds 0 finished false
-  32400 notify status playing, turn a rolling, rolls [6], selectable [], moves , dice a 6, seconds 0
-  32820 sound six
-  33100 notify status playing, turn a rolling, rolls [6], selectable [], moves , seconds 0
-  33100 tap roll
-  33100 sound dice
-  33100 notify status playing, turn a playing, rolls [6, 3], selectable [1, 2], moves a-token-0+3#2|a-token-0+6#1|a-token-1:exit#1|a-token-2+3#2|a-token-2+6#1|a-token-3+3#2|a-token-3+6#1, dice a 3, saving, seconds 0
-  33100 save turn a playing rolls [6, 3] turns 25 seconds 0 finished false
-  33100 notify status playing, turn a playing, rolls [6, 3], selectable [1, 2], moves a-token-0+3#2|a-token-0+6#1|a-token-1:exit#1|a-token-2+3#2|a-token-2+6#1|a-token-3+3#2|a-token-3+6#1, dice a 3, seconds 0
-  33800 notify status playing, turn a playing, rolls [6, 3], selectable [1, 2], moves a-token-0+3#2|a-token-0+6#1|a-token-1:exit#1|a-token-2+3#2|a-token-2+6#1|a-token-3+3#2|a-token-3+6#1, seconds 0
-  33800 tap a-token-3+6#1
-  33800 notify status playing, turn a playing, rolls [6, 3], selectable [2], moves a-token-0+3#2|a-token-2+3#2|a-token-3+3#2, saving, seconds 0
-  33800 save turn a playing rolls [6, 3] turns 25 seconds 0 finished false
-  33800 notify status playing, turn a playing, rolls [6, 3], selectable [2], moves a-token-0+3#2|a-token-2+3#2|a-token-3+3#2, seconds 0
-  33900 tap a-token-2+3#2
-  33900 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
-  33900 save turn bot-1 rolling rolls [] turns 26 seconds 0 finished false
-  33900 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
-  34650 sound dice
-  34650 notify status playing, turn bot-1 rolling, rolls [6], selectable [], moves , dice bot-1 6, bot, saving, seconds 0
-  34650 save turn bot-1 rolling rolls [6] turns 26 seconds 0 finished false
-  34650 notify status playing, turn bot-1 rolling, rolls [6], selectable [], moves , dice bot-1 6, bot, seconds 0
-  35070 sound six
-  35350 notify status playing, turn bot-1 rolling, rolls [6], selectable [], moves , bot, seconds 0
-  36100 sound dice
-  36100 notify status playing, turn bot-1 playing, rolls [6, 4], selectable [1, 2], moves bot-1-token-0+4#2|bot-1-token-0+6#1|bot-1-token-1:exit#1|bot-1-token-2:exit#1|bot-1-token-3:exit#1, dice bot-1 4, bot, saving, seconds 0
-  36100 save turn bot-1 playing rolls [6, 4] turns 26 seconds 0 finished false
-  36100 notify status playing, turn bot-1 playing, rolls [6, 4], selectable [1, 2], moves bot-1-token-0+4#2|bot-1-token-0+6#1|bot-1-token-1:exit#1|bot-1-token-2:exit#1|bot-1-token-3:exit#1, dice bot-1 4, bot, seconds 0
-  36800 notify status playing, turn bot-1 playing, rolls [6, 4], selectable [1, 2], moves bot-1-token-0+4#2|bot-1-token-0+6#1|bot-1-token-1:exit#1|bot-1-token-2:exit#1|bot-1-token-3:exit#1, bot, seconds 0
-  37550 notify status playing, turn bot-1 playing, rolls [6, 4], selectable [1, 2], moves bot-1-token-0+4#2|bot-1-token-0+6#1|bot-1-token-1:exit#1|bot-1-token-2:exit#1|bot-1-token-3:exit#1, auto bot-1-token-1:exit#1, bot, seconds 0
-  37600 board plays bot-1-token-1:exit#1
-  37600 sound enter
-  37600 notify status playing, turn bot-1 playing, rolls [6, 4], selectable [2], moves bot-1-token-0+4#2|bot-1-token-1+4#2, bot, saving, seconds 0
-  37600 save turn bot-1 playing rolls [6, 4] turns 26 seconds 0 finished false
-  37600 notify status playing, turn bot-1 playing, rolls [6, 4], selectable [2], moves bot-1-token-0+4#2|bot-1-token-1+4#2, bot, seconds 0
-  38350 notify status playing, turn bot-1 playing, rolls [6, 4], selectable [2], moves bot-1-token-0+4#2|bot-1-token-1+4#2, auto bot-1-token-0+4#2, bot, seconds 0
-  38400 board plays bot-1-token-0+4#2
-  38400 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
-  38400 save turn a rolling rolls [] turns 27 seconds 0 finished false
-  38400 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
-  38500 tap roll
-  38500 sound dice
-  38500 notify status playing, turn a playing, rolls [3], selectable [1], moves a-token-0+3#1|a-token-2+3#1|a-token-3+3#1, dice a 3, saving, seconds 0
-  38500 save turn a playing rolls [3] turns 27 seconds 0 finished false
-  38500 notify status playing, turn a playing, rolls [3], selectable [1], moves a-token-0+3#1|a-token-2+3#1|a-token-3+3#1, dice a 3, seconds 0
-  39200 notify status playing, turn a playing, rolls [3], selectable [1], moves a-token-0+3#1|a-token-2+3#1|a-token-3+3#1, seconds 0
-  39200 tap a-token-3+3#1
-  39200 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
-  39200 save turn bot-1 rolling rolls [] turns 28 seconds 0 finished false
-  39200 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
-  39950 sound dice
-  39950 notify status playing, turn bot-1 playing, rolls [3], selectable [1], moves bot-1-token-0+3#1|bot-1-token-1+3#1, dice bot-1 3, bot, saving, seconds 0
-  39950 save turn bot-1 playing rolls [3] turns 28 seconds 0 finished false
-  39950 notify status playing, turn bot-1 playing, rolls [3], selectable [1], moves bot-1-token-0+3#1|bot-1-token-1+3#1, dice bot-1 3, bot, seconds 0
-  40650 notify status playing, turn bot-1 playing, rolls [3], selectable [1], moves bot-1-token-0+3#1|bot-1-token-1+3#1, bot, seconds 0
-  41400 notify status playing, turn bot-1 playing, rolls [3], selectable [1], moves bot-1-token-0+3#1|bot-1-token-1+3#1, auto bot-1-token-0+3#1, bot, seconds 0
-  41400 board plays bot-1-token-0+3#1
-  41400 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
-  41400 save turn a rolling rolls [] turns 29 seconds 0 finished false
-  41400 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
-  41500 tap roll
-  41500 sound dice
-  41500 notify status playing, turn a rolling, rolls [6], selectable [], moves , dice a 6, saving, seconds 0
-  41500 save turn a rolling rolls [6] turns 29 seconds 0 finished false
-  41500 notify status playing, turn a rolling, rolls [6], selectable [], moves , dice a 6, seconds 0
-  41920 sound six
-  42200 notify status playing, turn a rolling, rolls [6], selectable [], moves , seconds 0
-  42200 tap roll
-  42200 sound dice
-  42200 notify status playing, turn a rolling, rolls [6, 6], selectable [], moves , dice a 6, saving, seconds 0
-  42200 save turn a rolling rolls [6, 6] turns 29 seconds 0 finished false
-  42200 notify status playing, turn a rolling, rolls [6, 6], selectable [], moves , dice a 6, seconds 0
-  42620 sound six
-  42900 notify status playing, turn a rolling, rolls [6, 6], selectable [], moves , seconds 0
-  42900 tap roll
-  42900 sound dice
-  42900 notify status playing, turn a playing, rolls [6, 6, 3], selectable [1, 2, 3], moves a-token-0+3#3|a-token-0+6#1|a-token-0+6#2|a-token-1:exit#1|a-token-1:exit#2|a-token-2+3#3|a-token-2+6#1|a-token-2+6#2|a-token-3+3#3|a-token-3+6#1|a-token-3+6#2, dice a 3, saving, seconds 0
-  42900 save turn a playing rolls [6, 6, 3] turns 29 seconds 0 finished false
-  42900 notify status playing, turn a playing, rolls [6, 6, 3], selectable [1, 2, 3], moves a-token-0+3#3|a-token-0+6#1|a-token-0+6#2|a-token-1:exit#1|a-token-1:exit#2|a-token-2+3#3|a-token-2+6#1|a-token-2+6#2|a-token-3+3#3|a-token-3+6#1|a-token-3+6#2, dice a 3, seconds 0
-  43600 notify status playing, turn a playing, rolls [6, 6, 3], selectable [1, 2, 3], moves a-token-0+3#3|a-token-0+6#1|a-token-0+6#2|a-token-1:exit#1|a-token-1:exit#2|a-token-2+3#3|a-token-2+6#1|a-token-2+6#2|a-token-3+3#3|a-token-3+6#1|a-token-3+6#2, seconds 0
-  43600 tap a-token-0+6#1
-  43600 notify status playing, turn a playing, rolls [6, 6, 3], selectable [2, 3], moves a-token-0+3#3|a-token-0+6#2|a-token-1:exit#2|a-token-2+3#3|a-token-2+6#2|a-token-3+3#3|a-token-3+6#2, saving, seconds 0
-  43600 save turn a playing rolls [6, 6, 3] turns 29 seconds 0 finished false
-  43600 notify status playing, turn a playing, rolls [6, 6, 3], selectable [2, 3], moves a-token-0+3#3|a-token-0+6#2|a-token-1:exit#2|a-token-2+3#3|a-token-2+6#2|a-token-3+3#3|a-token-3+6#2, seconds 0
-  43700 tap a-token-0+3#3
-  43700 notify status playing, turn a playing, rolls [6, 6, 3], selectable [2], moves a-token-0+6#2|a-token-1:exit#2|a-token-2+6#2|a-token-3+6#2, saving, seconds 0
-  43700 save turn a playing rolls [6, 6, 3] turns 29 seconds 0 finished false
-  43700 notify status playing, turn a playing, rolls [6, 6, 3], selectable [2], moves a-token-0+6#2|a-token-1:exit#2|a-token-2+6#2|a-token-3+6#2, seconds 0
-  43800 tap a-token-0+6#2
-  43800 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
-  43800 save turn bot-1 rolling rolls [] turns 30 seconds 0 finished false
-  43800 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
-  44550 sound dice
-  44550 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1|bot-1-token-1+2#1, dice bot-1 2, bot, saving, seconds 0
-  44550 save turn bot-1 playing rolls [2] turns 30 seconds 0 finished false
-  44550 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1|bot-1-token-1+2#1, dice bot-1 2, bot, seconds 0
-  45250 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1|bot-1-token-1+2#1, bot, seconds 0
-  46000 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1|bot-1-token-1+2#1, auto bot-1-token-0+2#1, bot, seconds 0
-  46000 board plays bot-1-token-0+2#1
+   6900 notify status playing, turn a playing, rolls [2], selectable [1], moves a-token-0+2#1, dice a 2, saving, seconds 0
+   6900 save turn a playing rolls [2] turns 7 seconds 0 finished false
+   6900 notify status playing, turn a playing, rolls [2], selectable [1], moves a-token-0+2#1, dice a 2, seconds 0
+   7600 notify status playing, turn a playing, rolls [2], selectable [1], moves a-token-0+2#1, seconds 0
+   7600 notify status playing, turn a playing, rolls [2], selectable [1], moves a-token-0+2#1, auto a-token-0+2#1, seconds 0
+   7600 board plays a-token-0+2#1
+   7600 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
+   7600 save turn bot-1 rolling rolls [] turns 8 seconds 0 finished false
+   7600 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
+   8350 sound dice
+   8350 notify status playing, turn bot-1 rolling, rolls [6], selectable [], moves , dice bot-1 6, bot, saving, seconds 0
+   8350 save turn bot-1 rolling rolls [6] turns 8 seconds 0 finished false
+   8350 notify status playing, turn bot-1 rolling, rolls [6], selectable [], moves , dice bot-1 6, bot, seconds 0
+   8770 sound six
+   9050 notify status playing, turn bot-1 rolling, rolls [6], selectable [], moves , bot, seconds 0
+   9800 sound dice
+   9800 notify status playing, turn bot-1 playing, rolls [6, 3], selectable [1, 2], moves bot-1-token-0+3#2|bot-1-token-0+6#1|bot-1-token-1:exit#1|bot-1-token-2:exit#1|bot-1-token-3:exit#1, dice bot-1 3, bot, saving, seconds 0
+   9800 save turn bot-1 playing rolls [6, 3] turns 8 seconds 0 finished false
+   9800 notify status playing, turn bot-1 playing, rolls [6, 3], selectable [1, 2], moves bot-1-token-0+3#2|bot-1-token-0+6#1|bot-1-token-1:exit#1|bot-1-token-2:exit#1|bot-1-token-3:exit#1, dice bot-1 3, bot, seconds 0
+  10500 notify status playing, turn bot-1 playing, rolls [6, 3], selectable [1, 2], moves bot-1-token-0+3#2|bot-1-token-0+6#1|bot-1-token-1:exit#1|bot-1-token-2:exit#1|bot-1-token-3:exit#1, bot, seconds 0
+  11250 notify status playing, turn bot-1 playing, rolls [6, 3], selectable [1, 2], moves bot-1-token-0+3#2|bot-1-token-0+6#1|bot-1-token-1:exit#1|bot-1-token-2:exit#1|bot-1-token-3:exit#1, auto bot-1-token-1:exit#1, bot, seconds 0
+  11300 board plays bot-1-token-1:exit#1
+  11300 sound enter
+  11300 notify status playing, turn bot-1 playing, rolls [6, 3], selectable [2], moves bot-1-token-0+3#2|bot-1-token-1+3#2, bot, saving, seconds 0
+  11300 save turn bot-1 playing rolls [6, 3] turns 8 seconds 0 finished false
+  11300 notify status playing, turn bot-1 playing, rolls [6, 3], selectable [2], moves bot-1-token-0+3#2|bot-1-token-1+3#2, bot, seconds 0
+  12050 notify status playing, turn bot-1 playing, rolls [6, 3], selectable [2], moves bot-1-token-0+3#2|bot-1-token-1+3#2, auto bot-1-token-0+3#2, bot, seconds 0
+  12100 board plays bot-1-token-0+3#2
+  12100 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
+  12100 save turn a rolling rolls [] turns 9 seconds 0 finished false
+  12100 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
+  12200 tap roll
+  12200 sound dice
+  12200 notify status playing, turn a playing, rolls [4], selectable [1], moves a-token-0+4#1, dice a 4, saving, seconds 0
+  12200 save turn a playing rolls [4] turns 9 seconds 0 finished false
+  12200 notify status playing, turn a playing, rolls [4], selectable [1], moves a-token-0+4#1, dice a 4, seconds 0
+  12900 notify status playing, turn a playing, rolls [4], selectable [1], moves a-token-0+4#1, seconds 0
+  12900 notify status playing, turn a playing, rolls [4], selectable [1], moves a-token-0+4#1, auto a-token-0+4#1, seconds 0
+  12900 board plays a-token-0+4#1
+  12900 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
+  12900 save turn bot-1 rolling rolls [] turns 10 seconds 0 finished false
+  12900 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
+  13650 sound dice
+  13650 notify status playing, turn bot-1 playing, rolls [4], selectable [1], moves bot-1-token-0+4#1|bot-1-token-1+4#1, dice bot-1 4, bot, saving, seconds 0
+  13650 save turn bot-1 playing rolls [4] turns 10 seconds 0 finished false
+  13650 notify status playing, turn bot-1 playing, rolls [4], selectable [1], moves bot-1-token-0+4#1|bot-1-token-1+4#1, dice bot-1 4, bot, seconds 0
+  14350 notify status playing, turn bot-1 playing, rolls [4], selectable [1], moves bot-1-token-0+4#1|bot-1-token-1+4#1, bot, seconds 0
+  15100 notify status playing, turn bot-1 playing, rolls [4], selectable [1], moves bot-1-token-0+4#1|bot-1-token-1+4#1, auto bot-1-token-0+4#1, bot, seconds 0
+  15100 board plays bot-1-token-0+4#1
+  15100 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
+  15100 save turn a rolling rolls [] turns 11 seconds 0 finished false
+  15100 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
+  15200 tap roll
+  15200 sound dice
+  15200 notify status playing, turn a rolling, rolls [6], selectable [], moves , dice a 6, saving, seconds 0
+  15200 save turn a rolling rolls [6] turns 11 seconds 0 finished false
+  15200 notify status playing, turn a rolling, rolls [6], selectable [], moves , dice a 6, seconds 0
+  15620 sound six
+  15900 notify status playing, turn a rolling, rolls [6], selectable [], moves , seconds 0
+  15900 tap roll
+  15900 sound dice
+  15900 notify status playing, turn a playing, rolls [6, 5], selectable [1, 2], moves a-token-0+5#2|a-token-0+6#1|a-token-1:exit#1|a-token-2:exit#1|a-token-3:exit#1, dice a 5, saving, seconds 0
+  15900 save turn a playing rolls [6, 5] turns 11 seconds 0 finished false
+  15900 notify status playing, turn a playing, rolls [6, 5], selectable [1, 2], moves a-token-0+5#2|a-token-0+6#1|a-token-1:exit#1|a-token-2:exit#1|a-token-3:exit#1, dice a 5, seconds 0
+  16600 notify status playing, turn a playing, rolls [6, 5], selectable [1, 2], moves a-token-0+5#2|a-token-0+6#1|a-token-1:exit#1|a-token-2:exit#1|a-token-3:exit#1, seconds 0
+  16600 tap a-token-1:exit#1
+  16600 sound enter
+  16600 notify status playing, turn a playing, rolls [6, 5], selectable [2], moves a-token-0+5#2|a-token-1+5#2, saving, seconds 0
+  16600 save turn a playing rolls [6, 5] turns 11 seconds 0 finished false
+  16600 notify status playing, turn a playing, rolls [6, 5], selectable [2], moves a-token-0+5#2|a-token-1+5#2, seconds 0
+  16700 tap a-token-0+5#2
+  16700 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
+  16700 save turn bot-1 rolling rolls [] turns 12 seconds 0 finished false
+  16700 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
+  17450 sound dice
+  17450 notify status playing, turn bot-1 playing, rolls [1], selectable [1], moves bot-1-token-0+1#1|bot-1-token-1+1#1, dice bot-1 1, bot, saving, seconds 0
+  17450 save turn bot-1 playing rolls [1] turns 12 seconds 0 finished false
+  17450 notify status playing, turn bot-1 playing, rolls [1], selectable [1], moves bot-1-token-0+1#1|bot-1-token-1+1#1, dice bot-1 1, bot, seconds 0
+  18150 notify status playing, turn bot-1 playing, rolls [1], selectable [1], moves bot-1-token-0+1#1|bot-1-token-1+1#1, bot, seconds 0
+  18900 notify status playing, turn bot-1 playing, rolls [1], selectable [1], moves bot-1-token-0+1#1|bot-1-token-1+1#1, auto bot-1-token-0+1#1, bot, seconds 0
+  18900 board plays bot-1-token-0+1#1
+  18900 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
+  18900 save turn a rolling rolls [] turns 13 seconds 0 finished false
+  18900 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
+  19000 tap roll
+  19000 sound dice
+  19000 notify status playing, turn a playing, rolls [1], selectable [1], moves a-token-0+1#1|a-token-1+1#1, dice a 1, saving, seconds 0
+  19000 save turn a playing rolls [1] turns 13 seconds 0 finished false
+  19000 notify status playing, turn a playing, rolls [1], selectable [1], moves a-token-0+1#1|a-token-1+1#1, dice a 1, seconds 0
+  19700 notify status playing, turn a playing, rolls [1], selectable [1], moves a-token-0+1#1|a-token-1+1#1, seconds 0
+  19700 tap a-token-1+1#1
+  19700 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
+  19700 save turn bot-1 rolling rolls [] turns 14 seconds 0 finished false
+  19700 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
+  20450 sound dice
+  20450 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1|bot-1-token-1+2#1, dice bot-1 2, bot, saving, seconds 0
+  20450 save turn bot-1 playing rolls [2] turns 14 seconds 0 finished false
+  20450 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1|bot-1-token-1+2#1, dice bot-1 2, bot, seconds 0
+  21150 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1|bot-1-token-1+2#1, bot, seconds 0
+  21900 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1|bot-1-token-1+2#1, auto bot-1-token-0+2#1, bot, seconds 0
+  21900 board plays bot-1-token-0+2#1
+  21900 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
+  21900 save turn a rolling rolls [] turns 15 seconds 0 finished false
+  21900 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
+  22000 tap roll
+  22000 sound dice
+  22000 notify status playing, turn a playing, rolls [2], selectable [1], moves a-token-0+2#1|a-token-1+2#1, dice a 2, saving, seconds 0
+  22000 save turn a playing rolls [2] turns 15 seconds 0 finished false
+  22000 notify status playing, turn a playing, rolls [2], selectable [1], moves a-token-0+2#1|a-token-1+2#1, dice a 2, seconds 0
+  22700 notify status playing, turn a playing, rolls [2], selectable [1], moves a-token-0+2#1|a-token-1+2#1, seconds 0
+  22700 tap a-token-1+2#1
+  22700 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
+  22700 save turn bot-1 rolling rolls [] turns 16 seconds 0 finished false
+  22700 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
+  23450 sound dice
+  23450 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1|bot-1-token-1+2#1, dice bot-1 2, bot, saving, seconds 0
+  23450 save turn bot-1 playing rolls [2] turns 16 seconds 0 finished false
+  23450 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1|bot-1-token-1+2#1, dice bot-1 2, bot, seconds 0
+  24150 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1|bot-1-token-1+2#1, bot, seconds 0
+  24900 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1|bot-1-token-1+2#1, auto bot-1-token-0+2#1, bot, seconds 0
+  24900 board plays bot-1-token-0+2#1
+  24900 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
+  24900 save turn a rolling rolls [] turns 17 seconds 0 finished false
+  24900 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
+  25000 tap roll
+  25000 sound dice
+  25000 notify status playing, turn a playing, rolls [5], selectable [1], moves a-token-0+5#1|a-token-1+5#1, dice a 5, saving, seconds 0
+  25000 save turn a playing rolls [5] turns 17 seconds 0 finished false
+  25000 notify status playing, turn a playing, rolls [5], selectable [1], moves a-token-0+5#1|a-token-1+5#1, dice a 5, seconds 0
+  25700 notify status playing, turn a playing, rolls [5], selectable [1], moves a-token-0+5#1|a-token-1+5#1, seconds 0
+  25700 tap a-token-0+5#1
+  25700 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
+  25700 save turn bot-1 rolling rolls [] turns 18 seconds 0 finished false
+  25700 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
+  26450 sound dice
+  26450 notify status playing, turn bot-1 playing, rolls [1], selectable [1], moves bot-1-token-0+1#1|bot-1-token-1+1#1, dice bot-1 1, bot, saving, seconds 0
+  26450 save turn bot-1 playing rolls [1] turns 18 seconds 0 finished false
+  26450 notify status playing, turn bot-1 playing, rolls [1], selectable [1], moves bot-1-token-0+1#1|bot-1-token-1+1#1, dice bot-1 1, bot, seconds 0
+  27150 notify status playing, turn bot-1 playing, rolls [1], selectable [1], moves bot-1-token-0+1#1|bot-1-token-1+1#1, bot, seconds 0
+  27900 notify status playing, turn bot-1 playing, rolls [1], selectable [1], moves bot-1-token-0+1#1|bot-1-token-1+1#1, auto bot-1-token-0+1#1, bot, seconds 0
+  27900 board plays bot-1-token-0+1#1
+  27900 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
+  27900 save turn a rolling rolls [] turns 19 seconds 0 finished false
+  27900 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
+  28000 tap roll
+  28000 sound dice
+  28000 notify status playing, turn a playing, rolls [2], selectable [1], moves a-token-0+2#1|a-token-1+2#1, dice a 2, saving, seconds 0
+  28000 save turn a playing rolls [2] turns 19 seconds 0 finished false
+  28000 notify status playing, turn a playing, rolls [2], selectable [1], moves a-token-0+2#1|a-token-1+2#1, dice a 2, seconds 0
+  28700 notify status playing, turn a playing, rolls [2], selectable [1], moves a-token-0+2#1|a-token-1+2#1, seconds 0
+  28700 tap a-token-1+2#1
+  28700 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
+  28700 save turn bot-1 rolling rolls [] turns 20 seconds 0 finished false
+  28700 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
+  29450 sound dice
+  29450 notify status playing, turn bot-1 playing, rolls [3], selectable [1], moves bot-1-token-0+3#1|bot-1-token-1+3#1, dice bot-1 3, bot, saving, seconds 0
+  29450 save turn bot-1 playing rolls [3] turns 20 seconds 0 finished false
+  29450 notify status playing, turn bot-1 playing, rolls [3], selectable [1], moves bot-1-token-0+3#1|bot-1-token-1+3#1, dice bot-1 3, bot, seconds 0
+  30150 notify status playing, turn bot-1 playing, rolls [3], selectable [1], moves bot-1-token-0+3#1|bot-1-token-1+3#1, bot, seconds 0
+  30900 notify status playing, turn bot-1 playing, rolls [3], selectable [1], moves bot-1-token-0+3#1|bot-1-token-1+3#1, auto bot-1-token-0+3#1, bot, seconds 0
+  30900 board plays bot-1-token-0+3#1
+  30900 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
+  30900 save turn a rolling rolls [] turns 21 seconds 0 finished false
+  30900 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
+  31000 tap roll
+  31000 sound dice
+  31000 notify status playing, turn a playing, rolls [4], selectable [1], moves a-token-0+4#1|a-token-1+4#1, dice a 4, saving, seconds 0
+  31000 save turn a playing rolls [4] turns 21 seconds 0 finished false
+  31000 notify status playing, turn a playing, rolls [4], selectable [1], moves a-token-0+4#1|a-token-1+4#1, dice a 4, seconds 0
+  31700 notify status playing, turn a playing, rolls [4], selectable [1], moves a-token-0+4#1|a-token-1+4#1, seconds 0
+  31700 tap a-token-1+4#1
+  31700 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
+  31700 save turn bot-1 rolling rolls [] turns 22 seconds 0 finished false
+  31700 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
+  32450 sound dice
+  32450 notify status playing, turn bot-1 playing, rolls [3], selectable [1], moves bot-1-token-0+3#1|bot-1-token-1+3#1, dice bot-1 3, bot, saving, seconds 0
+  32450 save turn bot-1 playing rolls [3] turns 22 seconds 0 finished false
+  32450 notify status playing, turn bot-1 playing, rolls [3], selectable [1], moves bot-1-token-0+3#1|bot-1-token-1+3#1, dice bot-1 3, bot, seconds 0
+  33150 notify status playing, turn bot-1 playing, rolls [3], selectable [1], moves bot-1-token-0+3#1|bot-1-token-1+3#1, bot, seconds 0
+  33900 notify status playing, turn bot-1 playing, rolls [3], selectable [1], moves bot-1-token-0+3#1|bot-1-token-1+3#1, auto bot-1-token-0+3#1, bot, seconds 0
+  33900 board plays bot-1-token-0+3#1
+  33900 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
+  33900 save turn a rolling rolls [] turns 23 seconds 0 finished false
+  33900 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
+  34000 tap roll
+  34000 sound dice
+  34000 notify status playing, turn a playing, rolls [4], selectable [1], moves a-token-0+4#1|a-token-1+4#1, dice a 4, saving, seconds 0
+  34000 save turn a playing rolls [4] turns 23 seconds 0 finished false
+  34000 notify status playing, turn a playing, rolls [4], selectable [1], moves a-token-0+4#1|a-token-1+4#1, dice a 4, seconds 0
+  34700 notify status playing, turn a playing, rolls [4], selectable [1], moves a-token-0+4#1|a-token-1+4#1, seconds 0
+  34700 tap a-token-1+4#1
+  34700 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
+  34700 save turn bot-1 rolling rolls [] turns 24 seconds 0 finished false
+  34700 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
+  35450 sound dice
+  35450 notify status playing, turn bot-1 playing, rolls [3], selectable [1], moves bot-1-token-0+3#1|bot-1-token-1+3#1, dice bot-1 3, bot, saving, seconds 0
+  35450 save turn bot-1 playing rolls [3] turns 24 seconds 0 finished false
+  35450 notify status playing, turn bot-1 playing, rolls [3], selectable [1], moves bot-1-token-0+3#1|bot-1-token-1+3#1, dice bot-1 3, bot, seconds 0
+  36150 notify status playing, turn bot-1 playing, rolls [3], selectable [1], moves bot-1-token-0+3#1|bot-1-token-1+3#1, bot, seconds 0
+  36900 notify status playing, turn bot-1 playing, rolls [3], selectable [1], moves bot-1-token-0+3#1|bot-1-token-1+3#1, auto bot-1-token-0+3#1, bot, seconds 0
+  36900 board plays bot-1-token-0+3#1
+  36900 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
+  36900 save turn a rolling rolls [] turns 25 seconds 0 finished false
+  36900 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
+  37000 tap roll
+  37000 sound dice
+  37000 notify status playing, turn a rolling, rolls [6], selectable [], moves , dice a 6, saving, seconds 0
+  37000 save turn a rolling rolls [6] turns 25 seconds 0 finished false
+  37000 notify status playing, turn a rolling, rolls [6], selectable [], moves , dice a 6, seconds 0
+  37420 sound six
+  37700 notify status playing, turn a rolling, rolls [6], selectable [], moves , seconds 0
+  37700 tap roll
+  37700 sound dice
+  37700 notify status playing, turn a playing, rolls [6, 5], selectable [1, 2], moves a-token-0+5#2|a-token-0+6#1|a-token-1+5#2|a-token-1+6#1|a-token-2:exit#1|a-token-3:exit#1, dice a 5, saving, seconds 0
+  37700 save turn a playing rolls [6, 5] turns 25 seconds 0 finished false
+  37700 notify status playing, turn a playing, rolls [6, 5], selectable [1, 2], moves a-token-0+5#2|a-token-0+6#1|a-token-1+5#2|a-token-1+6#1|a-token-2:exit#1|a-token-3:exit#1, dice a 5, seconds 0
+  38400 notify status playing, turn a playing, rolls [6, 5], selectable [1, 2], moves a-token-0+5#2|a-token-0+6#1|a-token-1+5#2|a-token-1+6#1|a-token-2:exit#1|a-token-3:exit#1, seconds 0
+  38400 tap a-token-1+6#1
+  38400 notify status playing, turn a playing, rolls [6, 5], selectable [2], moves a-token-0+5#2|a-token-1+5#2, saving, seconds 0
+  38400 save turn a playing rolls [6, 5] turns 25 seconds 0 finished false
+  38400 notify status playing, turn a playing, rolls [6, 5], selectable [2], moves a-token-0+5#2|a-token-1+5#2, seconds 0
+  38500 tap a-token-0+5#2
+  38500 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
+  38500 save turn bot-1 rolling rolls [] turns 26 seconds 0 finished false
+  38500 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
+  39250 sound dice
+  39250 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1|bot-1-token-1+2#1, dice bot-1 2, bot, saving, seconds 0
+  39250 save turn bot-1 playing rolls [2] turns 26 seconds 0 finished false
+  39250 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1|bot-1-token-1+2#1, dice bot-1 2, bot, seconds 0
+  39950 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1|bot-1-token-1+2#1, bot, seconds 0
+  40700 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1|bot-1-token-1+2#1, auto bot-1-token-0+2#1, bot, seconds 0
+  40700 board plays bot-1-token-0+2#1
+  40700 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
+  40700 save turn a rolling rolls [] turns 27 seconds 0 finished false
+  40700 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
+  40800 tap roll
+  40800 sound dice
+  40800 notify status playing, turn a playing, rolls [2], selectable [1], moves a-token-0+2#1|a-token-1+2#1, dice a 2, saving, seconds 0
+  40800 save turn a playing rolls [2] turns 27 seconds 0 finished false
+  40800 notify status playing, turn a playing, rolls [2], selectable [1], moves a-token-0+2#1|a-token-1+2#1, dice a 2, seconds 0
+  41500 notify status playing, turn a playing, rolls [2], selectable [1], moves a-token-0+2#1|a-token-1+2#1, seconds 0
+  41500 tap a-token-1+2#1
+  41500 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
+  41500 save turn bot-1 rolling rolls [] turns 28 seconds 0 finished false
+  41500 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
+  42250 sound dice
+  42250 notify status playing, turn bot-1 rolling, rolls [6], selectable [], moves , dice bot-1 6, bot, saving, seconds 0
+  42250 save turn bot-1 rolling rolls [6] turns 28 seconds 0 finished false
+  42250 notify status playing, turn bot-1 rolling, rolls [6], selectable [], moves , dice bot-1 6, bot, seconds 0
+  42670 sound six
+  42950 notify status playing, turn bot-1 rolling, rolls [6], selectable [], moves , bot, seconds 0
+  43700 sound dice
+  43700 notify status playing, turn bot-1 playing, rolls [6, 5], selectable [1, 2], moves bot-1-token-0+5#2|bot-1-token-0+6#1|bot-1-token-1+5#2|bot-1-token-1+6#1|bot-1-token-2:exit#1|bot-1-token-3:exit#1, dice bot-1 5, bot, saving, seconds 0
+  43700 save turn bot-1 playing rolls [6, 5] turns 28 seconds 0 finished false
+  43700 notify status playing, turn bot-1 playing, rolls [6, 5], selectable [1, 2], moves bot-1-token-0+5#2|bot-1-token-0+6#1|bot-1-token-1+5#2|bot-1-token-1+6#1|bot-1-token-2:exit#1|bot-1-token-3:exit#1, dice bot-1 5, bot, seconds 0
+  44400 notify status playing, turn bot-1 playing, rolls [6, 5], selectable [1, 2], moves bot-1-token-0+5#2|bot-1-token-0+6#1|bot-1-token-1+5#2|bot-1-token-1+6#1|bot-1-token-2:exit#1|bot-1-token-3:exit#1, bot, seconds 0
+  45150 notify status playing, turn bot-1 playing, rolls [6, 5], selectable [1, 2], moves bot-1-token-0+5#2|bot-1-token-0+6#1|bot-1-token-1+5#2|bot-1-token-1+6#1|bot-1-token-2:exit#1|bot-1-token-3:exit#1, auto bot-1-token-2:exit#1, bot, seconds 0
+  45200 board plays bot-1-token-2:exit#1
+  45200 sound enter
+  45200 notify status playing, turn bot-1 playing, rolls [6, 5], selectable [2], moves bot-1-token-0+5#2|bot-1-token-1+5#2|bot-1-token-2+5#2, bot, saving, seconds 0
+  45200 save turn bot-1 playing rolls [6, 5] turns 28 seconds 0 finished false
+  45200 notify status playing, turn bot-1 playing, rolls [6, 5], selectable [2], moves bot-1-token-0+5#2|bot-1-token-1+5#2|bot-1-token-2+5#2, bot, seconds 0
+  45950 notify status playing, turn bot-1 playing, rolls [6, 5], selectable [2], moves bot-1-token-0+5#2|bot-1-token-1+5#2|bot-1-token-2+5#2, auto bot-1-token-0+5#2, bot, seconds 0
+  46000 board plays bot-1-token-0+5#2
   46000 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
-  46000 save turn a rolling rolls [] turns 31 seconds 0 finished false
+  46000 save turn a rolling rolls [] turns 29 seconds 0 finished false
   46000 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
   46100 tap roll
   46100 sound dice
-  46100 notify status playing, turn a rolling, rolls [6], selectable [], moves , dice a 6, saving, seconds 0
-  46100 save turn a rolling rolls [6] turns 31 seconds 0 finished false
-  46100 notify status playing, turn a rolling, rolls [6], selectable [], moves , dice a 6, seconds 0
-  46520 sound six
-  46800 notify status playing, turn a rolling, rolls [6], selectable [], moves , seconds 0
-  46800 tap roll
-  46800 sound dice
-  46800 notify status playing, turn a playing, rolls [6, 4], selectable [1, 2], moves a-token-0+4#2|a-token-0+6#1|a-token-1:exit#1|a-token-2+4#2|a-token-2+6#1|a-token-3+4#2|a-token-3+6#1, dice a 4, saving, seconds 0
-  46800 save turn a playing rolls [6, 4] turns 31 seconds 0 finished false
-  46800 notify status playing, turn a playing, rolls [6, 4], selectable [1, 2], moves a-token-0+4#2|a-token-0+6#1|a-token-1:exit#1|a-token-2+4#2|a-token-2+6#1|a-token-3+4#2|a-token-3+6#1, dice a 4, seconds 0
-  47500 notify status playing, turn a playing, rolls [6, 4], selectable [1, 2], moves a-token-0+4#2|a-token-0+6#1|a-token-1:exit#1|a-token-2+4#2|a-token-2+6#1|a-token-3+4#2|a-token-3+6#1, seconds 0
-  47500 tap a-token-2+6#1
-  47500 notify status playing, turn a playing, rolls [6, 4], selectable [2], moves a-token-0+4#2|a-token-2+4#2|a-token-3+4#2, saving, seconds 0
-  47500 save turn a playing rolls [6, 4] turns 31 seconds 0 finished false
-  47500 notify status playing, turn a playing, rolls [6, 4], selectable [2], moves a-token-0+4#2|a-token-2+4#2|a-token-3+4#2, seconds 0
-  47600 tap a-token-0+4#2
-  47600 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
-  47600 save turn bot-1 rolling rolls [] turns 32 seconds 0 finished false
-  47600 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
-  48350 sound dice
-  48350 notify status playing, turn bot-1 playing, rolls [1], selectable [1], moves bot-1-token-0+1#1|bot-1-token-1+1#1, dice bot-1 1, bot, saving, seconds 0
-  48350 save turn bot-1 playing rolls [1] turns 32 seconds 0 finished false
-  48350 notify status playing, turn bot-1 playing, rolls [1], selectable [1], moves bot-1-token-0+1#1|bot-1-token-1+1#1, dice bot-1 1, bot, seconds 0
-  49050 notify status playing, turn bot-1 playing, rolls [1], selectable [1], moves bot-1-token-0+1#1|bot-1-token-1+1#1, bot, seconds 0
-  49800 notify status playing, turn bot-1 playing, rolls [1], selectable [1], moves bot-1-token-0+1#1|bot-1-token-1+1#1, auto bot-1-token-0+1#1, bot, seconds 0
-  49800 board plays bot-1-token-0+1#1
-  49800 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
-  49800 save turn a rolling rolls [] turns 33 seconds 0 finished false
-  49800 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
-  49900 tap roll
-  49900 sound dice
-  49900 notify status playing, turn a playing, rolls [2], selectable [1], moves a-token-0+2#1|a-token-2+2#1|a-token-3+2#1, dice a 2, saving, seconds 0
-  49900 save turn a playing rolls [2] turns 33 seconds 0 finished false
-  49900 notify status playing, turn a playing, rolls [2], selectable [1], moves a-token-0+2#1|a-token-2+2#1|a-token-3+2#1, dice a 2, seconds 0
-  50600 notify status playing, turn a playing, rolls [2], selectable [1], moves a-token-0+2#1|a-token-2+2#1|a-token-3+2#1, seconds 0
-  50600 tap a-token-0+2#1
-  50600 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
-  50600 save turn bot-1 rolling rolls [] turns 34 seconds 0 finished false
-  50600 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
-  51350 sound dice
-  51350 notify status playing, turn bot-1 playing, rolls [4], selectable [1], moves bot-1-token-0+4#1|bot-1-token-1+4#1, dice bot-1 4, bot, saving, seconds 0
-  51350 save turn bot-1 playing rolls [4] turns 34 seconds 0 finished false
-  51350 notify status playing, turn bot-1 playing, rolls [4], selectable [1], moves bot-1-token-0+4#1|bot-1-token-1+4#1, dice bot-1 4, bot, seconds 0
-  52050 notify status playing, turn bot-1 playing, rolls [4], selectable [1], moves bot-1-token-0+4#1|bot-1-token-1+4#1, bot, seconds 0
-  52800 notify status playing, turn bot-1 playing, rolls [4], selectable [1], moves bot-1-token-0+4#1|bot-1-token-1+4#1, auto bot-1-token-1+4#1, bot, seconds 0
-  52800 board plays bot-1-token-1+4#1
-  52800 sound capture
-  52800 haptic light
-  52800 notify status playing, turn bot-1 rolling, rolls [4], selectable [], moves , bot, saving, seconds 0
-  52800 save turn bot-1 rolling rolls [4] turns 34 seconds 0 finished false
-  52800 notify status playing, turn bot-1 rolling, rolls [4], selectable [], moves , bot, seconds 0
-  53550 sound dice
-  53550 notify status playing, turn bot-1 playing, rolls [4, 1], selectable [2], moves bot-1-token-0+1#2|bot-1-token-1+1#2, dice bot-1 1, bot, saving, seconds 0
-  53550 save turn bot-1 playing rolls [4, 1] turns 34 seconds 0 finished false
-  53550 notify status playing, turn bot-1 playing, rolls [4, 1], selectable [2], moves bot-1-token-0+1#2|bot-1-token-1+1#2, dice bot-1 1, bot, seconds 0
-  54250 notify status playing, turn bot-1 playing, rolls [4, 1], selectable [2], moves bot-1-token-0+1#2|bot-1-token-1+1#2, bot, seconds 0
-  55000 notify status playing, turn bot-1 playing, rolls [4, 1], selectable [2], moves bot-1-token-0+1#2|bot-1-token-1+1#2, auto bot-1-token-0+1#2, bot, seconds 0
-  55000 board plays bot-1-token-0+1#2
-  55000 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
-  55000 save turn a rolling rolls [] turns 35 seconds 0 finished false
-  55000 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
-  55100 tap roll
-  55100 sound dice
-  55100 notify status playing, turn a rolling, rolls [6], selectable [], moves , dice a 6, saving, seconds 0
-  55100 save turn a rolling rolls [6] turns 35 seconds 0 finished false
-  55100 notify status playing, turn a rolling, rolls [6], selectable [], moves , dice a 6, seconds 0
-  55520 sound six
-  55800 notify status playing, turn a rolling, rolls [6], selectable [], moves , seconds 0
-  55800 tap roll
-  55800 sound dice
-  55800 notify status playing, turn a playing, rolls [6, 3], selectable [1, 2], moves a-token-0+3#2|a-token-0+6#1|a-token-1:exit#1|a-token-2:exit#1|a-token-3+3#2|a-token-3+6#1, dice a 3, saving, seconds 0
-  55800 save turn a playing rolls [6, 3] turns 35 seconds 0 finished false
-  55800 notify status playing, turn a playing, rolls [6, 3], selectable [1, 2], moves a-token-0+3#2|a-token-0+6#1|a-token-1:exit#1|a-token-2:exit#1|a-token-3+3#2|a-token-3+6#1, dice a 3, seconds 0
-  56500 notify status playing, turn a playing, rolls [6, 3], selectable [1, 2], moves a-token-0+3#2|a-token-0+6#1|a-token-1:exit#1|a-token-2:exit#1|a-token-3+3#2|a-token-3+6#1, seconds 0
-  56500 tap a-token-3+6#1
-  56500 notify status playing, turn a playing, rolls [6, 3], selectable [2], moves a-token-0+3#2|a-token-3+3#2, saving, seconds 0
-  56500 save turn a playing rolls [6, 3] turns 35 seconds 0 finished false
-  56500 notify status playing, turn a playing, rolls [6, 3], selectable [2], moves a-token-0+3#2|a-token-3+3#2, seconds 0
-  56600 tap a-token-0+3#2
-  56600 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
-  56600 save turn bot-1 rolling rolls [] turns 36 seconds 0 finished false
-  56600 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
-  57350 sound dice
-  57350 notify status playing, turn bot-1 rolling, rolls [6], selectable [], moves , dice bot-1 6, bot, saving, seconds 0
-  57350 save turn bot-1 rolling rolls [6] turns 36 seconds 0 finished false
-  57350 notify status playing, turn bot-1 rolling, rolls [6], selectable [], moves , dice bot-1 6, bot, seconds 0
-  57770 sound six
-  58050 notify status playing, turn bot-1 rolling, rolls [6], selectable [], moves , bot, seconds 0
-  58800 sound dice
-  58800 notify status playing, turn bot-1 rolling, rolls [6, 6], selectable [], moves , dice bot-1 6, bot, saving, seconds 0
-  58800 save turn bot-1 rolling rolls [6, 6] turns 36 seconds 0 finished false
-  58800 notify status playing, turn bot-1 rolling, rolls [6, 6], selectable [], moves , dice bot-1 6, bot, seconds 0
-  59220 sound six
-  59500 notify status playing, turn bot-1 rolling, rolls [6, 6], selectable [], moves , bot, seconds 0
-  60250 sound dice
-  60250 notify status playing, turn bot-1 playing, rolls [6, 6, 5], selectable [1, 2, 3], moves bot-1-token-0+5#3|bot-1-token-0+6#1|bot-1-token-0+6#2|bot-1-token-1+5#3|bot-1-token-1+6#1|bot-1-token-1+6#2|bot-1-token-2:exit#1|bot-1-token-2:exit#2|bot-1-token-3:exit#1|bot-1-token-3:exit#2, dice bot-1 5, bot, saving, seconds 0
-  60250 save turn bot-1 playing rolls [6, 6, 5] turns 36 seconds 0 finished false
-  60250 notify status playing, turn bot-1 playing, rolls [6, 6, 5], selectable [1, 2, 3], moves bot-1-token-0+5#3|bot-1-token-0+6#1|bot-1-token-0+6#2|bot-1-token-1+5#3|bot-1-token-1+6#1|bot-1-token-1+6#2|bot-1-token-2:exit#1|bot-1-token-2:exit#2|bot-1-token-3:exit#1|bot-1-token-3:exit#2, dice bot-1 5, bot, seconds 0
-  60950 notify status playing, turn bot-1 playing, rolls [6, 6, 5], selectable [1, 2, 3], moves bot-1-token-0+5#3|bot-1-token-0+6#1|bot-1-token-0+6#2|bot-1-token-1+5#3|bot-1-token-1+6#1|bot-1-token-1+6#2|bot-1-token-2:exit#1|bot-1-token-2:exit#2|bot-1-token-3:exit#1|bot-1-token-3:exit#2, bot, seconds 0
-  61700 notify status playing, turn bot-1 playing, rolls [6, 6, 5], selectable [1, 2, 3], moves bot-1-token-0+5#3|bot-1-token-0+6#1|bot-1-token-0+6#2|bot-1-token-1+5#3|bot-1-token-1+6#1|bot-1-token-1+6#2|bot-1-token-2:exit#1|bot-1-token-2:exit#2|bot-1-token-3:exit#1|bot-1-token-3:exit#2, auto bot-1-token-0+6#1, bot, seconds 0
-  61700 board plays bot-1-token-0+6#1
-  61700 notify status playing, turn bot-1 playing, rolls [6, 6, 5], selectable [2, 3], moves bot-1-token-0+5#3|bot-1-token-0+6#2|bot-1-token-1+5#3|bot-1-token-1+6#2|bot-1-token-2:exit#2|bot-1-token-3:exit#2, bot, saving, seconds 0
-  61700 save turn bot-1 playing rolls [6, 6, 5] turns 36 seconds 0 finished false
-  61700 notify status playing, turn bot-1 playing, rolls [6, 6, 5], selectable [2, 3], moves bot-1-token-0+5#3|bot-1-token-0+6#2|bot-1-token-1+5#3|bot-1-token-1+6#2|bot-1-token-2:exit#2|bot-1-token-3:exit#2, bot, seconds 0
-  62450 notify status playing, turn bot-1 playing, rolls [6, 6, 5], selectable [2, 3], moves bot-1-token-0+5#3|bot-1-token-0+6#2|bot-1-token-1+5#3|bot-1-token-1+6#2|bot-1-token-2:exit#2|bot-1-token-3:exit#2, auto bot-1-token-0+6#2, bot, seconds 0
-  62500 board plays bot-1-token-0+6#2
-  62500 sound win
-  62500 haptic medium
-  62500 notify status playing, turn bot-1 completed, rolls [6, 6, 5], selectable [], moves , seconds 0, game-finished
-  62500 notify status playing, turn bot-1 completed, rolls [6, 6, 5], selectable [], moves , loading, seconds 0, game-finished
-  62500 notify status finished, turn bot-1 completed, rolls [6, 6, 5], selectable [], moves , seconds 0, game-finished, finished 2
-  62600 end: status finished, turn bot-1 completed, rolls [6, 6, 5], selectable [], moves , seconds 0, game-finished, finished 2
-  62600 pending timers after dispose: 0
+  46100 notify status playing, turn a playing, rolls [1], selectable [1], moves a-token-0+1#1|a-token-1+1#1, dice a 1, saving, seconds 0
+  46100 save turn a playing rolls [1] turns 29 seconds 0 finished false
+  46100 notify status playing, turn a playing, rolls [1], selectable [1], moves a-token-0+1#1|a-token-1+1#1, dice a 1, seconds 0
+  46800 notify status playing, turn a playing, rolls [1], selectable [1], moves a-token-0+1#1|a-token-1+1#1, seconds 0
+  46800 tap a-token-1+1#1
+  46800 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
+  46800 save turn bot-1 rolling rolls [] turns 30 seconds 0 finished false
+  46800 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
+  47550 sound dice
+  47550 notify status playing, turn bot-1 rolling, rolls [6], selectable [], moves , dice bot-1 6, bot, saving, seconds 0
+  47550 save turn bot-1 rolling rolls [6] turns 30 seconds 0 finished false
+  47550 notify status playing, turn bot-1 rolling, rolls [6], selectable [], moves , dice bot-1 6, bot, seconds 0
+  47970 sound six
+  48250 notify status playing, turn bot-1 rolling, rolls [6], selectable [], moves , bot, seconds 0
+  49000 sound dice
+  49000 notify status playing, turn bot-1 playing, rolls [6, 3], selectable [1, 2], moves bot-1-token-0+3#2|bot-1-token-0+6#1|bot-1-token-1+3#2|bot-1-token-1+6#1|bot-1-token-2+3#2|bot-1-token-2+6#1|bot-1-token-3:exit#1, dice bot-1 3, bot, saving, seconds 0
+  49000 save turn bot-1 playing rolls [6, 3] turns 30 seconds 0 finished false
+  49000 notify status playing, turn bot-1 playing, rolls [6, 3], selectable [1, 2], moves bot-1-token-0+3#2|bot-1-token-0+6#1|bot-1-token-1+3#2|bot-1-token-1+6#1|bot-1-token-2+3#2|bot-1-token-2+6#1|bot-1-token-3:exit#1, dice bot-1 3, bot, seconds 0
+  49700 notify status playing, turn bot-1 playing, rolls [6, 3], selectable [1, 2], moves bot-1-token-0+3#2|bot-1-token-0+6#1|bot-1-token-1+3#2|bot-1-token-1+6#1|bot-1-token-2+3#2|bot-1-token-2+6#1|bot-1-token-3:exit#1, bot, seconds 0
+  50450 notify status playing, turn bot-1 playing, rolls [6, 3], selectable [1, 2], moves bot-1-token-0+3#2|bot-1-token-0+6#1|bot-1-token-1+3#2|bot-1-token-1+6#1|bot-1-token-2+3#2|bot-1-token-2+6#1|bot-1-token-3:exit#1, auto bot-1-token-3:exit#1, bot, seconds 0
+  50500 board plays bot-1-token-3:exit#1
+  50500 sound enter
+  50500 notify status playing, turn bot-1 playing, rolls [6, 3], selectable [2], moves bot-1-token-0+3#2|bot-1-token-1+3#2|bot-1-token-2+3#2|bot-1-token-3+3#2, bot, saving, seconds 0
+  50500 save turn bot-1 playing rolls [6, 3] turns 30 seconds 0 finished false
+  50500 notify status playing, turn bot-1 playing, rolls [6, 3], selectable [2], moves bot-1-token-0+3#2|bot-1-token-1+3#2|bot-1-token-2+3#2|bot-1-token-3+3#2, bot, seconds 0
+  51250 notify status playing, turn bot-1 playing, rolls [6, 3], selectable [2], moves bot-1-token-0+3#2|bot-1-token-1+3#2|bot-1-token-2+3#2|bot-1-token-3+3#2, auto bot-1-token-0+3#2, bot, seconds 0
+  51300 board plays bot-1-token-0+3#2
+  51300 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
+  51300 save turn a rolling rolls [] turns 31 seconds 0 finished false
+  51300 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
+  51400 tap roll
+  51400 sound dice
+  51400 notify status playing, turn a playing, rolls [3], selectable [1], moves a-token-0+3#1|a-token-1+3#1, dice a 3, saving, seconds 0
+  51400 save turn a playing rolls [3] turns 31 seconds 0 finished false
+  51400 notify status playing, turn a playing, rolls [3], selectable [1], moves a-token-0+3#1|a-token-1+3#1, dice a 3, seconds 0
+  52100 notify status playing, turn a playing, rolls [3], selectable [1], moves a-token-0+3#1|a-token-1+3#1, seconds 0
+  52100 tap a-token-0+3#1
+  52100 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
+  52100 save turn bot-1 rolling rolls [] turns 32 seconds 0 finished false
+  52100 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
+  52850 sound dice
+  52850 notify status playing, turn bot-1 rolling, rolls [6], selectable [], moves , dice bot-1 6, bot, saving, seconds 0
+  52850 save turn bot-1 rolling rolls [6] turns 32 seconds 0 finished false
+  52850 notify status playing, turn bot-1 rolling, rolls [6], selectable [], moves , dice bot-1 6, bot, seconds 0
+  53270 sound six
+  53550 notify status playing, turn bot-1 rolling, rolls [6], selectable [], moves , bot, seconds 0
+  54300 sound dice
+  54300 notify status playing, turn bot-1 playing, rolls [6, 4], selectable [1, 2], moves bot-1-token-0+4#2|bot-1-token-0+6#1|bot-1-token-1+4#2|bot-1-token-1+6#1|bot-1-token-2+4#2|bot-1-token-2+6#1|bot-1-token-3+4#2|bot-1-token-3+6#1, dice bot-1 4, bot, saving, seconds 0
+  54300 save turn bot-1 playing rolls [6, 4] turns 32 seconds 0 finished false
+  54300 notify status playing, turn bot-1 playing, rolls [6, 4], selectable [1, 2], moves bot-1-token-0+4#2|bot-1-token-0+6#1|bot-1-token-1+4#2|bot-1-token-1+6#1|bot-1-token-2+4#2|bot-1-token-2+6#1|bot-1-token-3+4#2|bot-1-token-3+6#1, dice bot-1 4, bot, seconds 0
+  55000 notify status playing, turn bot-1 playing, rolls [6, 4], selectable [1, 2], moves bot-1-token-0+4#2|bot-1-token-0+6#1|bot-1-token-1+4#2|bot-1-token-1+6#1|bot-1-token-2+4#2|bot-1-token-2+6#1|bot-1-token-3+4#2|bot-1-token-3+6#1, bot, seconds 0
+  55750 notify status playing, turn bot-1 playing, rolls [6, 4], selectable [1, 2], moves bot-1-token-0+4#2|bot-1-token-0+6#1|bot-1-token-1+4#2|bot-1-token-1+6#1|bot-1-token-2+4#2|bot-1-token-2+6#1|bot-1-token-3+4#2|bot-1-token-3+6#1, auto bot-1-token-1+6#1, bot, seconds 0
+  55800 board plays bot-1-token-1+6#1
+  55800 notify status playing, turn bot-1 playing, rolls [6, 4], selectable [2], moves bot-1-token-0+4#2|bot-1-token-1+4#2|bot-1-token-2+4#2|bot-1-token-3+4#2, bot, saving, seconds 0
+  55800 save turn bot-1 playing rolls [6, 4] turns 32 seconds 0 finished false
+  55800 notify status playing, turn bot-1 playing, rolls [6, 4], selectable [2], moves bot-1-token-0+4#2|bot-1-token-1+4#2|bot-1-token-2+4#2|bot-1-token-3+4#2, bot, seconds 0
+  56550 notify status playing, turn bot-1 playing, rolls [6, 4], selectable [2], moves bot-1-token-0+4#2|bot-1-token-1+4#2|bot-1-token-2+4#2|bot-1-token-3+4#2, auto bot-1-token-2+4#2, bot, seconds 0
+  56600 board plays bot-1-token-2+4#2
+  56600 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
+  56600 save turn a rolling rolls [] turns 33 seconds 0 finished false
+  56600 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
+  56700 tap roll
+  56700 sound dice
+  56700 notify status playing, turn a rolling, rolls [6], selectable [], moves , dice a 6, saving, seconds 0
+  56700 save turn a rolling rolls [6] turns 33 seconds 0 finished false
+  56700 notify status playing, turn a rolling, rolls [6], selectable [], moves , dice a 6, seconds 0
+  57120 sound six
+  57400 notify status playing, turn a rolling, rolls [6], selectable [], moves , seconds 0
+  57400 tap roll
+  57400 sound dice
+  57400 notify status playing, turn a playing, rolls [6, 1], selectable [1, 2], moves a-token-0+1#2|a-token-0+6#1|a-token-1+1#2|a-token-1+6#1|a-token-2:exit#1|a-token-3:exit#1, dice a 1, saving, seconds 0
+  57400 save turn a playing rolls [6, 1] turns 33 seconds 0 finished false
+  57400 notify status playing, turn a playing, rolls [6, 1], selectable [1, 2], moves a-token-0+1#2|a-token-0+6#1|a-token-1+1#2|a-token-1+6#1|a-token-2:exit#1|a-token-3:exit#1, dice a 1, seconds 0
+  58100 notify status playing, turn a playing, rolls [6, 1], selectable [1, 2], moves a-token-0+1#2|a-token-0+6#1|a-token-1+1#2|a-token-1+6#1|a-token-2:exit#1|a-token-3:exit#1, seconds 0
+  58100 tap a-token-1+6#1
+  58100 notify status playing, turn a playing, rolls [6, 1], selectable [2], moves a-token-0+1#2|a-token-1+1#2, saving, seconds 0
+  58100 save turn a playing rolls [6, 1] turns 33 seconds 0 finished false
+  58100 notify status playing, turn a playing, rolls [6, 1], selectable [2], moves a-token-0+1#2|a-token-1+1#2, seconds 0
+  58200 tap a-token-1+1#2
+  58200 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
+  58200 save turn bot-1 rolling rolls [] turns 34 seconds 0 finished false
+  58200 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
+  58950 sound dice
+  58950 notify status playing, turn bot-1 playing, rolls [4], selectable [1], moves bot-1-token-0+4#1|bot-1-token-1+4#1|bot-1-token-2+4#1|bot-1-token-3+4#1, dice bot-1 4, bot, saving, seconds 0
+  58950 save turn bot-1 playing rolls [4] turns 34 seconds 0 finished false
+  58950 notify status playing, turn bot-1 playing, rolls [4], selectable [1], moves bot-1-token-0+4#1|bot-1-token-1+4#1|bot-1-token-2+4#1|bot-1-token-3+4#1, dice bot-1 4, bot, seconds 0
+  59650 notify status playing, turn bot-1 playing, rolls [4], selectable [1], moves bot-1-token-0+4#1|bot-1-token-1+4#1|bot-1-token-2+4#1|bot-1-token-3+4#1, bot, seconds 0
+  60400 notify status playing, turn bot-1 playing, rolls [4], selectable [1], moves bot-1-token-0+4#1|bot-1-token-1+4#1|bot-1-token-2+4#1|bot-1-token-3+4#1, auto bot-1-token-0+4#1, bot, seconds 0
+  60400 board plays bot-1-token-0+4#1
+  60400 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
+  60400 save turn a rolling rolls [] turns 35 seconds 0 finished false
+  60400 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
+  60500 tap roll
+  60500 sound dice
+  60500 notify status playing, turn a playing, rolls [3], selectable [1], moves a-token-0+3#1|a-token-1+3#1, dice a 3, saving, seconds 0
+  60500 save turn a playing rolls [3] turns 35 seconds 0 finished false
+  60500 notify status playing, turn a playing, rolls [3], selectable [1], moves a-token-0+3#1|a-token-1+3#1, dice a 3, seconds 0
+  61200 notify status playing, turn a playing, rolls [3], selectable [1], moves a-token-0+3#1|a-token-1+3#1, seconds 0
+  61200 tap a-token-0+3#1
+  61200 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
+  61200 save turn bot-1 rolling rolls [] turns 36 seconds 0 finished false
+  61200 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
+  61950 sound dice
+  61950 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1|bot-1-token-1+2#1|bot-1-token-2+2#1|bot-1-token-3+2#1, dice bot-1 2, bot, saving, seconds 0
+  61950 save turn bot-1 playing rolls [2] turns 36 seconds 0 finished false
+  61950 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1|bot-1-token-1+2#1|bot-1-token-2+2#1|bot-1-token-3+2#1, dice bot-1 2, bot, seconds 0
+  62650 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1|bot-1-token-1+2#1|bot-1-token-2+2#1|bot-1-token-3+2#1, bot, seconds 0
+  63400 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1|bot-1-token-1+2#1|bot-1-token-2+2#1|bot-1-token-3+2#1, auto bot-1-token-2+2#1, bot, seconds 0
+  63400 board plays bot-1-token-2+2#1
+  63400 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
+  63400 save turn a rolling rolls [] turns 37 seconds 0 finished false
+  63400 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
+  63500 tap roll
+  63500 sound dice
+  63500 notify status playing, turn a playing, rolls [2], selectable [1], moves a-token-0+2#1|a-token-1+2#1, dice a 2, saving, seconds 0
+  63500 save turn a playing rolls [2] turns 37 seconds 0 finished false
+  63500 notify status playing, turn a playing, rolls [2], selectable [1], moves a-token-0+2#1|a-token-1+2#1, dice a 2, seconds 0
+  64200 notify status playing, turn a playing, rolls [2], selectable [1], moves a-token-0+2#1|a-token-1+2#1, seconds 0
+  64200 tap a-token-1+2#1
+  64200 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
+  64200 save turn bot-1 rolling rolls [] turns 38 seconds 0 finished false
+  64200 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
+  64950 sound dice
+  64950 notify status playing, turn bot-1 playing, rolls [1], selectable [1], moves bot-1-token-0+1#1|bot-1-token-1+1#1|bot-1-token-2+1#1|bot-1-token-3+1#1, dice bot-1 1, bot, saving, seconds 0
+  64950 save turn bot-1 playing rolls [1] turns 38 seconds 0 finished false
+  64950 notify status playing, turn bot-1 playing, rolls [1], selectable [1], moves bot-1-token-0+1#1|bot-1-token-1+1#1|bot-1-token-2+1#1|bot-1-token-3+1#1, dice bot-1 1, bot, seconds 0
+  65650 notify status playing, turn bot-1 playing, rolls [1], selectable [1], moves bot-1-token-0+1#1|bot-1-token-1+1#1|bot-1-token-2+1#1|bot-1-token-3+1#1, bot, seconds 0
+  66400 notify status playing, turn bot-1 playing, rolls [1], selectable [1], moves bot-1-token-0+1#1|bot-1-token-1+1#1|bot-1-token-2+1#1|bot-1-token-3+1#1, auto bot-1-token-0+1#1, bot, seconds 0
+  66400 board plays bot-1-token-0+1#1
+  66400 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
+  66400 save turn a rolling rolls [] turns 39 seconds 0 finished false
+  66400 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
+  66500 tap roll
+  66500 sound dice
+  66500 notify status playing, turn a rolling, rolls [6], selectable [], moves , dice a 6, saving, seconds 0
+  66500 save turn a rolling rolls [6] turns 39 seconds 0 finished false
+  66500 notify status playing, turn a rolling, rolls [6], selectable [], moves , dice a 6, seconds 0
+  66920 sound six
+  67200 notify status playing, turn a rolling, rolls [6], selectable [], moves , seconds 0
+  67200 tap roll
+  67200 sound dice
+  67200 notify status playing, turn a playing, rolls [6, 1], selectable [1, 2], moves a-token-0+1#2|a-token-0+6#1|a-token-1+6#1|a-token-2:exit#1|a-token-3:exit#1, dice a 1, saving, seconds 0
+  67200 save turn a playing rolls [6, 1] turns 39 seconds 0 finished false
+  67200 notify status playing, turn a playing, rolls [6, 1], selectable [1, 2], moves a-token-0+1#2|a-token-0+6#1|a-token-1+6#1|a-token-2:exit#1|a-token-3:exit#1, dice a 1, seconds 0
+  67900 notify status playing, turn a playing, rolls [6, 1], selectable [1, 2], moves a-token-0+1#2|a-token-0+6#1|a-token-1+6#1|a-token-2:exit#1|a-token-3:exit#1, seconds 0
+  67900 tap a-token-0+1#2
+  67900 notify status playing, turn a playing, rolls [6, 1], selectable [1], moves a-token-0+6#1|a-token-1+6#1|a-token-2:exit#1|a-token-3:exit#1, saving, seconds 0
+  67900 save turn a playing rolls [6, 1] turns 39 seconds 0 finished false
+  67900 notify status playing, turn a playing, rolls [6, 1], selectable [1], moves a-token-0+6#1|a-token-1+6#1|a-token-2:exit#1|a-token-3:exit#1, seconds 0
+  68000 tap a-token-0+6#1
+  68000 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
+  68000 save turn bot-1 rolling rolls [] turns 40 seconds 0 finished false
+  68000 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
+  68750 sound dice
+  68750 notify status playing, turn bot-1 playing, rolls [5], selectable [1], moves bot-1-token-0+5#1|bot-1-token-1+5#1|bot-1-token-2+5#1|bot-1-token-3+5#1, dice bot-1 5, bot, saving, seconds 0
+  68750 save turn bot-1 playing rolls [5] turns 40 seconds 0 finished false
+  68750 notify status playing, turn bot-1 playing, rolls [5], selectable [1], moves bot-1-token-0+5#1|bot-1-token-1+5#1|bot-1-token-2+5#1|bot-1-token-3+5#1, dice bot-1 5, bot, seconds 0
+  69450 notify status playing, turn bot-1 playing, rolls [5], selectable [1], moves bot-1-token-0+5#1|bot-1-token-1+5#1|bot-1-token-2+5#1|bot-1-token-3+5#1, bot, seconds 0
+  70200 notify status playing, turn bot-1 playing, rolls [5], selectable [1], moves bot-1-token-0+5#1|bot-1-token-1+5#1|bot-1-token-2+5#1|bot-1-token-3+5#1, auto bot-1-token-3+5#1, bot, seconds 0
+  70200 board plays bot-1-token-3+5#1
+  70200 sound capture
+  70200 haptic light
+  70200 notify status playing, turn bot-1 rolling, rolls [5], selectable [], moves , bot, saving, seconds 0
+  70200 save turn bot-1 rolling rolls [5] turns 40 seconds 0 finished false
+  70200 notify status playing, turn bot-1 rolling, rolls [5], selectable [], moves , bot, seconds 0
+  70950 sound dice
+  70950 notify status playing, turn bot-1 playing, rolls [5, 5], selectable [2], moves bot-1-token-0+5#2|bot-1-token-1+5#2|bot-1-token-2+5#2|bot-1-token-3+5#2, dice bot-1 5, bot, saving, seconds 0
+  70950 save turn bot-1 playing rolls [5, 5] turns 40 seconds 0 finished false
+  70950 notify status playing, turn bot-1 playing, rolls [5, 5], selectable [2], moves bot-1-token-0+5#2|bot-1-token-1+5#2|bot-1-token-2+5#2|bot-1-token-3+5#2, dice bot-1 5, bot, seconds 0
+  71650 notify status playing, turn bot-1 playing, rolls [5, 5], selectable [2], moves bot-1-token-0+5#2|bot-1-token-1+5#2|bot-1-token-2+5#2|bot-1-token-3+5#2, bot, seconds 0
+  72400 notify status playing, turn bot-1 playing, rolls [5, 5], selectable [2], moves bot-1-token-0+5#2|bot-1-token-1+5#2|bot-1-token-2+5#2|bot-1-token-3+5#2, auto bot-1-token-1+5#2, bot, seconds 0
+  72400 board plays bot-1-token-1+5#2
+  72400 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
+  72400 save turn a rolling rolls [] turns 41 seconds 0 finished false
+  72400 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
+  72500 tap roll
+  72500 sound dice
+  72500 notify status playing, turn a rolling, rolls [6], selectable [], moves , dice a 6, saving, seconds 0
+  72500 save turn a rolling rolls [6] turns 41 seconds 0 finished false
+  72500 notify status playing, turn a rolling, rolls [6], selectable [], moves , dice a 6, seconds 0
+  72920 sound six
+  73200 notify status playing, turn a rolling, rolls [6], selectable [], moves , seconds 0
+  73200 tap roll
+  73200 sound dice
+  73200 notify status playing, turn a playing, rolls [6, 2], selectable [1, 2], moves a-token-0+2#2|a-token-0+6#1|a-token-1:exit#1|a-token-2:exit#1|a-token-3:exit#1, dice a 2, saving, seconds 0
+  73200 save turn a playing rolls [6, 2] turns 41 seconds 0 finished false
+  73200 notify status playing, turn a playing, rolls [6, 2], selectable [1, 2], moves a-token-0+2#2|a-token-0+6#1|a-token-1:exit#1|a-token-2:exit#1|a-token-3:exit#1, dice a 2, seconds 0
+  73900 notify status playing, turn a playing, rolls [6, 2], selectable [1, 2], moves a-token-0+2#2|a-token-0+6#1|a-token-1:exit#1|a-token-2:exit#1|a-token-3:exit#1, seconds 0
+  73900 tap a-token-0+2#2
+  73900 notify status playing, turn a playing, rolls [6, 2], selectable [1], moves a-token-0+6#1|a-token-1:exit#1|a-token-2:exit#1|a-token-3:exit#1, saving, seconds 0
+  73900 save turn a playing rolls [6, 2] turns 41 seconds 0 finished false
+  73900 notify status playing, turn a playing, rolls [6, 2], selectable [1], moves a-token-0+6#1|a-token-1:exit#1|a-token-2:exit#1|a-token-3:exit#1, seconds 0
+  74000 tap a-token-1:exit#1
+  74000 sound enter
+  74000 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
+  74000 save turn bot-1 rolling rolls [] turns 42 seconds 0 finished false
+  74000 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
+  74750 sound dice
+  74750 notify status playing, turn bot-1 playing, rolls [5], selectable [1], moves bot-1-token-0+5#1|bot-1-token-1+5#1|bot-1-token-2+5#1|bot-1-token-3+5#1, dice bot-1 5, bot, saving, seconds 0
+  74750 save turn bot-1 playing rolls [5] turns 42 seconds 0 finished false
+  74750 notify status playing, turn bot-1 playing, rolls [5], selectable [1], moves bot-1-token-0+5#1|bot-1-token-1+5#1|bot-1-token-2+5#1|bot-1-token-3+5#1, dice bot-1 5, bot, seconds 0
+  75450 notify status playing, turn bot-1 playing, rolls [5], selectable [1], moves bot-1-token-0+5#1|bot-1-token-1+5#1|bot-1-token-2+5#1|bot-1-token-3+5#1, bot, seconds 0
+  76200 notify status playing, turn bot-1 playing, rolls [5], selectable [1], moves bot-1-token-0+5#1|bot-1-token-1+5#1|bot-1-token-2+5#1|bot-1-token-3+5#1, auto bot-1-token-1+5#1, bot, seconds 0
+  76200 board plays bot-1-token-1+5#1
+  76200 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
+  76200 save turn a rolling rolls [] turns 43 seconds 0 finished false
+  76200 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
+  76300 tap roll
+  76300 sound dice
+  76300 notify status playing, turn a rolling, rolls [6], selectable [], moves , dice a 6, saving, seconds 0
+  76300 save turn a rolling rolls [6] turns 43 seconds 0 finished false
+  76300 notify status playing, turn a rolling, rolls [6], selectable [], moves , dice a 6, seconds 0
+  76720 sound six
+  77000 notify status playing, turn a rolling, rolls [6], selectable [], moves , seconds 0
+  77000 tap roll
+  77000 sound dice
+  77000 notify status playing, turn a playing, rolls [6, 3], selectable [1, 2], moves a-token-0+3#2|a-token-0+6#1|a-token-1+3#2|a-token-1+6#1|a-token-2:exit#1|a-token-3:exit#1, dice a 3, saving, seconds 0
+  77000 save turn a playing rolls [6, 3] turns 43 seconds 0 finished false
+  77000 notify status playing, turn a playing, rolls [6, 3], selectable [1, 2], moves a-token-0+3#2|a-token-0+6#1|a-token-1+3#2|a-token-1+6#1|a-token-2:exit#1|a-token-3:exit#1, dice a 3, seconds 0
+  77700 notify status playing, turn a playing, rolls [6, 3], selectable [1, 2], moves a-token-0+3#2|a-token-0+6#1|a-token-1+3#2|a-token-1+6#1|a-token-2:exit#1|a-token-3:exit#1, seconds 0
+  77700 tap a-token-1+6#1
+  77700 notify status playing, turn a playing, rolls [6, 3], selectable [2], moves a-token-0+3#2|a-token-1+3#2, saving, seconds 0
+  77700 save turn a playing rolls [6, 3] turns 43 seconds 0 finished false
+  77700 notify status playing, turn a playing, rolls [6, 3], selectable [2], moves a-token-0+3#2|a-token-1+3#2, seconds 0
+  77800 tap a-token-0+3#2
+  77800 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
+  77800 save turn bot-1 rolling rolls [] turns 44 seconds 0 finished false
+  77800 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
+  78550 sound dice
+  78550 notify status playing, turn bot-1 playing, rolls [5], selectable [1], moves bot-1-token-0+5#1|bot-1-token-1+5#1|bot-1-token-2+5#1|bot-1-token-3+5#1, dice bot-1 5, bot, saving, seconds 0
+  78550 save turn bot-1 playing rolls [5] turns 44 seconds 0 finished false
+  78550 notify status playing, turn bot-1 playing, rolls [5], selectable [1], moves bot-1-token-0+5#1|bot-1-token-1+5#1|bot-1-token-2+5#1|bot-1-token-3+5#1, dice bot-1 5, bot, seconds 0
+  79250 notify status playing, turn bot-1 playing, rolls [5], selectable [1], moves bot-1-token-0+5#1|bot-1-token-1+5#1|bot-1-token-2+5#1|bot-1-token-3+5#1, bot, seconds 0
+  80000 notify status playing, turn bot-1 playing, rolls [5], selectable [1], moves bot-1-token-0+5#1|bot-1-token-1+5#1|bot-1-token-2+5#1|bot-1-token-3+5#1, auto bot-1-token-1+5#1, bot, seconds 0
+  80000 board plays bot-1-token-1+5#1
+  80000 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
+  80000 save turn a rolling rolls [] turns 45 seconds 0 finished false
+  80000 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
+  80100 tap roll
+  80100 sound dice
+  80100 notify status playing, turn a playing, rolls [2], selectable [1], moves a-token-0+2#1|a-token-1+2#1, dice a 2, saving, seconds 0
+  80100 save turn a playing rolls [2] turns 45 seconds 0 finished false
+  80100 notify status playing, turn a playing, rolls [2], selectable [1], moves a-token-0+2#1|a-token-1+2#1, dice a 2, seconds 0
+  80800 notify status playing, turn a playing, rolls [2], selectable [1], moves a-token-0+2#1|a-token-1+2#1, seconds 0
+  80800 tap a-token-0+2#1
+  80800 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
+  80800 save turn bot-1 rolling rolls [] turns 46 seconds 0 finished false
+  80800 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
+  81550 sound dice
+  81550 notify status playing, turn bot-1 playing, rolls [5], selectable [1], moves bot-1-token-0+5#1|bot-1-token-1+5#1|bot-1-token-2+5#1|bot-1-token-3+5#1, dice bot-1 5, bot, saving, seconds 0
+  81550 save turn bot-1 playing rolls [5] turns 46 seconds 0 finished false
+  81550 notify status playing, turn bot-1 playing, rolls [5], selectable [1], moves bot-1-token-0+5#1|bot-1-token-1+5#1|bot-1-token-2+5#1|bot-1-token-3+5#1, dice bot-1 5, bot, seconds 0
+  82250 notify status playing, turn bot-1 playing, rolls [5], selectable [1], moves bot-1-token-0+5#1|bot-1-token-1+5#1|bot-1-token-2+5#1|bot-1-token-3+5#1, bot, seconds 0
+  83000 notify status playing, turn bot-1 playing, rolls [5], selectable [1], moves bot-1-token-0+5#1|bot-1-token-1+5#1|bot-1-token-2+5#1|bot-1-token-3+5#1, auto bot-1-token-3+5#1, bot, seconds 0
+  83000 board plays bot-1-token-3+5#1
+  83000 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
+  83000 save turn a rolling rolls [] turns 47 seconds 0 finished false
+  83000 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
+  83100 tap roll
+  83100 sound dice
+  83100 notify status playing, turn a playing, rolls [1], selectable [1], moves a-token-0+1#1|a-token-1+1#1, dice a 1, saving, seconds 0
+  83100 save turn a playing rolls [1] turns 47 seconds 0 finished false
+  83100 notify status playing, turn a playing, rolls [1], selectable [1], moves a-token-0+1#1|a-token-1+1#1, dice a 1, seconds 0
+  83800 notify status playing, turn a playing, rolls [1], selectable [1], moves a-token-0+1#1|a-token-1+1#1, seconds 0
+  83800 tap a-token-0+1#1
+  83800 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
+  83800 save turn bot-1 rolling rolls [] turns 48 seconds 0 finished false
+  83800 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
+  84550 sound dice
+  84550 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1|bot-1-token-1+2#1|bot-1-token-2+2#1|bot-1-token-3+2#1, dice bot-1 2, bot, saving, seconds 0
+  84550 save turn bot-1 playing rolls [2] turns 48 seconds 0 finished false
+  84550 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1|bot-1-token-1+2#1|bot-1-token-2+2#1|bot-1-token-3+2#1, dice bot-1 2, bot, seconds 0
+  85250 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1|bot-1-token-1+2#1|bot-1-token-2+2#1|bot-1-token-3+2#1, bot, seconds 0
+  86000 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1|bot-1-token-1+2#1|bot-1-token-2+2#1|bot-1-token-3+2#1, auto bot-1-token-2+2#1, bot, seconds 0
+  86000 board plays bot-1-token-2+2#1
+  86000 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
+  86000 save turn a rolling rolls [] turns 49 seconds 0 finished false
+  86000 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
+  86100 tap roll
+  86100 sound dice
+  86100 notify status playing, turn a playing, rolls [4], selectable [1], moves a-token-0+4#1|a-token-1+4#1, dice a 4, saving, seconds 0
+  86100 save turn a playing rolls [4] turns 49 seconds 0 finished false
+  86100 notify status playing, turn a playing, rolls [4], selectable [1], moves a-token-0+4#1|a-token-1+4#1, dice a 4, seconds 0
+  86800 notify status playing, turn a playing, rolls [4], selectable [1], moves a-token-0+4#1|a-token-1+4#1, seconds 0
+  86800 tap a-token-0+4#1
+  86800 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
+  86800 save turn bot-1 rolling rolls [] turns 50 seconds 0 finished false
+  86800 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
+  87550 sound dice
+  87550 notify status playing, turn bot-1 playing, rolls [3], selectable [1], moves bot-1-token-0+3#1|bot-1-token-1+3#1|bot-1-token-2+3#1|bot-1-token-3+3#1, dice bot-1 3, bot, saving, seconds 0
+  87550 save turn bot-1 playing rolls [3] turns 50 seconds 0 finished false
+  87550 notify status playing, turn bot-1 playing, rolls [3], selectable [1], moves bot-1-token-0+3#1|bot-1-token-1+3#1|bot-1-token-2+3#1|bot-1-token-3+3#1, dice bot-1 3, bot, seconds 0
+  88250 notify status playing, turn bot-1 playing, rolls [3], selectable [1], moves bot-1-token-0+3#1|bot-1-token-1+3#1|bot-1-token-2+3#1|bot-1-token-3+3#1, bot, seconds 0
+  89000 notify status playing, turn bot-1 playing, rolls [3], selectable [1], moves bot-1-token-0+3#1|bot-1-token-1+3#1|bot-1-token-2+3#1|bot-1-token-3+3#1, auto bot-1-token-1+3#1, bot, seconds 0
+  89000 board plays bot-1-token-1+3#1
+  89000 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
+  89000 save turn a rolling rolls [] turns 51 seconds 0 finished false
+  89000 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
+  89100 tap roll
+  89100 sound dice
+  89100 notify status playing, turn a playing, rolls [5], selectable [1], moves a-token-0+5#1|a-token-1+5#1, dice a 5, saving, seconds 0
+  89100 save turn a playing rolls [5] turns 51 seconds 0 finished false
+  89100 notify status playing, turn a playing, rolls [5], selectable [1], moves a-token-0+5#1|a-token-1+5#1, dice a 5, seconds 0
+  89800 notify status playing, turn a playing, rolls [5], selectable [1], moves a-token-0+5#1|a-token-1+5#1, seconds 0
+  89800 tap a-token-1+5#1
+  89800 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
+  89800 save turn bot-1 rolling rolls [] turns 52 seconds 0 finished false
+  89800 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
+  90550 sound dice
+  90550 notify status playing, turn bot-1 playing, rolls [5], selectable [1], moves bot-1-token-0+5#1|bot-1-token-1+5#1|bot-1-token-2+5#1|bot-1-token-3+5#1, dice bot-1 5, bot, saving, seconds 0
+  90550 save turn bot-1 playing rolls [5] turns 52 seconds 0 finished false
+  90550 notify status playing, turn bot-1 playing, rolls [5], selectable [1], moves bot-1-token-0+5#1|bot-1-token-1+5#1|bot-1-token-2+5#1|bot-1-token-3+5#1, dice bot-1 5, bot, seconds 0
+  91250 notify status playing, turn bot-1 playing, rolls [5], selectable [1], moves bot-1-token-0+5#1|bot-1-token-1+5#1|bot-1-token-2+5#1|bot-1-token-3+5#1, bot, seconds 0
+  92000 notify status playing, turn bot-1 playing, rolls [5], selectable [1], moves bot-1-token-0+5#1|bot-1-token-1+5#1|bot-1-token-2+5#1|bot-1-token-3+5#1, auto bot-1-token-1+5#1, bot, seconds 0
+  92000 board plays bot-1-token-1+5#1
+  92000 sound capture
+  92000 haptic light
+  92000 notify status playing, turn bot-1 rolling, rolls [5], selectable [], moves , bot, saving, seconds 0
+  92000 save turn bot-1 rolling rolls [5] turns 52 seconds 0 finished false
+  92000 notify status playing, turn bot-1 rolling, rolls [5], selectable [], moves , bot, seconds 0
+  92750 sound dice
+  92750 notify status playing, turn bot-1 playing, rolls [5, 3], selectable [2], moves bot-1-token-0+3#2|bot-1-token-1+3#2|bot-1-token-2+3#2|bot-1-token-3+3#2, dice bot-1 3, bot, saving, seconds 0
+  92750 save turn bot-1 playing rolls [5, 3] turns 52 seconds 0 finished false
+  92750 notify status playing, turn bot-1 playing, rolls [5, 3], selectable [2], moves bot-1-token-0+3#2|bot-1-token-1+3#2|bot-1-token-2+3#2|bot-1-token-3+3#2, dice bot-1 3, bot, seconds 0
+  93450 notify status playing, turn bot-1 playing, rolls [5, 3], selectable [2], moves bot-1-token-0+3#2|bot-1-token-1+3#2|bot-1-token-2+3#2|bot-1-token-3+3#2, bot, seconds 0
+  94200 notify status playing, turn bot-1 playing, rolls [5, 3], selectable [2], moves bot-1-token-0+3#2|bot-1-token-1+3#2|bot-1-token-2+3#2|bot-1-token-3+3#2, auto bot-1-token-1+3#2, bot, seconds 0
+  94200 board plays bot-1-token-1+3#2
+  94200 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
+  94200 save turn a rolling rolls [] turns 53 seconds 0 finished false
+  94200 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
+  94300 tap roll
+  94300 sound dice
+  94300 notify status playing, turn a playing, rolls [4], selectable [1], moves a-token-1+4#1, dice a 4, saving, seconds 0
+  94300 save turn a playing rolls [4] turns 53 seconds 0 finished false
+  94300 notify status playing, turn a playing, rolls [4], selectable [1], moves a-token-1+4#1, dice a 4, seconds 0
+  95000 notify status playing, turn a playing, rolls [4], selectable [1], moves a-token-1+4#1, seconds 0
+  95000 notify status playing, turn a playing, rolls [4], selectable [1], moves a-token-1+4#1, auto a-token-1+4#1, seconds 0
+  95000 board plays a-token-1+4#1
+  95000 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
+  95000 save turn bot-1 rolling rolls [] turns 54 seconds 0 finished false
+  95000 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
+  95750 sound dice
+  95750 notify status playing, turn bot-1 rolling, rolls [6], selectable [], moves , dice bot-1 6, bot, saving, seconds 0
+  95750 save turn bot-1 rolling rolls [6] turns 54 seconds 0 finished false
+  95750 notify status playing, turn bot-1 rolling, rolls [6], selectable [], moves , dice bot-1 6, bot, seconds 0
+  96170 sound six
+  96450 notify status playing, turn bot-1 rolling, rolls [6], selectable [], moves , bot, seconds 0
+  97200 sound dice
+  97200 notify status playing, turn bot-1 playing, rolls [6, 2], selectable [1, 2], moves bot-1-token-0+2#2|bot-1-token-0+6#1|bot-1-token-1+2#2|bot-1-token-1+6#1|bot-1-token-2+2#2|bot-1-token-2+6#1|bot-1-token-3+2#2|bot-1-token-3+6#1, dice bot-1 2, bot, saving, seconds 0
+  97200 save turn bot-1 playing rolls [6, 2] turns 54 seconds 0 finished false
+  97200 notify status playing, turn bot-1 playing, rolls [6, 2], selectable [1, 2], moves bot-1-token-0+2#2|bot-1-token-0+6#1|bot-1-token-1+2#2|bot-1-token-1+6#1|bot-1-token-2+2#2|bot-1-token-2+6#1|bot-1-token-3+2#2|bot-1-token-3+6#1, dice bot-1 2, bot, seconds 0
+  97900 notify status playing, turn bot-1 playing, rolls [6, 2], selectable [1, 2], moves bot-1-token-0+2#2|bot-1-token-0+6#1|bot-1-token-1+2#2|bot-1-token-1+6#1|bot-1-token-2+2#2|bot-1-token-2+6#1|bot-1-token-3+2#2|bot-1-token-3+6#1, bot, seconds 0
+  98650 notify status playing, turn bot-1 playing, rolls [6, 2], selectable [1, 2], moves bot-1-token-0+2#2|bot-1-token-0+6#1|bot-1-token-1+2#2|bot-1-token-1+6#1|bot-1-token-2+2#2|bot-1-token-2+6#1|bot-1-token-3+2#2|bot-1-token-3+6#1, auto bot-1-token-1+6#1, bot, seconds 0
+  98700 board plays bot-1-token-1+6#1
+  98700 notify status playing, turn bot-1 playing, rolls [6, 2], selectable [2], moves bot-1-token-0+2#2|bot-1-token-1+2#2|bot-1-token-2+2#2|bot-1-token-3+2#2, bot, saving, seconds 0
+  98700 save turn bot-1 playing rolls [6, 2] turns 54 seconds 0 finished false
+  98700 notify status playing, turn bot-1 playing, rolls [6, 2], selectable [2], moves bot-1-token-0+2#2|bot-1-token-1+2#2|bot-1-token-2+2#2|bot-1-token-3+2#2, bot, seconds 0
+  99450 notify status playing, turn bot-1 playing, rolls [6, 2], selectable [2], moves bot-1-token-0+2#2|bot-1-token-1+2#2|bot-1-token-2+2#2|bot-1-token-3+2#2, auto bot-1-token-2+2#2, bot, seconds 0
+  99500 board plays bot-1-token-2+2#2
+  99500 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
+  99500 save turn a rolling rolls [] turns 55 seconds 0 finished false
+  99500 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
+  99600 tap roll
+  99600 sound dice
+  99600 notify status playing, turn a playing, rolls [4], selectable [1], moves a-token-1+4#1, dice a 4, saving, seconds 0
+  99600 save turn a playing rolls [4] turns 55 seconds 0 finished false
+  99600 notify status playing, turn a playing, rolls [4], selectable [1], moves a-token-1+4#1, dice a 4, seconds 0
+ 100300 notify status playing, turn a playing, rolls [4], selectable [1], moves a-token-1+4#1, seconds 0
+ 100300 notify status playing, turn a playing, rolls [4], selectable [1], moves a-token-1+4#1, auto a-token-1+4#1, seconds 0
+ 100300 board plays a-token-1+4#1
+ 100300 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
+ 100300 save turn bot-1 rolling rolls [] turns 56 seconds 0 finished false
+ 100300 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
+ 101050 sound dice
+ 101050 notify status playing, turn bot-1 playing, rolls [4], selectable [1], moves bot-1-token-0+4#1|bot-1-token-1+4#1|bot-1-token-2+4#1|bot-1-token-3+4#1, dice bot-1 4, bot, saving, seconds 0
+ 101050 save turn bot-1 playing rolls [4] turns 56 seconds 0 finished false
+ 101050 notify status playing, turn bot-1 playing, rolls [4], selectable [1], moves bot-1-token-0+4#1|bot-1-token-1+4#1|bot-1-token-2+4#1|bot-1-token-3+4#1, dice bot-1 4, bot, seconds 0
+ 101750 notify status playing, turn bot-1 playing, rolls [4], selectable [1], moves bot-1-token-0+4#1|bot-1-token-1+4#1|bot-1-token-2+4#1|bot-1-token-3+4#1, bot, seconds 0
+ 102500 notify status playing, turn bot-1 playing, rolls [4], selectable [1], moves bot-1-token-0+4#1|bot-1-token-1+4#1|bot-1-token-2+4#1|bot-1-token-3+4#1, auto bot-1-token-1+4#1, bot, seconds 0
+ 102500 board plays bot-1-token-1+4#1
+ 102500 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
+ 102500 save turn a rolling rolls [] turns 57 seconds 0 finished false
+ 102500 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
+ 102600 tap roll
+ 102600 sound dice
+ 102600 notify status playing, turn a playing, rolls [4], selectable [1], moves a-token-1+4#1, dice a 4, saving, seconds 0
+ 102600 save turn a playing rolls [4] turns 57 seconds 0 finished false
+ 102600 notify status playing, turn a playing, rolls [4], selectable [1], moves a-token-1+4#1, dice a 4, seconds 0
+ 103300 notify status playing, turn a playing, rolls [4], selectable [1], moves a-token-1+4#1, seconds 0
+ 103300 notify status playing, turn a playing, rolls [4], selectable [1], moves a-token-1+4#1, auto a-token-1+4#1, seconds 0
+ 103300 board plays a-token-1+4#1
+ 103300 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
+ 103300 save turn bot-1 rolling rolls [] turns 58 seconds 0 finished false
+ 103300 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
+ 104050 sound dice
+ 104050 notify status playing, turn bot-1 playing, rolls [1], selectable [1], moves bot-1-token-0+1#1|bot-1-token-1+1#1|bot-1-token-2+1#1|bot-1-token-3+1#1, dice bot-1 1, bot, saving, seconds 0
+ 104050 save turn bot-1 playing rolls [1] turns 58 seconds 0 finished false
+ 104050 notify status playing, turn bot-1 playing, rolls [1], selectable [1], moves bot-1-token-0+1#1|bot-1-token-1+1#1|bot-1-token-2+1#1|bot-1-token-3+1#1, dice bot-1 1, bot, seconds 0
+ 104750 notify status playing, turn bot-1 playing, rolls [1], selectable [1], moves bot-1-token-0+1#1|bot-1-token-1+1#1|bot-1-token-2+1#1|bot-1-token-3+1#1, bot, seconds 0
+ 105500 notify status playing, turn bot-1 playing, rolls [1], selectable [1], moves bot-1-token-0+1#1|bot-1-token-1+1#1|bot-1-token-2+1#1|bot-1-token-3+1#1, auto bot-1-token-1+1#1, bot, seconds 0
+ 105500 board plays bot-1-token-1+1#1
+ 105500 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
+ 105500 save turn a rolling rolls [] turns 59 seconds 0 finished false
+ 105500 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
+ 105600 tap roll
+ 105600 sound dice
+ 105600 notify status playing, turn a rolling, rolls [6], selectable [], moves , dice a 6, saving, seconds 0
+ 105600 save turn a rolling rolls [6] turns 59 seconds 0 finished false
+ 105600 notify status playing, turn a rolling, rolls [6], selectable [], moves , dice a 6, seconds 0
+ 106020 sound six
+ 106300 notify status playing, turn a rolling, rolls [6], selectable [], moves , seconds 0
+ 106300 tap roll
+ 106300 sound dice
+ 106300 notify status playing, turn a rolling, rolls [6, 6], selectable [], moves , dice a 6, saving, seconds 0
+ 106300 save turn a rolling rolls [6, 6] turns 59 seconds 0 finished false
+ 106300 notify status playing, turn a rolling, rolls [6, 6], selectable [], moves , dice a 6, seconds 0
+ 106720 sound six
+ 107000 notify status playing, turn a rolling, rolls [6, 6], selectable [], moves , seconds 0
+ 107000 tap roll
+ 107000 sound dice
+ 107000 notify status playing, turn a playing, rolls [6, 6, 4], selectable [1, 2, 3], moves a-token-0:exit#1|a-token-0:exit#2|a-token-1+4#3|a-token-1+6#1|a-token-1+6#2|a-token-2:exit#1|a-token-2:exit#2|a-token-3:exit#1|a-token-3:exit#2, dice a 4, saving, seconds 0
+ 107000 save turn a playing rolls [6, 6, 4] turns 59 seconds 0 finished false
+ 107000 notify status playing, turn a playing, rolls [6, 6, 4], selectable [1, 2, 3], moves a-token-0:exit#1|a-token-0:exit#2|a-token-1+4#3|a-token-1+6#1|a-token-1+6#2|a-token-2:exit#1|a-token-2:exit#2|a-token-3:exit#1|a-token-3:exit#2, dice a 4, seconds 0
+ 107700 notify status playing, turn a playing, rolls [6, 6, 4], selectable [1, 2, 3], moves a-token-0:exit#1|a-token-0:exit#2|a-token-1+4#3|a-token-1+6#1|a-token-1+6#2|a-token-2:exit#1|a-token-2:exit#2|a-token-3:exit#1|a-token-3:exit#2, seconds 0
+ 107700 tap a-token-3:exit#1
+ 107700 sound enter
+ 107700 notify status playing, turn a playing, rolls [6, 6, 4], selectable [2, 3], moves a-token-0:exit#2|a-token-1+4#3|a-token-1+6#2|a-token-2:exit#2|a-token-3+4#3|a-token-3+6#2, saving, seconds 0
+ 107700 save turn a playing rolls [6, 6, 4] turns 59 seconds 0 finished false
+ 107700 notify status playing, turn a playing, rolls [6, 6, 4], selectable [2, 3], moves a-token-0:exit#2|a-token-1+4#3|a-token-1+6#2|a-token-2:exit#2|a-token-3+4#3|a-token-3+6#2, seconds 0
+ 107800 tap a-token-1+4#3
+ 107800 notify status playing, turn a playing, rolls [6, 6, 4], selectable [2], moves a-token-0:exit#2|a-token-1+6#2|a-token-2:exit#2|a-token-3+6#2, saving, seconds 0
+ 107800 save turn a playing rolls [6, 6, 4] turns 59 seconds 0 finished false
+ 107800 notify status playing, turn a playing, rolls [6, 6, 4], selectable [2], moves a-token-0:exit#2|a-token-1+6#2|a-token-2:exit#2|a-token-3+6#2, seconds 0
+ 107900 tap a-token-2:exit#2
+ 107900 sound enter
+ 107900 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
+ 107900 save turn bot-1 rolling rolls [] turns 60 seconds 0 finished false
+ 107900 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
+ 108650 sound dice
+ 108650 notify status playing, turn bot-1 playing, rolls [3], selectable [1], moves bot-1-token-0+3#1|bot-1-token-1+3#1|bot-1-token-2+3#1|bot-1-token-3+3#1, dice bot-1 3, bot, saving, seconds 0
+ 108650 save turn bot-1 playing rolls [3] turns 60 seconds 0 finished false
+ 108650 notify status playing, turn bot-1 playing, rolls [3], selectable [1], moves bot-1-token-0+3#1|bot-1-token-1+3#1|bot-1-token-2+3#1|bot-1-token-3+3#1, dice bot-1 3, bot, seconds 0
+ 109350 notify status playing, turn bot-1 playing, rolls [3], selectable [1], moves bot-1-token-0+3#1|bot-1-token-1+3#1|bot-1-token-2+3#1|bot-1-token-3+3#1, bot, seconds 0
+ 110100 notify status playing, turn bot-1 playing, rolls [3], selectable [1], moves bot-1-token-0+3#1|bot-1-token-1+3#1|bot-1-token-2+3#1|bot-1-token-3+3#1, auto bot-1-token-1+3#1, bot, seconds 0
+ 110100 board plays bot-1-token-1+3#1
+ 110100 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
+ 110100 save turn a rolling rolls [] turns 61 seconds 0 finished false
+ 110100 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
+ 110200 tap roll
+ 110200 sound dice
+ 110200 notify status playing, turn a playing, rolls [5], selectable [1], moves a-token-1+5#1|a-token-2+5#1|a-token-3+5#1, dice a 5, saving, seconds 0
+ 110200 save turn a playing rolls [5] turns 61 seconds 0 finished false
+ 110200 notify status playing, turn a playing, rolls [5], selectable [1], moves a-token-1+5#1|a-token-2+5#1|a-token-3+5#1, dice a 5, seconds 0
+ 110900 notify status playing, turn a playing, rolls [5], selectable [1], moves a-token-1+5#1|a-token-2+5#1|a-token-3+5#1, seconds 0
+ 110900 tap a-token-3+5#1
+ 110900 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
+ 110900 save turn bot-1 rolling rolls [] turns 62 seconds 0 finished false
+ 110900 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
+ 111650 sound dice
+ 111650 notify status playing, turn bot-1 rolling, rolls [6], selectable [], moves , dice bot-1 6, bot, saving, seconds 0
+ 111650 save turn bot-1 rolling rolls [6] turns 62 seconds 0 finished false
+ 111650 notify status playing, turn bot-1 rolling, rolls [6], selectable [], moves , dice bot-1 6, bot, seconds 0
+ 112070 sound six
+ 112350 notify status playing, turn bot-1 rolling, rolls [6], selectable [], moves , bot, seconds 0
+ 113100 sound dice
+ 113100 notify status playing, turn bot-1 playing, rolls [6, 3], selectable [1, 2], moves bot-1-token-0+3#2|bot-1-token-0+6#1|bot-1-token-1+3#2|bot-1-token-1+6#1|bot-1-token-2+3#2|bot-1-token-2+6#1|bot-1-token-3+3#2|bot-1-token-3+6#1, dice bot-1 3, bot, saving, seconds 0
+ 113100 save turn bot-1 playing rolls [6, 3] turns 62 seconds 0 finished false
+ 113100 notify status playing, turn bot-1 playing, rolls [6, 3], selectable [1, 2], moves bot-1-token-0+3#2|bot-1-token-0+6#1|bot-1-token-1+3#2|bot-1-token-1+6#1|bot-1-token-2+3#2|bot-1-token-2+6#1|bot-1-token-3+3#2|bot-1-token-3+6#1, dice bot-1 3, bot, seconds 0
+ 113800 notify status playing, turn bot-1 playing, rolls [6, 3], selectable [1, 2], moves bot-1-token-0+3#2|bot-1-token-0+6#1|bot-1-token-1+3#2|bot-1-token-1+6#1|bot-1-token-2+3#2|bot-1-token-2+6#1|bot-1-token-3+3#2|bot-1-token-3+6#1, bot, seconds 0
+ 114550 notify status playing, turn bot-1 playing, rolls [6, 3], selectable [1, 2], moves bot-1-token-0+3#2|bot-1-token-0+6#1|bot-1-token-1+3#2|bot-1-token-1+6#1|bot-1-token-2+3#2|bot-1-token-2+6#1|bot-1-token-3+3#2|bot-1-token-3+6#1, auto bot-1-token-1+6#1, bot, seconds 0
+ 114600 board plays bot-1-token-1+6#1
+ 114600 notify status playing, turn bot-1 playing, rolls [6, 3], selectable [2], moves bot-1-token-0+3#2|bot-1-token-1+3#2|bot-1-token-2+3#2|bot-1-token-3+3#2, bot, saving, seconds 0
+ 114600 save turn bot-1 playing rolls [6, 3] turns 62 seconds 0 finished false
+ 114600 notify status playing, turn bot-1 playing, rolls [6, 3], selectable [2], moves bot-1-token-0+3#2|bot-1-token-1+3#2|bot-1-token-2+3#2|bot-1-token-3+3#2, bot, seconds 0
+ 115350 notify status playing, turn bot-1 playing, rolls [6, 3], selectable [2], moves bot-1-token-0+3#2|bot-1-token-1+3#2|bot-1-token-2+3#2|bot-1-token-3+3#2, auto bot-1-token-1+3#2, bot, seconds 0
+ 115400 board plays bot-1-token-1+3#2
+ 115400 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
+ 115400 save turn a rolling rolls [] turns 63 seconds 0 finished false
+ 115400 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
+ 115500 tap roll
+ 115500 sound dice
+ 115500 notify status playing, turn a rolling, rolls [6], selectable [], moves , dice a 6, saving, seconds 0
+ 115500 save turn a rolling rolls [6] turns 63 seconds 0 finished false
+ 115500 notify status playing, turn a rolling, rolls [6], selectable [], moves , dice a 6, seconds 0
+ 115920 sound six
+ 116200 notify status playing, turn a rolling, rolls [6], selectable [], moves , seconds 0
+ 116200 tap roll
+ 116200 sound dice
+ 116200 notify status playing, turn a playing, rolls [6, 4], selectable [1, 2], moves a-token-0:exit#1|a-token-1+4#2|a-token-1+6#1|a-token-2+4#2|a-token-2+6#1|a-token-3+4#2|a-token-3+6#1, dice a 4, saving, seconds 0
+ 116200 save turn a playing rolls [6, 4] turns 63 seconds 0 finished false
+ 116200 notify status playing, turn a playing, rolls [6, 4], selectable [1, 2], moves a-token-0:exit#1|a-token-1+4#2|a-token-1+6#1|a-token-2+4#2|a-token-2+6#1|a-token-3+4#2|a-token-3+6#1, dice a 4, seconds 0
+ 116900 notify status playing, turn a playing, rolls [6, 4], selectable [1, 2], moves a-token-0:exit#1|a-token-1+4#2|a-token-1+6#1|a-token-2+4#2|a-token-2+6#1|a-token-3+4#2|a-token-3+6#1, seconds 0
+ 116900 tap a-token-2+4#2
+ 116900 notify status playing, turn a playing, rolls [6, 4], selectable [1], moves a-token-0:exit#1|a-token-1+6#1|a-token-2+6#1|a-token-3+6#1, saving, seconds 0
+ 116900 save turn a playing rolls [6, 4] turns 63 seconds 0 finished false
+ 116900 notify status playing, turn a playing, rolls [6, 4], selectable [1], moves a-token-0:exit#1|a-token-1+6#1|a-token-2+6#1|a-token-3+6#1, seconds 0
+ 117000 tap a-token-2+6#1
+ 117000 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
+ 117000 save turn bot-1 rolling rolls [] turns 64 seconds 0 finished false
+ 117000 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
+ 117750 sound dice
+ 117750 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1|bot-1-token-2+2#1|bot-1-token-3+2#1, dice bot-1 2, bot, saving, seconds 0
+ 117750 save turn bot-1 playing rolls [2] turns 64 seconds 0 finished false
+ 117750 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1|bot-1-token-2+2#1|bot-1-token-3+2#1, dice bot-1 2, bot, seconds 0
+ 118450 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1|bot-1-token-2+2#1|bot-1-token-3+2#1, bot, seconds 0
+ 119200 notify status playing, turn bot-1 playing, rolls [2], selectable [1], moves bot-1-token-0+2#1|bot-1-token-2+2#1|bot-1-token-3+2#1, auto bot-1-token-0+2#1, bot, seconds 0
+ 119200 board plays bot-1-token-0+2#1
+ 119200 sound capture
+ 119200 haptic light
+ 119200 notify status playing, turn bot-1 rolling, rolls [2], selectable [], moves , bot, saving, seconds 0
+ 119200 save turn bot-1 rolling rolls [2] turns 64 seconds 0 finished false
+ 119200 notify status playing, turn bot-1 rolling, rolls [2], selectable [], moves , bot, seconds 0
+ 119950 sound dice
+ 119950 notify status playing, turn bot-1 playing, rolls [2, 3], selectable [2], moves bot-1-token-0+3#2|bot-1-token-2+3#2|bot-1-token-3+3#2, dice bot-1 3, bot, saving, seconds 0
+ 119950 save turn bot-1 playing rolls [2, 3] turns 64 seconds 0 finished false
+ 119950 notify status playing, turn bot-1 playing, rolls [2, 3], selectable [2], moves bot-1-token-0+3#2|bot-1-token-2+3#2|bot-1-token-3+3#2, dice bot-1 3, bot, seconds 0
+ 120650 notify status playing, turn bot-1 playing, rolls [2, 3], selectable [2], moves bot-1-token-0+3#2|bot-1-token-2+3#2|bot-1-token-3+3#2, bot, seconds 0
+ 121400 notify status playing, turn bot-1 playing, rolls [2, 3], selectable [2], moves bot-1-token-0+3#2|bot-1-token-2+3#2|bot-1-token-3+3#2, auto bot-1-token-2+3#2, bot, seconds 0
+ 121400 board plays bot-1-token-2+3#2
+ 121400 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
+ 121400 save turn a rolling rolls [] turns 65 seconds 0 finished false
+ 121400 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
+ 121500 tap roll
+ 121500 sound dice
+ 121500 notify status playing, turn a rolling, rolls [6], selectable [], moves , dice a 6, saving, seconds 0
+ 121500 save turn a rolling rolls [6] turns 65 seconds 0 finished false
+ 121500 notify status playing, turn a rolling, rolls [6], selectable [], moves , dice a 6, seconds 0
+ 121920 sound six
+ 122200 notify status playing, turn a rolling, rolls [6], selectable [], moves , seconds 0
+ 122200 tap roll
+ 122200 sound dice
+ 122200 notify status playing, turn a playing, rolls [6, 4], selectable [1, 2], moves a-token-0:exit#1|a-token-1:exit#1|a-token-2+4#2|a-token-2+6#1|a-token-3+4#2|a-token-3+6#1, dice a 4, saving, seconds 0
+ 122200 save turn a playing rolls [6, 4] turns 65 seconds 0 finished false
+ 122200 notify status playing, turn a playing, rolls [6, 4], selectable [1, 2], moves a-token-0:exit#1|a-token-1:exit#1|a-token-2+4#2|a-token-2+6#1|a-token-3+4#2|a-token-3+6#1, dice a 4, seconds 0
+ 122900 notify status playing, turn a playing, rolls [6, 4], selectable [1, 2], moves a-token-0:exit#1|a-token-1:exit#1|a-token-2+4#2|a-token-2+6#1|a-token-3+4#2|a-token-3+6#1, seconds 0
+ 122900 tap a-token-3+4#2
+ 122900 notify status playing, turn a playing, rolls [6, 4], selectable [1], moves a-token-0:exit#1|a-token-1:exit#1|a-token-2+6#1|a-token-3+6#1, saving, seconds 0
+ 122900 save turn a playing rolls [6, 4] turns 65 seconds 0 finished false
+ 122900 notify status playing, turn a playing, rolls [6, 4], selectable [1], moves a-token-0:exit#1|a-token-1:exit#1|a-token-2+6#1|a-token-3+6#1, seconds 0
+ 123000 tap a-token-0:exit#1
+ 123000 sound enter
+ 123000 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, saving, seconds 0
+ 123000 save turn bot-1 rolling rolls [] turns 66 seconds 0 finished false
+ 123000 notify status playing, turn bot-1 rolling, rolls [], selectable [], moves , bot, seconds 0
+ 123750 sound dice
+ 123750 notify status playing, turn bot-1 playing, rolls [1], selectable [1], moves bot-1-token-0+1#1|bot-1-token-1+1#1|bot-1-token-2+1#1|bot-1-token-3+1#1, dice bot-1 1, bot, saving, seconds 0
+ 123750 save turn bot-1 playing rolls [1] turns 66 seconds 0 finished false
+ 123750 notify status playing, turn bot-1 playing, rolls [1], selectable [1], moves bot-1-token-0+1#1|bot-1-token-1+1#1|bot-1-token-2+1#1|bot-1-token-3+1#1, dice bot-1 1, bot, seconds 0
+ 124450 notify status playing, turn bot-1 playing, rolls [1], selectable [1], moves bot-1-token-0+1#1|bot-1-token-1+1#1|bot-1-token-2+1#1|bot-1-token-3+1#1, bot, seconds 0
+ 125200 notify status playing, turn bot-1 playing, rolls [1], selectable [1], moves bot-1-token-0+1#1|bot-1-token-1+1#1|bot-1-token-2+1#1|bot-1-token-3+1#1, auto bot-1-token-1+1#1, bot, seconds 0
+ 125200 board plays bot-1-token-1+1#1
+ 125200 sound win
+ 125200 haptic medium
+ 125200 notify status playing, turn bot-1 completed, rolls [1], selectable [], moves , seconds 0, game-finished
+ 125200 notify status playing, turn bot-1 completed, rolls [1], selectable [], moves , loading, seconds 0, game-finished
+ 125200 notify status finished, turn bot-1 completed, rolls [1], selectable [], moves , seconds 0, game-finished, finished 2
+ 125300 end: status finished, turn bot-1 completed, rolls [1], selectable [], moves , seconds 0, game-finished, finished 2
+ 125300 pending timers after dispose: 0

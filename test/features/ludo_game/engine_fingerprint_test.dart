@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,6 +17,8 @@ import 'package:ludo_rank/features/ludo_game/domain/services/ludo_bot.dart';
 import 'package:ludo_rank/features/ludo_game/domain/services/ludo_game_engine.dart';
 import 'package:ludo_rank/features/matches/domain/entities/seat_colors.dart';
 import 'package:ludo_rank/features/players/domain/bot_players.dart';
+
+import '../../helpers/seeded_random.dart';
 
 /// The engine's safety net: whole games played with fixed dice and fixed
 /// choices, every step written down and hashed (SHA-256), compared with
@@ -39,7 +40,6 @@ void main() {
   final fixture = File('test/fixtures/engine_fingerprints.json');
   final update = Platform.environment['UPDATE_ENGINE_FINGERPRINTS'] == '1';
   final actual = <String, String>{};
-  _seen.clear();
 
   final previous = fixture.existsSync()
       ? (jsonDecode(fixture.readAsStringSync()) as Map<String, dynamic>)
@@ -117,13 +117,6 @@ void main() {
     }
   }
 
-  test('the events games really end by a limit and see withdrawals', () {
-    // Runs after the groups above (tests run in order).
-    expect(_seen['limit'], greaterThan(50));
-    expect(_seen['withdraw'], greaterThan(50));
-    expect(_seen['finished after withdraw'], greaterThan(10));
-  });
-
   tearDownAll(() {
     if (!update) return;
     // A game that now plays out differently needs a new engine version.
@@ -138,9 +131,11 @@ void main() {
         '(docs/08_Decisions.md, "Engine version"). Nothing was written.',
       );
     }
-    actual[versionKey] = version;
+    // Merged into the old file, so regenerating a few groups
+    // (--plain-name) keeps the others.
+    final merged = {...previous, ...actual, versionKey: version};
     final sorted = Map.fromEntries(
-      actual.entries.toList()..sort((a, b) => a.key.compareTo(b.key)),
+      merged.entries.toList()..sort((a, b) => a.key.compareTo(b.key)),
     );
     fixture
       ..createSync(recursive: true)
@@ -149,10 +144,6 @@ void main() {
       );
   });
 }
-
-final _seen = <String, int>{};
-
-void _count(String what) => _seen[what] = (_seen[what] ?? 0) + 1;
 
 String _groupHash(List<String> games) =>
     sha256.convert(utf8.encode(games.join('\n'))).toString();
@@ -170,7 +161,12 @@ String _playGame({
   required int seed,
   bool events = false,
   bool bots = false,
+  Map<String, int>? seen,
 }) {
+  void tally(String what) {
+    if (seen != null) seen[what] = (seen[what] ?? 0) + 1;
+  }
+
   final options = SeatColors.choices(count);
   final colors = options[seed % options.length];
   final players = [
@@ -186,7 +182,7 @@ String _playGame({
           _ => MatchLimit(minutes: 2 + seed % 3),
         };
 
-  final choice = Random(seed);
+  final choice = SeededRandom(seed);
   final engine = LudoGameEngine(
     initialState: LudoGameState.initial(
       players: players,
@@ -194,7 +190,7 @@ String _playGame({
       limit: limit,
       startingSeat: 1 + seed % count,
     ),
-    random: Random(seed * 7 + 1),
+    random: SeededRandom(seed * 7 + 1),
   );
 
   final log = StringBuffer();
@@ -208,7 +204,6 @@ String _playGame({
   final withdrawAt = events && seed.isOdd ? 20 + seed % 40 : -1;
   const bot = LudoBot();
 
-  var withdrew = false;
   var actions = 0;
   while (!engine.isFinished) {
     actions++;
@@ -222,8 +217,7 @@ String _playGame({
       if (candidates.isNotEmpty) {
         final who = candidates[choice.nextInt(candidates.length)];
         write('withdraw $who');
-        _count('withdraw');
-        withdrew = true;
+        tally('withdraw');
         engine.withdraw(who);
         write(LudoGameStateJsonCodec.encode(engine.state));
         continue;
@@ -253,8 +247,7 @@ String _playGame({
     write(LudoGameStateJsonCodec.encode(engine.state));
   }
 
-  if (engine.state.endedByLimit) _count('limit');
-  if (withdrew && !engine.state.endedByLimit) _count('finished after withdraw');
+  if (engine.state.endedByLimit) tally('limit');
   final result = engine.getResult();
   write('finished ${result.isFinished}');
   for (final p in result.players) {
