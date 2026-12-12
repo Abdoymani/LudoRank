@@ -51,6 +51,21 @@ check "missing targetSdk" "21 ? no" "sdkVersion:'21'"
 
 check "empty output" "? ? no" ""
 
+# The real versionCode, from the package line (split-per-abi: ABI * 1000 + run).
+check_vc() {
+  local name=$1 expected=$2 input=$3 got
+  got=$(printf '%s\n' "$input" | parse_version_code)
+  if [ "$got" = "$expected" ]; then
+    echo "ok   $name"
+  else
+    echo "FAIL $name: expected '$expected', got '$got'"
+    failures=$((failures + 1))
+  fi
+}
+
+check_vc "arm64 versionCode" "2122" "package: name='com.ludorank.ludo_rank' versionCode='2122' versionName='1.0.0' platformBuildVersionName='16'"
+check_vc "no package line" "?" "sdkVersion:'24'"
+
 if [ "$failures" -gt 0 ]; then
   echo "$failures check(s) failed"
   exit 1

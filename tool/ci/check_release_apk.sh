@@ -95,7 +95,9 @@ main() {
 
     badging=$("$aapt" dump badging "$apk")
     read -r min target internet < <(printf '%s\n' "$badging" | parse_badging)
-    echo "minSdk=$min targetSdk=$target"
+    version_code=$(printf '%s\n' "$badging" | parse_version_code)
+    echo "minSdk=$min targetSdk=$target versionCode=$version_code"
+    record_version "$apk" "$version_code"
 
     if ! [[ "$target" =~ ^[0-9]+$ ]] || [ "$target" -lt "$MIN_TARGET_SDK" ]; then
       echo "::error::$apk: targetSdk is $target, needs $MIN_TARGET_SDK or higher"
@@ -113,6 +115,34 @@ main() {
   done
 
   return "$failed"
+}
+
+# Reads `aapt2 dump badging` output on stdin and prints the APK's real
+# versionCode (from the `package:` line), or "?" when there is none.
+# With --split-per-abi it is ABI code * 1000 + build number, not the run
+# number, so crash reports are matched to symbols through this value.
+parse_version_code() {
+  awk '
+    /^package:/ {
+      if (match($0, /versionCode=\047[0-9]+\047/)) {
+        v = substr($0, RSTART + 13, RLENGTH - 14)
+      }
+    }
+    END { print (v == "" ? "?" : v) }
+  '
+}
+
+# Adds "<apk> versionCode=<n> run=<run number>" to the symbols folder's
+# version-map.txt and, in GitHub Actions, a line to the job summary.
+record_version() {
+  local line
+  line="$(basename "$1") versionCode=$2 run=${GITHUB_RUN_NUMBER:-local}"
+  if [ -d build/symbols ]; then
+    printf '%s\n' "$line" >> build/symbols/version-map.txt
+  fi
+  if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    printf -- '- `%s`\n' "$line" >> "$GITHUB_STEP_SUMMARY"
+  fi
 }
 
 # Sourcing the file (for a test) only defines the functions.
