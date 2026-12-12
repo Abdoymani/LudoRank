@@ -92,6 +92,24 @@ void main() {
     );
   }
 
+  /// Opens the tournament page and taps "create final", leaving the
+  /// top-2 / top-4 choice open.
+  Future<void> openFinalChoice(WidgetTester tester) async {
+    await app.pumpPage(tester, TournamentDetailsPage(tournamentId: t));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('create-final')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('create-final')));
+    await tester.pumpAndSettle();
+  }
+
+  /// Opens the final's match setup for the top 2.
+  Future<void> openTop2Final(WidgetTester tester) async {
+    await openFinalChoice(tester);
+    await tester.tap(find.byKey(const ValueKey('final-top-2')));
+    await tester.pumpAndSettle();
+  }
+
   test('the final winner is the champion; its points do not count', () async {
     await seed(status: TournamentStatus.finished);
     // منى wins the final against علي.
@@ -276,13 +294,7 @@ void main() {
 
   testWidgets('the details page makes a final among the top 2', (tester) async {
     await seed();
-    await app.pumpPage(tester, TournamentDetailsPage(tournamentId: t));
-    await tester.pumpAndSettle();
-
-    await tester.ensureVisible(find.byKey(const ValueKey('create-final')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('create-final')));
-    await tester.pumpAndSettle();
+    await openFinalChoice(tester);
 
     expect(find.byKey(const ValueKey('final-top-4')), findsOneWidget);
     expect(find.text('علي، منى'), findsOneWidget);
@@ -324,20 +336,14 @@ void main() {
   });
 
   // Decision 2026-12-10: in a tournament with several modes the final
-  // starts on the first chosen mode, and the organiser can change it.
-  testWidgets('the final starts on the first mode and the mode can change', (
+  // starts on the tournament's first mode in the app's display order (not
+  // the order the organiser picked them), and the organiser can change it.
+  testWidgets('the final starts on the first mode in the app\'s display order '
+      '(not the order the organiser picked), and the mode can change', (
     tester,
   ) async {
     await seed(gameModes: {GameMode.hunter, GameMode.classic});
-    await app.pumpPage(tester, TournamentDetailsPage(tournamentId: t));
-    await tester.pumpAndSettle();
-
-    await tester.ensureVisible(find.byKey(const ValueKey('create-final')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('create-final')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('final-top-2')));
-    await tester.pumpAndSettle();
+    await openTop2Final(tester);
     expect(find.byType(CreateMatchPage), findsOneWidget);
 
     bool isChosen(GameMode mode) => find
@@ -348,7 +354,7 @@ void main() {
         .evaluate()
         .isNotEmpty;
 
-    // Classic comes before hunter in the app's order of modes.
+    // Hunter was picked first, but classic comes first in the app's order.
     expect(isChosen(GameMode.classic), isTrue);
     expect(isChosen(GameMode.hunter), isFalse);
 
