@@ -85,9 +85,10 @@ class LudoGameEngine {
   /// started first) through the same code as a live match, and returns
   /// the state after each action, in order.
   ///
-  /// Throws [StateError] when an action does not fit (a move that is not
-  /// legal then, or a roll while a move is due): the actions are not from
-  /// this match, or from another [engineVersion].
+  /// Throws [StateError], naming the action's index, when an action does
+  /// not fit (a move that is not legal then, a roll while a move is due,
+  /// play time that is not positive or comes after the end): the actions
+  /// are not from this match, or from another [engineVersion].
   static List<LudoGameState> replay({
     required LudoGameState initial,
     required Iterable<EngineAction> actions,
@@ -120,6 +121,14 @@ class LudoGameEngine {
           }
           engine.withdraw(playerId);
         case PlayTimeAction(:final seconds):
+          // A live match never records these: they would only repeat the
+          // state, so they mean the actions are broken.
+          if (seconds <= 0) {
+            throw StateError('action $index: play time $seconds seconds');
+          }
+          if (engine.isFinished) {
+            throw StateError('action $index: play time after the end');
+          }
           engine.addPlayTime(seconds);
       }
       states.add(engine.state);

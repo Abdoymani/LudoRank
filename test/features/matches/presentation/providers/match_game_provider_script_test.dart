@@ -82,10 +82,23 @@ void main() {
       _session(GameMode.twoTokens, ['a', 'b', 'c'], dice: SeededRandom(13)),
     );
     s.play(actions: 12);
+    // A person can withdraw only while the dice and the board are still:
+    // wait for that, as the page does, and check it really happened.
+    s.waitUntilInputUnlocked();
     s.log('-- b withdraws');
-    s.async.run((_) => s.provider.withdrawPlayer('b'));
+    bool? withdrew;
+    s.async.run((_) async => withdrew = await s.provider.withdrawPlayer('b'));
     s.settle();
+    expect(withdrew, isTrue);
+    expect(s.provider.state!.withdrawnPlayerIds, contains('b'));
     s.play(actions: 12);
+    final after = s.lines.skipWhile((l) => !l.endsWith('-- b withdraws'));
+    expect(
+      after.where((l) => l.contains('turn b ')),
+      isEmpty,
+      reason: 'b withdrew: b has no more turns',
+    );
+    expect(after.where((l) => l.contains('turn ')), isNotEmpty);
   });
 
   scriptTest('a paused match is resumed', (s) {
@@ -198,6 +211,7 @@ class Script {
   String? _last;
 
   String get text => '${_lines.join('\n')}\n';
+  List<String> get lines => List.unmodifiable(_lines);
 
   void log(String line) =>
       _lines.add('${async.elapsed.inMilliseconds.toString().padLeft(7)} $line');
@@ -247,6 +261,15 @@ class Script {
   }
 
   void settle() => async.flushMicrotasks();
+
+  /// Lets time pass (at most 5 s) until the dice and the board are still.
+  void waitUntilInputUnlocked() {
+    for (var i = 0; i < 50 && provider.isInputLocked; i++) {
+      async.elapse(const Duration(milliseconds: 100));
+      settle();
+    }
+    expect(provider.isInputLocked, isFalse, reason: 'input never unlocked');
+  }
 
   /// Plays like the screen and a person tapping as soon as they may: the
   /// board plays an offered automatic move (or the computer's), otherwise

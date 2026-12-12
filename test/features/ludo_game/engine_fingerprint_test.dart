@@ -35,7 +35,10 @@ import '../../helpers/seeded_random.dart';
 ///   UPDATE_ENGINE_FINGERPRINTS=1 flutter test test/features/ludo_game/engine_fingerprint_test.dart
 /// after raising [LudoGameEngine.engineVersion] (docs/08_Decisions.md,
 /// "Engine version"): regenerating refuses changed games under the old
-/// version.
+/// version, refuses a lower version, and after a version change refuses
+/// a partial run (--plain-name), since every group gets the new version.
+/// Under the same version, --plain-name regenerates a few groups and
+/// keeps the others.
 void main() {
   final fixture = File('test/fixtures/engine_fingerprints.json');
   final update = Platform.environment['UPDATE_ENGINE_FINGERPRINTS'] == '1';
@@ -96,13 +99,36 @@ void main() {
       });
 
       test('$name, $count players: limits, play time, withdrawals', () {
+        final seen = <String, int>{};
         check(
           'events/$name/$count',
           _groupHash([
             for (var seed = 0; seed < 60; seed++)
-              _playGame(rules: rules, count: count, seed: seed, events: true),
+              _playGame(
+                rules: rules,
+                count: count,
+                seed: seed,
+                events: true,
+                seen: seen,
+              ),
           ]),
         );
+        // Checked apart from the fingerprint: these games really end on a
+        // limit and really have people withdrawing.
+        expect(seen['limit'] ?? 0, greaterThanOrEqualTo(20), reason: '$seen');
+        expect(
+          seen['withdraw'] ?? 0,
+          greaterThanOrEqualTo(15),
+          reason: '$seen',
+        );
+        if (count == 2) {
+          // With two players a withdrawal ends the match.
+          expect(
+            seen['ended by withdraw'] ?? 0,
+            greaterThanOrEqualTo(15),
+            reason: '$seen',
+          );
+        }
       });
 
       test('$name, $count players: computer players', () {
@@ -124,6 +150,28 @@ void main() {
       for (final MapEntry(:key, :value) in actual.entries)
         if (previous.containsKey(key) && previous[key] != value) key,
     ];
+    final stored = int.tryParse(previous[versionKey] ?? '');
+    if (stored != null && LudoGameEngine.engineVersion < stored) {
+      throw StateError(
+        'LudoGameEngine.engineVersion is $version but the fingerprints are '
+        'from version $stored: the version never goes down. Nothing was '
+        'written.',
+      );
+    }
+    if (stored != null && stored != LudoGameEngine.engineVersion) {
+      // A new version stamps every group, so every group must be new.
+      final missing = [
+        for (final key in previous.keys)
+          if (key != versionKey && !actual.containsKey(key)) key,
+      ];
+      if (missing.isNotEmpty) {
+        throw StateError(
+          'engineVersion went from $stored to $version: regenerate every '
+          'group (no --plain-name). Not run: ${missing.join(', ')}. '
+          'Nothing was written.',
+        );
+      }
+    }
     if (changed.isNotEmpty && previous[versionKey] == version) {
       throw StateError(
         'Fingerprints changed (${changed.join(', ')}) but '
@@ -219,6 +267,7 @@ String _playGame({
         write('withdraw $who');
         tally('withdraw');
         engine.withdraw(who);
+        if (engine.isFinished) tally('ended by withdraw');
         write(LudoGameStateJsonCodec.encode(engine.state));
         continue;
       }

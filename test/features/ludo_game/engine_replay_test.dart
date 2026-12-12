@@ -87,6 +87,42 @@ void main() {
         throwsStateError,
       );
     });
+
+    Matcher refusedAt(int index) => throwsA(
+      isA<StateError>().having(
+        (e) => e.message,
+        'message',
+        startsWith('action $index:'),
+      ),
+    );
+
+    test('play time that is not positive, during play', () {
+      final firstMove = game.actions.indexWhere((a) => a is MoveAction);
+      for (final seconds in [-5, 0]) {
+        expect(
+          () => LudoGameEngine.replay(
+            initial: game.initial,
+            actions: [...game.actions.take(firstMove), PlayTimeAction(seconds)],
+          ),
+          refusedAt(firstMove),
+          reason: '$seconds seconds',
+        );
+      }
+    });
+
+    test('play time after the end', () {
+      expect(game.states.last.isFinished, isTrue);
+      for (final seconds in [-1, 0, 1]) {
+        expect(
+          () => LudoGameEngine.replay(
+            initial: game.initial,
+            actions: [...game.actions, PlayTimeAction(seconds)],
+          ),
+          refusedAt(game.actions.length),
+          reason: '$seconds seconds',
+        );
+      }
+    });
   });
 
   test('the same move compares equal as an action', () {
