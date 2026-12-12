@@ -2,8 +2,6 @@ import 'dart:math';
 
 import 'package:meta/meta.dart' show visibleForTesting;
 
-import 'package:ludo_rank/features/players/domain/bot_players.dart';
-
 import '../constants/ludo_paths.dart';
 import '../constants/safe_cells.dart';
 import '../entities/ludo_player.dart';
@@ -653,12 +651,14 @@ class LudoGameEngine {
   /// Whether [playerId] may still withdraw: a person (computer players
   /// never withdraw), the match is running and they neither finished nor
   /// withdrew already.
-  bool canWithdraw(String playerId) =>
-      !BotPlayers.isBot(playerId) &&
-      _state.isStarted &&
-      !_state.isFinished &&
-      _state.getPlayerById(playerId) != null &&
-      !_state.isOut(playerId);
+  bool canWithdraw(String playerId) {
+    final player = _state.getPlayerById(playerId);
+    return player != null &&
+        !player.isBot &&
+        _state.isStarted &&
+        !_state.isFinished &&
+        !_state.isOut(playerId);
+  }
 
   /// [playerId] leaves this match (decision 08, 2026-12-02): they take
   /// the last place still free (the first to leave is last) with that
@@ -709,8 +709,7 @@ class LudoGameEngine {
         .where((p) => !_state.isOut(p.playerId))
         .toList();
     final onlyComputersLeft =
-        stillPlaying.isNotEmpty &&
-        stillPlaying.every((p) => BotPlayers.isBot(p.playerId));
+        stillPlaying.isNotEmpty && stillPlaying.every((p) => p.isBot);
 
     if (_matchEndReached || onlyComputersLeft) {
       _state = _state.copyWith(

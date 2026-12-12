@@ -25,6 +25,11 @@ class LudoPlayer extends Equatable {
   /// finishOpenFor, never this number alone.
   final int captureCount;
 
+  /// A computer player (it never withdraws, and a match where only
+  /// computers are left ends). Set when the match is made and when a saved
+  /// match is read; never written to the saved JSON.
+  final bool isBot;
+
   const LudoPlayer({
     required this.id,
     required this.playerId,
@@ -33,6 +38,7 @@ class LudoPlayer extends Equatable {
     required this.seat,
     required this.tokens,
     this.captureCount = 0,
+    this.isBot = false,
   });
 
   LudoPlayer copyWith({
@@ -43,6 +49,7 @@ class LudoPlayer extends Equatable {
     int? seat,
     List<LudoToken>? tokens,
     int? captureCount,
+    bool? isBot,
   }) {
     return LudoPlayer(
       id: id ?? this.id,
@@ -52,6 +59,7 @@ class LudoPlayer extends Equatable {
       seat: seat ?? this.seat,
       tokens: tokens ?? this.tokens,
       captureCount: captureCount ?? this.captureCount,
+      isBot: isBot ?? this.isBot,
     );
   }
 
@@ -64,6 +72,7 @@ class LudoPlayer extends Equatable {
     seat,
     tokens,
     captureCount,
+    isBot,
   ];
 }
 

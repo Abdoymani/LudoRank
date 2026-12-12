@@ -389,6 +389,7 @@ MatchGameSession _session(
         name: ids[i],
         color: colors[i],
         seat: i + 1,
+        isBot: BotPlayers.isBot(ids[i]),
         tokens: List.generate(
           4,
           (t) => LudoToken(

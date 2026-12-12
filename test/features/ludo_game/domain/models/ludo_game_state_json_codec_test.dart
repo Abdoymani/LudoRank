@@ -35,6 +35,21 @@ void main() {
       expect(restored, originalState);
     });
 
+    test('a computer player is known by its id, never stored', () {
+      final withBot = originalState.copyWith(
+        players: [
+          for (final p in originalState.players)
+            p.seat == 2 ? p.copyWith(playerId: 'bot-1', isBot: true) : p,
+        ],
+      );
+      final json = LudoGameStateJsonCodec.encode(withBot);
+
+      expect(json, isNot(contains('isBot')));
+      final restored = LudoGameStateJsonCodec.decode(json);
+      expect(restored, withBot);
+      expect(restored.players.map((p) => p.isBot), [false, true]);
+    });
+
     test('preserves token movement and special states', () {
       final json = LudoGameStateJsonCodec.encode(originalState);
 

@@ -1,3 +1,4 @@
+import 'package:ludo_rank/features/players/domain/bot_players.dart';
 import 'dart:convert';
 
 import '../constants/safe_cells.dart';
@@ -161,9 +162,11 @@ class LudoGameStateJsonCodec {
       throw FormatException('player.captureCount خارج المدى: $captureCount');
     }
 
+    final playerId = _asString(json['playerId'], 'player.playerId');
+
     return LudoPlayer(
       id: _asString(json['id'], 'player.id'),
-      playerId: _asString(json['playerId'], 'player.playerId'),
+      playerId: playerId,
       name: _asString(json['name'], 'player.name'),
       color: _enumByName(LudoPlayerColor.values, json['color'], 'player.color'),
       seat: _asInt(json['seat'], 'player.seat'),
@@ -171,6 +174,8 @@ class LudoGameStateJsonCodec {
           .map((item) => _tokenFromJson(_asMap(item, 'player.tokens[]')))
           .toList(growable: false),
       captureCount: captureCount,
+      // Not stored: a computer player is known by its id.
+      isBot: BotPlayers.isBot(playerId),
     );
   }
 

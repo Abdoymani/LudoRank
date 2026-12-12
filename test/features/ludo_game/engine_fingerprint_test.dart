@@ -252,6 +252,7 @@ LudoPlayer _player(String id, int seat, LudoPlayerColor color) => LudoPlayer(
   name: id,
   color: color,
   seat: seat,
+  isBot: BotPlayers.isBot(id),
   tokens: List.generate(
     4,
     (i) => LudoToken(
