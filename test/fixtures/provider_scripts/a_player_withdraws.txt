@@ -1,0 +1,142 @@
+      0 notify no match (loading true, null)
+      0 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
+      0 screen shown
+      0 tap roll
+      0 sound dice
+      0 notify status playing, turn a rolling, rolls [6], selectable [], moves , dice a 6, saving, seconds 0
+      0 save turn a rolling rolls [6] turns 1 seconds 0 finished false
+      0 notify status playing, turn a rolling, rolls [6], selectable [], moves , dice a 6, seconds 0
+    420 sound six
+    700 notify status playing, turn a rolling, rolls [6], selectable [], moves , seconds 0
+    700 tap roll
+    700 sound dice
+    700 notify status playing, turn a playing, rolls [6, 5], selectable [1, 2], moves a-token-0+5#2|a-token-0+6#1|a-token-1:exit#1|a-token-2:exit#1|a-token-3:exit#1, dice a 5, saving, seconds 0
+    700 save turn a playing rolls [6, 5] turns 1 seconds 0 finished false
+    700 notify status playing, turn a playing, rolls [6, 5], selectable [1, 2], moves a-token-0+5#2|a-token-0+6#1|a-token-1:exit#1|a-token-2:exit#1|a-token-3:exit#1, dice a 5, seconds 0
+   1400 notify status playing, turn a playing, rolls [6, 5], selectable [1, 2], moves a-token-0+5#2|a-token-0+6#1|a-token-1:exit#1|a-token-2:exit#1|a-token-3:exit#1, seconds 0
+   1400 tap a-token-2:exit#1
+   1400 sound enter
+   1400 notify status playing, turn a playing, rolls [6, 5], selectable [2], moves a-token-0+5#2|a-token-2+5#2, saving, seconds 0
+   1400 save turn a playing rolls [6, 5] turns 1 seconds 0 finished false
+   1400 notify status playing, turn a playing, rolls [6, 5], selectable [2], moves a-token-0+5#2|a-token-2+5#2, seconds 0
+   1500 tap a-token-0+5#2
+   1500 notify status playing, turn b rolling, rolls [], selectable [], moves , saving, seconds 0
+   1500 save turn b rolling rolls [] turns 2 seconds 0 finished false
+   1500 notify status playing, turn b rolling, rolls [], selectable [], moves , seconds 0
+   1600 tap roll
+   1600 sound dice
+   1600 notify status playing, turn b rolling, rolls [6], selectable [], moves , dice b 6, saving, seconds 0
+   1600 save turn b rolling rolls [6] turns 2 seconds 0 finished false
+   1600 notify status playing, turn b rolling, rolls [6], selectable [], moves , dice b 6, seconds 0
+   2020 sound six
+   2300 notify status playing, turn b rolling, rolls [6], selectable [], moves , seconds 0
+   2300 tap roll
+   2300 sound dice
+   2300 notify status playing, turn b playing, rolls [6, 3], selectable [1, 2], moves b-token-0+3#2|b-token-0+6#1|b-token-1:exit#1|b-token-2:exit#1|b-token-3:exit#1, dice b 3, saving, seconds 0
+   2300 save turn b playing rolls [6, 3] turns 2 seconds 0 finished false
+   2300 notify status playing, turn b playing, rolls [6, 3], selectable [1, 2], moves b-token-0+3#2|b-token-0+6#1|b-token-1:exit#1|b-token-2:exit#1|b-token-3:exit#1, dice b 3, seconds 0
+   3000 notify status playing, turn b playing, rolls [6, 3], selectable [1, 2], moves b-token-0+3#2|b-token-0+6#1|b-token-1:exit#1|b-token-2:exit#1|b-token-3:exit#1, seconds 0
+   3000 tap b-token-1:exit#1
+   3000 sound enter
+   3000 notify status playing, turn b playing, rolls [6, 3], selectable [2], moves b-token-0+3#2|b-token-1+3#2, saving, seconds 0
+   3000 save turn b playing rolls [6, 3] turns 2 seconds 0 finished false
+   3000 notify status playing, turn b playing, rolls [6, 3], selectable [2], moves b-token-0+3#2|b-token-1+3#2, seconds 0
+   3100 tap b-token-1+3#2
+   3100 notify status playing, turn c rolling, rolls [], selectable [], moves , saving, seconds 0
+   3100 save turn c rolling rolls [] turns 3 seconds 0 finished false
+   3100 notify status playing, turn c rolling, rolls [], selectable [], moves , seconds 0
+   3200 tap roll
+   3200 sound dice
+   3200 notify status playing, turn c rolling, rolls [6], selectable [], moves , dice c 6, saving, seconds 0
+   3200 save turn c rolling rolls [6] turns 3 seconds 0 finished false
+   3200 notify status playing, turn c rolling, rolls [6], selectable [], moves , dice c 6, seconds 0
+   3620 sound six
+   3900 notify status playing, turn c rolling, rolls [6], selectable [], moves , seconds 0
+   3900 tap roll
+   3900 sound dice
+   3900 notify status playing, turn c playing, rolls [6, 4], selectable [1, 2], moves c-token-0+4#2|c-token-0+6#1|c-token-1:exit#1|c-token-2:exit#1|c-token-3:exit#1, dice c 4, saving, seconds 0
+   3900 save turn c playing rolls [6, 4] turns 3 seconds 0 finished false
+   3900 notify status playing, turn c playing, rolls [6, 4], selectable [1, 2], moves c-token-0+4#2|c-token-0+6#1|c-token-1:exit#1|c-token-2:exit#1|c-token-3:exit#1, dice c 4, seconds 0
+   4600 notify status playing, turn c playing, rolls [6, 4], selectable [1, 2], moves c-token-0+4#2|c-token-0+6#1|c-token-1:exit#1|c-token-2:exit#1|c-token-3:exit#1, seconds 0
+   4600 tap c-token-0+6#1
+   4600 notify status playing, turn c playing, rolls [6, 4], selectable [2], moves c-token-0+4#2, saving, seconds 0
+   4600 save turn c playing rolls [6, 4] turns 3 seconds 0 finished false
+   4600 notify status playing, turn c playing, rolls [6, 4], selectable [2], moves c-token-0+4#2, seconds 0
+   4700 tap c-token-0+4#2
+   4700 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
+   4700 save turn a rolling rolls [] turns 4 seconds 0 finished false
+   4700 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
+   4800 -- b withdraws
+   4800 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
+   4800 save turn a rolling rolls [] turns 4 seconds 0 finished false
+   4800 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
+   4800 tap roll
+   4800 sound dice
+   4800 notify status playing, turn a playing, rolls [3], selectable [1], moves a-token-0+3#1|a-token-2+3#1, dice a 3, saving, seconds 0
+   4800 save turn a playing rolls [3] turns 4 seconds 0 finished false
+   4800 notify status playing, turn a playing, rolls [3], selectable [1], moves a-token-0+3#1|a-token-2+3#1, dice a 3, seconds 0
+   5500 notify status playing, turn a playing, rolls [3], selectable [1], moves a-token-0+3#1|a-token-2+3#1, seconds 0
+   5500 tap a-token-0+3#1
+   5500 notify status playing, turn c rolling, rolls [], selectable [], moves , saving, seconds 0
+   5500 save turn c rolling rolls [] turns 5 seconds 0 finished false
+   5500 notify status playing, turn c rolling, rolls [], selectable [], moves , seconds 0
+   5600 tap roll
+   5600 sound dice
+   5600 notify status playing, turn c playing, rolls [5], selectable [1], moves c-token-0+5#1, dice c 5, saving, seconds 0
+   5600 save turn c playing rolls [5] turns 5 seconds 0 finished false
+   5600 notify status playing, turn c playing, rolls [5], selectable [1], moves c-token-0+5#1, dice c 5, seconds 0
+   6300 notify status playing, turn c playing, rolls [5], selectable [1], moves c-token-0+5#1, seconds 0
+   6300 notify status playing, turn c playing, rolls [5], selectable [1], moves c-token-0+5#1, auto c-token-0+5#1, seconds 0
+   6300 board plays c-token-0+5#1
+   6300 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
+   6300 save turn a rolling rolls [] turns 6 seconds 0 finished false
+   6300 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
+   6400 tap roll
+   6400 sound dice
+   6400 notify status playing, turn a playing, rolls [3], selectable [1], moves a-token-0+3#1|a-token-2+3#1, dice a 3, saving, seconds 0
+   6400 save turn a playing rolls [3] turns 6 seconds 0 finished false
+   6400 notify status playing, turn a playing, rolls [3], selectable [1], moves a-token-0+3#1|a-token-2+3#1, dice a 3, seconds 0
+   7100 notify status playing, turn a playing, rolls [3], selectable [1], moves a-token-0+3#1|a-token-2+3#1, seconds 0
+   7100 tap a-token-0+3#1
+   7100 notify status playing, turn c rolling, rolls [], selectable [], moves , saving, seconds 0
+   7100 save turn c rolling rolls [] turns 7 seconds 0 finished false
+   7100 notify status playing, turn c rolling, rolls [], selectable [], moves , seconds 0
+   7200 tap roll
+   7200 sound dice
+   7200 notify status playing, turn c rolling, rolls [6], selectable [], moves , dice c 6, saving, seconds 0
+   7200 save turn c rolling rolls [6] turns 7 seconds 0 finished false
+   7200 notify status playing, turn c rolling, rolls [6], selectable [], moves , dice c 6, seconds 0
+   7620 sound six
+   7900 notify status playing, turn c rolling, rolls [6], selectable [], moves , seconds 0
+   7900 tap roll
+   7900 sound dice
+   7900 notify status playing, turn c playing, rolls [6, 3], selectable [1, 2], moves c-token-0+3#2|c-token-0+6#1|c-token-1:exit#1|c-token-2:exit#1|c-token-3:exit#1, dice c 3, saving, seconds 0
+   7900 save turn c playing rolls [6, 3] turns 7 seconds 0 finished false
+   7900 notify status playing, turn c playing, rolls [6, 3], selectable [1, 2], moves c-token-0+3#2|c-token-0+6#1|c-token-1:exit#1|c-token-2:exit#1|c-token-3:exit#1, dice c 3, seconds 0
+   8600 notify status playing, turn c playing, rolls [6, 3], selectable [1, 2], moves c-token-0+3#2|c-token-0+6#1|c-token-1:exit#1|c-token-2:exit#1|c-token-3:exit#1, seconds 0
+   8600 tap c-token-0+3#2
+   8600 notify status playing, turn c playing, rolls [6, 3], selectable [1], moves c-token-0+6#1|c-token-1:exit#1|c-token-2:exit#1|c-token-3:exit#1, saving, seconds 0
+   8600 save turn c playing rolls [6, 3] turns 7 seconds 0 finished false
+   8600 notify status playing, turn c playing, rolls [6, 3], selectable [1], moves c-token-0+6#1|c-token-1:exit#1|c-token-2:exit#1|c-token-3:exit#1, seconds 0
+   8700 tap c-token-3:exit#1
+   8700 sound enter
+   8700 notify status playing, turn a rolling, rolls [], selectable [], moves , saving, seconds 0
+   8700 save turn a rolling rolls [] turns 8 seconds 0 finished false
+   8700 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
+   8800 tap roll
+   8800 sound dice
+   8800 notify status playing, turn a playing, rolls [1], selectable [1], moves a-token-0+1#1|a-token-2+1#1, dice a 1, saving, seconds 0
+   8800 save turn a playing rolls [1] turns 8 seconds 0 finished false
+   8800 notify status playing, turn a playing, rolls [1], selectable [1], moves a-token-0+1#1|a-token-2+1#1, dice a 1, seconds 0
+   9500 notify status playing, turn a playing, rolls [1], selectable [1], moves a-token-0+1#1|a-token-2+1#1, seconds 0
+   9500 tap a-token-0+1#1
+   9500 notify status playing, turn c rolling, rolls [], selectable [], moves , saving, seconds 0
+   9500 save turn c rolling rolls [] turns 9 seconds 0 finished false
+   9500 notify status playing, turn c rolling, rolls [], selectable [], moves , seconds 0
+   9600 tap roll
+   9600 sound dice
+   9600 notify status playing, turn c playing, rolls [2], selectable [1], moves c-token-0+2#1|c-token-3+2#1, dice c 2, saving, seconds 0
+   9600 save turn c playing rolls [2] turns 9 seconds 0 finished false
+   9600 notify status playing, turn c playing, rolls [2], selectable [1], moves c-token-0+2#1|c-token-3+2#1, dice c 2, seconds 0
+   9700 end: status playing, turn c playing, rolls [2], selectable [1], moves c-token-0+2#1|c-token-3+2#1, dice c 2, seconds 0
+   9700 pending timers after dispose: 0
