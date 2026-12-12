@@ -83,6 +83,41 @@ void main() {
     },
   );
 
+  test('the app\'s connection setup (trusted_schema off) still upgrades '
+      'and fills defaults', () async {
+    await database.close();
+    database = AppDatabase.forTesting(
+      NativeDatabase(databaseFile, setup: AppDatabase.setUpConnection),
+    );
+
+    // Opening runs the whole upgrade from schema 2 with this setup.
+    expect(await database.select(database.matches).get(), hasLength(1));
+    final pragmas = await database
+        .customSelect(
+          'SELECT (SELECT trusted_schema FROM pragma_trusted_schema) AS t, '
+          '(SELECT journal_mode FROM pragma_journal_mode) AS j',
+        )
+        .getSingle();
+    expect(pragmas.read<int>('t'), 0);
+    expect(pragmas.read<String>('j'), 'wal');
+
+    // created_at / updated_at defaults use strftime() from the schema.
+    await database
+        .into(database.matches)
+        .insert(
+          MatchesCompanion.insert(
+            id: 'match-2',
+            tournamentId: 'tournament-1',
+            matchNumber: 2,
+            status: 'pending',
+          ),
+        );
+    final added = await (database.select(
+      database.matches,
+    )..where((m) => m.id.equals('match-2'))).getSingle();
+    expect(added.createdAt.year, greaterThanOrEqualTo(2026));
+  });
+
   group('interrupted upgrade', () {
     Future<Set<String>> matchColumns(sqlite.Database raw) async {
       return raw
