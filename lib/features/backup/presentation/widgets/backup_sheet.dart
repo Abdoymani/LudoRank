@@ -634,8 +634,11 @@ class _BackupSheetState extends State<BackupSheet> {
       ),
     );
     if (confirmed != true || !mounted) return;
-    await log.clear();
-    if (mounted) _showMessage('سجل الأخطاء اتمسح.');
+    final cleared = await log.clear();
+    if (!mounted) return;
+    _showMessage(
+      cleared ? 'سجل الأخطاء اتمسح.' : 'ما قدرناش نمسح السجل، جرّب تاني.',
+    );
   }
 
   Future<void> _restore({File? file}) async {

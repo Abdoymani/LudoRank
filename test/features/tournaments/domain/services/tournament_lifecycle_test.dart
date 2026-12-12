@@ -19,6 +19,8 @@ import 'package:ludo_rank/features/tournaments/data/repositories/tournament_repo
 import 'package:ludo_rank/features/tournaments/domain/entities/tournament.dart';
 import 'package:ludo_rank/features/tournaments/domain/services/tournament_lifecycle_service.dart';
 
+import '../../../../helpers/fake_error_log.dart';
+
 final _now = DateTime(2026, 11, 21);
 
 void main() {
@@ -340,7 +342,7 @@ void main() {
 
     test('a finished final that cannot end the tournament is noted in the '
         'error log, without names', () async {
-      final log = _RecordingErrorLog();
+      final log = FakeErrorLog();
       final logged = TournamentLifecycleService(
         tournamentRepository: tournaments,
         matchRepository: matches,
@@ -351,7 +353,7 @@ void main() {
       // Another match is still open: the tournament stays running.
       await logged.finishAfterFinal('t1');
       expect(await tournamentStatus(), TournamentStatus.running);
-      final noted = log.recorded.single;
+      final noted = log.errors.single;
       expect(
         noted,
         isA<FinalNotFinished>().having(
@@ -447,24 +449,4 @@ class _FailingClearRepository implements MatchGameStateRepository {
     required String matchId,
     required LudoGameState state,
   }) async {}
-}
-
-class _RecordingErrorLog implements ErrorLog {
-  final recorded = <Object>[];
-
-  @override
-  void record(Object error, StackTrace? stack, {String source = 'app'}) =>
-      recorded.add(error);
-
-  @override
-  Future<void> clear() async {}
-
-  @override
-  Future<int> count() async => recorded.length;
-
-  @override
-  Future<String?> exportFile() async => null;
-
-  @override
-  Future<void> prune() async {}
 }

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:meta/meta.dart' show visibleForTesting;
 import 'package:path/path.dart' as p;
 
 import 'package:ludo_rank/features/error_log/domain/error_log.dart';
@@ -16,11 +17,13 @@ class FileErrorLog implements ErrorLog {
   /// The log's file name, also the name of the shared file.
   static const String fileName = 'ludorank-errors.txt';
 
-  /// Entries waiting to be written; more than this (an error storm) are
-  /// dropped.
+  /// Entries waiting to be written; past this (an error storm) the
+  /// oldest waiting entry goes to make room for the newest.
   static const int maxPending = 50;
 
   final Future<Directory> Function() _directory;
+
+  final Future<void> Function(File file) _deleteFile;
 
   final DateTime Function() _now;
 
@@ -35,15 +38,17 @@ class FileErrorLog implements ErrorLog {
   FileErrorLog({
     required Future<Directory> Function() directory,
     DateTime Function()? now,
+    @visibleForTesting Future<void> Function(File file)? deleteFile,
   }) : _directory = directory,
-       _now = now ?? DateTime.now;
+       _now = now ?? DateTime.now,
+       _deleteFile = deleteFile ?? ((file) => file.delete());
 
   @override
   void record(Object error, StackTrace? stack, {String source = 'app'}) {
     if (_recording) return;
     _recording = true;
     try {
-      if (_pending.length >= maxPending) return;
+      if (_pending.length >= maxPending) _pending.removeAt(0);
       _pending.add(
         ErrorLogEntry.fromError(error, stack, time: _now(), source: source),
       );
@@ -76,12 +81,28 @@ class FileErrorLog implements ErrorLog {
     return (await _file()).path;
   });
 
+  /// Deletes the log and the temporary file a failed write may leave
+  /// behind (it can hold entries too). A file that is not there counts as
+  /// deleted.
   @override
-  Future<void> clear() => _run(() async {
-    _pending.clear();
-    final file = await _file();
-    if (await file.exists()) await file.delete();
-  }).then((_) {});
+  Future<bool> clear() async {
+    final cleared = await _run(() async {
+      _pending.clear();
+      final file = await _file();
+      var ok = true;
+      for (final each in [file, _tempOf(file)]) {
+        try {
+          if (await each.exists()) await _deleteFile(each);
+        } on PathNotFoundException {
+          // Gone already.
+        } catch (_) {
+          ok = false;
+        }
+      }
+      return ok;
+    });
+    return cleared ?? false;
+  }
 
   /// Queues [job] after the others. Its errors are swallowed (null).
   Future<T?> _run<T>(Future<T> Function() job) {
@@ -106,6 +127,8 @@ class FileErrorLog implements ErrorLog {
 
   Future<File> _file() async =>
       File(p.join((await _directory()).path, fileName));
+
+  File _tempOf(File file) => File('${file.path}.tmp');
 
   Future<List<ErrorLogEntry>> _read() async {
     final file = await _file();
@@ -133,7 +156,7 @@ class FileErrorLog implements ErrorLog {
       return;
     }
     await file.parent.create(recursive: true);
-    final temp = File('${file.path}.tmp');
+    final temp = _tempOf(file);
     await temp.writeAsString(
       entries.map((e) => '${e.toLine()}\n').join(),
       flush: true,

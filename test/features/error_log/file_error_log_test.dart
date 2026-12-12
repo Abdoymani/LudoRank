@@ -8,6 +8,8 @@ import 'package:ludo_rank/features/error_log/data/file_error_log.dart';
 import 'package:ludo_rank/features/error_log/domain/error_log.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 
+import '../../helpers/fake_error_log.dart';
+
 final _start = DateTime.utc(2026, 12, 10, 12);
 
 /// An error whose message records another error while it is printed.
@@ -26,26 +28,6 @@ class _LoopingError {
 class _BadToString {
   @override
   String toString() => throw StateError('no');
-}
-
-class _FakeLog implements ErrorLog {
-  final recorded = <(Object, String)>[];
-
-  @override
-  void record(Object error, StackTrace? stack, {String source = 'app'}) =>
-      recorded.add((error, source));
-
-  @override
-  Future<void> clear() async {}
-
-  @override
-  Future<int> count() async => recorded.length;
-
-  @override
-  Future<String?> exportFile() async => null;
-
-  @override
-  Future<void> prune() async {}
 }
 
 StackTrace _deepStack(int frames) => StackTrace.fromString(
@@ -200,9 +182,43 @@ void main() {
   test('clear deletes every entry', () async {
     log.record(StateError('a'), null);
     await log.flushed();
-    await log.clear();
+    expect(await log.clear(), isTrue);
     expect(logFile().existsSync(), isFalse);
     expect(await log.exportFile(), isNull);
+    // Nothing to delete is a success too.
+    expect(await log.clear(), isTrue);
+  });
+
+  test('clear deletes a temporary file left by a failed write', () async {
+    final temp = File('${logFile().path}.tmp')
+      ..writeAsStringSync(
+        '${ErrorLogEntry.fromError(StateError('left'), null, time: _start).toLine()}\n',
+      );
+    expect(logFile().existsSync(), isFalse);
+
+    expect(await log.clear(), isTrue);
+    expect(temp.existsSync(), isFalse);
+  });
+
+  test('clear says so when a file cannot be deleted', () async {
+    final failing = FileErrorLog(
+      directory: () async => dir,
+      now: () => now,
+      deleteFile: (file) async {
+        if (file.path.endsWith('.tmp')) {
+          throw FileSystemException('locked', file.path);
+        }
+        await file.delete();
+      },
+    );
+    failing.record(StateError('a'), null);
+    await failing.flushed();
+    final temp = File('${logFile().path}.tmp')..writeAsStringSync('x\n');
+
+    expect(await failing.clear(), isFalse);
+    // The other file is still deleted.
+    expect(logFile().existsSync(), isFalse);
+    expect(temp.existsSync(), isTrue);
   });
 
   test('a broken line in the file is skipped', () async {
@@ -223,7 +239,7 @@ void main() {
     expect(await noFolder.count(), 0);
     expect(await noFolder.exportFile(), isNull);
     await noFolder.prune();
-    await noFolder.clear();
+    expect(await noFolder.clear(), isFalse);
 
     // The "folder" is a file: every write fails.
     final file = File('${dir.path}/not-a-folder')..writeAsStringSync('x');
@@ -245,12 +261,22 @@ void main() {
     expect(messages, ['outer', '(no message)']);
   });
 
-  test('a storm of errors is capped while it waits to be written', () async {
-    for (var i = 0; i < FileErrorLog.maxPending + 30; i++) {
-      log.record(StateError('$i'), null);
+  test('a storm keeps the newest entries while they wait to be written', () {
+    // All 60 are recorded before the first write starts.
+    const total = 60;
+    for (var i = 0; i < total; i++) {
+      log.record(StateError('e$i'), null);
     }
-    await log.flushed();
-    expect(await log.count(), lessThanOrEqualTo(FileErrorLog.maxPending + 1));
+    return log.flushed().then((_) {
+      final messages = [
+        for (final line in logFile().readAsLinesSync())
+          ErrorLogEntry.fromLine(line)!.message,
+      ];
+      expect(messages, [
+        for (var i = total - FileErrorLog.maxPending; i < total; i++)
+          'Bad state: e$i',
+      ]);
+    });
   });
 
   group('handlers', () {
@@ -268,7 +294,7 @@ void main() {
     });
 
     test('record the error, then call the handler that was there', () {
-      final fake = _FakeLog();
+      final fake = FakeErrorLog();
       final flutterSeen = <Object>[];
       final platformSeen = <Object>[];
       FlutterError.onError = (details) => flutterSeen.add(details.exception);
@@ -298,7 +324,7 @@ void main() {
     });
 
     test('without an old platform handler the engine still prints it', () {
-      final fake = _FakeLog();
+      final fake = FakeErrorLog();
       PlatformDispatcher.instance.onError = null;
       installErrorLogHandlers(fake);
       expect(

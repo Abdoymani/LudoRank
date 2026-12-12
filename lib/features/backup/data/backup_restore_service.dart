@@ -354,8 +354,10 @@ class BackupRestoreService {
       throw const RestoreFailure(RestoreFailureReason.notABackup);
     }
 
-    // Before any row is read.
-    for (final key in _jsonLists) {
+    // Before any row is read. The list names come from
+    // [JsonImportLimits.maxRows]; each must still have a limit in
+    // [_jsonRowLimits] (a test may pass a map without one).
+    for (final key in JsonImportLimits.maxRows.keys) {
       _checkRowLimit(key, data[key]);
     }
 
@@ -383,16 +385,6 @@ class BackupRestoreService {
       fromJson: true,
     );
   }
-
-  /// The lists a JSON export is read from (see [_writeJsonToFile]).
-  static const List<String> _jsonLists = [
-    'players',
-    'tournaments',
-    'tournamentPlayers',
-    'matches',
-    'matchPlayers',
-    'matchPlayerStats',
-  ];
 
   /// Refuses [value] (the list under [key]) when it is longer than its
   /// limit. A list without a limit is refused too: every list read from a
@@ -1061,7 +1053,7 @@ final class SourceDatabaseCheck {
   /// makes (see [_unexpectedSchemaEntry] and [_unexpectedIndex]); throws
   /// [RestoreFailure].
   void _checkSchema(sqlite.Database raw) {
-    final entries = [
+    final entries = <_SchemaRow>[
       for (final row in raw.select(
         'SELECT type, name, tbl_name, rootpage, sql FROM sqlite_master',
       ))
@@ -1121,12 +1113,7 @@ final class SourceDatabaseCheck {
   /// Refused: triggers, views, virtual tables (rootpage 0, whatever their
   /// name or SQL text), any other table, any other sqlite_* name, and an
   /// index on any other table.
-  String? _unexpectedSchemaEntry(
-    List<
-      ({String? type, String? name, String? table, int? rootpage, String? sql})
-    >
-    entries,
-  ) {
+  String? _unexpectedSchemaEntry(List<_SchemaRow> entries) {
     final allowed = allowedTableNames;
 
     for (final entry in entries) {
@@ -1163,13 +1150,7 @@ final class SourceDatabaseCheck {
   /// (WHERE) runs SQL from the file on every write to its table. The app
   /// makes neither, so one is refused unless its CREATE statement is
   /// exactly one of the app's own ([appIndexSql]). Null when all is well.
-  String? _unexpectedIndex(
-    sqlite.Database raw,
-    List<
-      ({String? type, String? name, String? table, int? rootpage, String? sql})
-    >
-    entries,
-  ) {
+  String? _unexpectedIndex(sqlite.Database raw, List<_SchemaRow> entries) {
     for (final entry in entries) {
       if (entry.type != 'index' || entry.name == null) continue;
       final name = entry.name!;
@@ -1241,6 +1222,15 @@ abstract final class JsonImportLimits {
     'matchPlayerStats': 800000,
   };
 }
+
+/// One row of a backup's sqlite_master, as the restore checks read it.
+typedef _SchemaRow = ({
+  String? type,
+  String? name,
+  String? table,
+  int? rootpage,
+  String? sql,
+});
 
 /// Values for tournament fields that older exports do not have.
 abstract final class TournamentJsonDefaults {

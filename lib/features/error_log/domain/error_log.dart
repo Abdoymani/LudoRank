@@ -26,8 +26,9 @@ abstract interface class ErrorLog {
   /// recorded.
   Future<String?> exportFile();
 
-  /// Deletes every entry.
-  Future<void> clear();
+  /// Deletes every entry. True when nothing is left; false when a file
+  /// could not be deleted (never throws).
+  Future<bool> clear();
 }
 
 /// What the log keeps.

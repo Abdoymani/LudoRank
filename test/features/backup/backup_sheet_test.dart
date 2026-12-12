@@ -9,8 +9,9 @@ import 'package:ludo_rank/core/settings/app_settings.dart';
 import 'package:ludo_rank/features/backup/data/backup_restore_service.dart';
 import 'package:ludo_rank/features/backup/data/data_export_service.dart';
 import 'package:ludo_rank/features/backup/presentation/widgets/backup_sheet.dart';
-import 'package:ludo_rank/features/error_log/domain/error_log.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../helpers/fake_error_log.dart';
 
 final _now = DateTime(2026, 11, 29, 21);
 
@@ -90,29 +91,6 @@ class _FakeRestore extends BackupRestoreService {
 
   @override
   Future<List<File>> weeklyBackups() async => weekly;
-}
-
-class _FakeErrorLog implements ErrorLog {
-  String? path;
-  var cleared = 0;
-
-  @override
-  void record(Object error, StackTrace? stack, {String source = 'app'}) {}
-
-  @override
-  Future<void> clear() async {
-    cleared++;
-    path = null;
-  }
-
-  @override
-  Future<int> count() async => path == null ? 0 : 1;
-
-  @override
-  Future<String?> exportFile() async => path;
-
-  @override
-  Future<void> prune() async {}
 }
 
 void main() {
@@ -372,14 +350,14 @@ void main() {
   });
 
   group('error log', () {
-    late _FakeErrorLog errorLog;
+    late FakeErrorLog errorLog;
     late List<String> sharedLogs;
 
     Future<void> openWithLog(
       WidgetTester tester, {
       bool shareFails = false,
     }) async {
-      errorLog = _FakeErrorLog();
+      errorLog = FakeErrorLog();
       sharedLogs = [];
       BackupDependencies withLog() => BackupDependencies(
         exportService: () => exporter,
@@ -481,6 +459,23 @@ void main() {
       await tester.pumpAndSettle();
       expect(errorLog.cleared, 1);
       expect(await note(tester, 'سجل الأخطاء اتمسح.'), findsOneWidget);
+    });
+
+    testWidgets('a failed clear says so, not that it worked', (tester) async {
+      await openWithLog(tester);
+      errorLog
+        ..path = '/support/ludorank-errors.txt'
+        ..clearSucceeds = false;
+
+      await tapKey(tester, 'error-log-clear');
+      await tester.tap(find.byKey(const ValueKey('confirm-clear-error-log')));
+      await tester.pumpAndSettle();
+      expect(errorLog.cleared, 1);
+      expect(
+        await note(tester, 'ما قدرناش نمسح السجل، جرّب تاني.'),
+        findsOneWidget,
+      );
+      expect(find.text('سجل الأخطاء اتمسح.'), findsNothing);
     });
   });
 }
