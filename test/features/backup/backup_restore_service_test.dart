@@ -472,6 +472,89 @@ void main() {
     );
   });
 
+  group('after the device clock is set back', () {
+    // Copies dated after the corrected time (0 to 3 of them), then one
+    // more restore: its safety copy must be kept, be the newest, and undo
+    // that restore.
+    for (final later in [0, 1, 2, 3]) {
+      test('with $later later-dated copies, undo uses the new copy', () async {
+        var now = _now.add(const Duration(days: 30));
+        final clocked = BackupRestoreService(
+          database: live,
+          waitForPendingSaves: () async {},
+          stagingDirectory: () async => Directory('${dir.path}/staging'),
+          safetyDirectory: () async => Directory('${dir.path}/safety'),
+          now: () => now,
+        );
+        for (var i = 0; i < later; i++) {
+          now = now.add(const Duration(minutes: 1));
+          await clocked.apply(await clocked.inspect(export.databaseFile));
+        }
+
+        // Something only the current data has.
+        await _addPlayer(live, 'marker', 'Sara');
+        final withMarker = await _dump(live);
+
+        now = _now; // set back
+        final returned = await clocked.apply(
+          await clocked.inspect(export.databaseFile),
+        );
+
+        expect(await returned.exists(), isTrue);
+        final copies = await clocked.safetyBackups();
+        expect(copies.first.path, returned.path);
+        expect(
+          copies,
+          hasLength(
+            later + 1 > BackupRestoreService.keepSafetyBackups
+                ? BackupRestoreService.keepSafetyBackups
+                : later + 1,
+          ),
+        );
+        expect(BackupRestoreService.safetyBackupDate(returned), _now.toLocal());
+
+        // Undo: restore the copy the button offers.
+        await clocked.apply(await clocked.inspect(copies.first));
+        expect(await _dump(live), withMarker);
+      });
+    }
+
+    test('older copy names (no number) still list, after new ones', () async {
+      final safety = Directory('${dir.path}/safety');
+      await safety.create(recursive: true);
+      final legacy = File('${safety.path}/before-restore-20991231235959.db');
+      await File(export.databaseFile.path).copy(legacy.path);
+
+      final returned = await service.apply(
+        await service.inspect(export.databaseFile),
+      );
+      final copies = await service.safetyBackups();
+      expect(copies.map((f) => f.path), [returned.path, legacy.path]);
+      expect(
+        BackupRestoreService.safetyBackupDate(legacy),
+        DateTime.utc(2099, 12, 31, 23, 59, 59).toLocal(),
+      );
+    });
+
+    test('a weekly copy dated in the future does not block the next', () async {
+      var now = _now.add(const Duration(days: 30));
+      final weekly = BackupRestoreService(
+        database: live,
+        waitForPendingSaves: () async {},
+        stagingDirectory: () async => Directory('${dir.path}/staging'),
+        safetyDirectory: () async => Directory('${dir.path}/safety'),
+        now: () => now,
+      );
+      expect(await weekly.weeklyBackupIfDue(), isA<File>());
+
+      now = _now; // set back
+      final fresh = await weekly.weeklyBackupIfDue();
+      expect(fresh, isA<File>());
+      expect((await weekly.weeklyBackups()).first.path, fresh!.path);
+      expect(await weekly.weeklyBackupIfDue(), isNull, reason: 'now current');
+    });
+  });
+
   test('a preview that is discarded leaves no copy behind', () async {
     final preview = await service.inspect(export.databaseFile);
     await service.discard(preview);

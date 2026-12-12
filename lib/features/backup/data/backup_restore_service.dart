@@ -866,7 +866,15 @@ class BackupRestoreService {
       RegExp(r'[^0-9]'),
       '',
     );
-    final file = File(p.join(dir.path, '$prefix$stamp.db'));
+    // The order of the copies comes from a number that only goes up, not
+    // from the time: after the device clock is set back, a new copy must
+    // still be the newest, or the rotation below could delete it (and the
+    // undo button would offer an older one).
+    final existing = await _copies(prefix);
+    final next = existing.isEmpty ? 1 : _sequenceOf(existing.first, prefix) + 1;
+    final file = File(
+      p.join(dir.path, '$prefix$_sequenceMark${_padSequence(next)}-$stamp.db'),
+    );
 
     // Written under another name first (not listed by [_copies]), and
     // only kept, and the older copies rotated, once it is known to be
@@ -917,8 +925,34 @@ class BackupRestoreService {
         )
         .cast<File>()
         .toList();
-    files.sort((a, b) => p.basename(b.path).compareTo(p.basename(a.path)));
+    files.sort((a, b) {
+      final bySequence = _sequenceOf(
+        b,
+        prefix,
+      ).compareTo(_sequenceOf(a, prefix));
+      if (bySequence != 0) return bySequence;
+      return p.basename(b.path).compareTo(p.basename(a.path));
+    });
     return files;
+  }
+
+  /// Marks a copy name that carries its sequence number
+  /// (`before-restore-s000000004-20261212170000.db`). Older names
+  /// (`before-restore-20261212170000.db`) have none.
+  static const String _sequenceMark = 's';
+
+  static const int _sequenceDigits = 9;
+
+  static String _padSequence(int n) =>
+      n.toString().padLeft(_sequenceDigits, '0');
+
+  /// The copy's sequence number; 0 for an older name without one, so the
+  /// numbered copies always come first (older ones keep their name order
+  /// among themselves).
+  static int _sequenceOf(File file, String prefix) {
+    final rest = p.basenameWithoutExtension(file.path).substring(prefix.length);
+    final match = RegExp(r'^s(\d+)-').firstMatch(rest);
+    return match == null ? 0 : int.parse(match.group(1)!);
   }
 
   /// Saves a weekly copy on the device when the newest one is a week old
@@ -929,7 +963,12 @@ class BackupRestoreService {
   Future<File?> weeklyBackupIfDue() async {
     final newest = (await weeklyBackups()).firstOrNull;
     final at = newest == null ? null : safetyBackupDate(newest);
-    if (at != null && _now().difference(at) < weeklyEvery) return null;
+    // A copy dated in the future (the clock was set back since) does not
+    // hold the next one back.
+    final now = _now();
+    if (at != null && !at.isAfter(now) && now.difference(at) < weeklyEvery) {
+      return null;
+    }
     if ((await currentCounts()).isEmpty) return null;
     await _waitForPendingSaves();
     return _writeCopy(prefix: weeklyPrefix, keep: keepWeeklyBackups);
@@ -941,7 +980,8 @@ class BackupRestoreService {
     final digits = p
         .basenameWithoutExtension(file.path)
         .replaceFirst(safetyPrefix, '')
-        .replaceFirst(weeklyPrefix, '');
+        .replaceFirst(weeklyPrefix, '')
+        .replaceFirst(RegExp(r'^s\d+-'), '');
     if (digits.length < 14) return null;
     return DateTime.tryParse(
       '${digits.substring(0, 8)}T${digits.substring(8, 14)}Z',
