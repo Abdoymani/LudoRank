@@ -85,7 +85,7 @@ extension _EngineExecution on LudoGameEngine {
     // DESTINATION
     // ==========================================================
 
-    final destination = _calculateDestinationStep(
+    final destination = MoveGenerator(_state).destinationStep(
       path: path,
       player: player,
       token: token,

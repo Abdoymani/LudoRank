@@ -18,9 +18,8 @@ import '../models/move_option.dart';
 import '../models/turn_state.dart';
 import '../rules/game_rules.dart';
 import '../rules/progress_ranking.dart';
-import 'ludo_move_tracer.dart';
+import 'move_generator.dart';
 
-part 'engine/ludo_game_engine_moves.dart';
 part 'engine/ludo_game_engine_execution.dart';
 part 'engine/ludo_game_engine_turns.dart';
 part 'engine/ludo_game_engine_support.dart';
@@ -333,41 +332,7 @@ class LudoGameEngine {
   /// - with any available roll
   ///
   /// The engine never auto-selects a token.
-  List<MoveOption> getValidMoves() {
-    final turn = _state.turnState;
-
-    if (!_state.isStarted || _state.isFinished) {
-      return const [];
-    }
-
-    if (turn.phase != TurnPhase.playing) {
-      return const [];
-    }
-
-    if (turn.availableRolls.isEmpty) {
-      return const [];
-    }
-
-    final player = _state.currentPlayer;
-
-    final moves = <MoveOption>[];
-
-    for (final roll in turn.availableRolls.rolls) {
-      for (final token in player.tokens) {
-        final move = _getMoveOptionForToken(
-          player: player,
-          token: token,
-          roll: roll,
-        );
-
-        if (move != null) {
-          moves.add(move);
-        }
-      }
-    }
-
-    return List.unmodifiable(moves);
-  }
+  List<MoveOption> getValidMoves() => MoveGenerator(_state).validMoves();
 
   // ============================================================
   // AUTOMATIC MOVE
@@ -484,7 +449,7 @@ class LudoGameEngine {
     }
 
     if (move is MoveToken) {
-      final destination = _calculateDestinationStep(
+      final destination = MoveGenerator(_state).destinationStep(
         path: path,
         player: player,
         token: token,
