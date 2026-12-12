@@ -11,11 +11,13 @@ on:
   schedule:
     - cron: '0 6 * * 1'
 
-# A new push to a pull request cancels its older run. Runs on main (and
-# manual / scheduled runs) are never cancelled: each one builds an APK and
-# symbols someone may need.
+# A new push to a pull request cancels its older run. Every other run (main,
+# manual, scheduled) gets a group of its own (its run id), so none of them is
+# ever cancelled or dropped while waiting: a pending run in a shared group
+# would be replaced by the next one even with cancel-in-progress off, and each
+# main run builds an APK and symbols someone may need.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # The GITHUB_TOKEN can only read the code. No job writes anything back to the
@@ -193,8 +195,13 @@ jobs:
       # test the game with this one. It is signed with the release key (see
       # the step above and android/app/build.gradle.kts).
       # One APK per CPU type: almost every phone takes the arm64 one.
-      # versionCode = the run number, so every CI build installs over the
-      # last one. The version people see (1.0.0) stays in pubspec.yaml.
+      # The build number is the run number, so every CI build installs over
+      # the last one. With --split-per-abi Flutter turns it into
+      # versionCode = ABI code * 1000 + run number (armeabi-v7a 1, arm64-v8a 2,
+      # x86_64 4), so the versionCode on a phone is NOT the run number: the
+      # check step below writes each APK's real versionCode to the job summary
+      # and to build/symbols/version-map.txt. The version people see (1.0.0)
+      # stays in pubspec.yaml.
       # --obfuscate hides the Dart class and function names in the APK. Its
       # stack traces are then unreadable without the symbols that
       # --split-debug-info writes to build/symbols (outside the APK folder,
@@ -222,8 +229,9 @@ jobs:
           retention-days: 7
 
       # Kept longer than the APKs: a crash report from a phone can only be
-      # read with the symbols of the exact build it came from (match the
-      # run number = versionCode).
+      # read with the symbols of the exact build it came from: find the
+      # phone's versionCode in version-map.txt inside this artifact (or in the
+      # run's summary).
       # Only for pushes / manual runs on main (the builds people get). Anyone
       # who can see this repo's Actions can download an artifact (in a public
       # repo: everyone), and the symbols undo the obfuscation, so they are
