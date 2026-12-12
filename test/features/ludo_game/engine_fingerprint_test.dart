@@ -32,17 +32,33 @@ import 'package:ludo_rank/features/players/domain/bot_players.dart';
 /// A hash may only change on purpose (a rule change). Then: regenerate
 /// with
 ///   UPDATE_ENGINE_FINGERPRINTS=1 flutter test test/features/ludo_game/engine_fingerprint_test.dart
-/// and raise the engine version (docs/08_Decisions.md, "Engine version").
+/// after raising [LudoGameEngine.engineVersion] (docs/08_Decisions.md,
+/// "Engine version"): regenerating refuses changed games under the old
+/// version.
 void main() {
   final fixture = File('test/fixtures/engine_fingerprints.json');
   final update = Platform.environment['UPDATE_ENGINE_FINGERPRINTS'] == '1';
   final actual = <String, String>{};
   _seen.clear();
 
-  final expected = !update && fixture.existsSync()
+  final previous = fixture.existsSync()
       ? (jsonDecode(fixture.readAsStringSync()) as Map<String, dynamic>)
             .cast<String, String>()
       : const <String, String>{};
+  final expected = update ? const <String, String>{} : previous;
+  const versionKey = 'engineVersion';
+  final version = '${LudoGameEngine.engineVersion}';
+
+  test('the fingerprints are from this engine version', () {
+    if (update) return;
+    expect(
+      previous[versionKey],
+      version,
+      reason:
+          'LudoGameEngine.engineVersion changed: regenerate the fingerprints '
+          '(see this file\'s doc comment)',
+    );
+  });
 
   void check(String key, String hash) {
     actual[key] = hash;
@@ -110,6 +126,19 @@ void main() {
 
   tearDownAll(() {
     if (!update) return;
+    // A game that now plays out differently needs a new engine version.
+    final changed = [
+      for (final MapEntry(:key, :value) in actual.entries)
+        if (previous.containsKey(key) && previous[key] != value) key,
+    ];
+    if (changed.isNotEmpty && previous[versionKey] == version) {
+      throw StateError(
+        'Fingerprints changed (${changed.join(', ')}) but '
+        'LudoGameEngine.engineVersion is still $version: raise it '
+        '(docs/08_Decisions.md, "Engine version"). Nothing was written.',
+      );
+    }
+    actual[versionKey] = version;
     final sorted = Map.fromEntries(
       actual.entries.toList()..sort((a, b) => a.key.compareTo(b.key)),
     );
