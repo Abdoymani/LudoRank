@@ -526,6 +526,153 @@ void main() {
     expect(await weekly.weeklyBackupIfDue(), isNull);
   });
 
+  group('size limits for the app\'s own copies', () {
+    /// Makes the live data much bigger than the export, so its safety
+    /// copy is over a limit the small export is under.
+    Future<void> growLive() async {
+      await live.batch((batch) {
+        batch.insertAll(live.players, [
+          for (var i = 0; i < 2000; i++)
+            PlayersCompanion.insert(
+              id: 'big$i',
+              name: 'Player number $i ${'x' * 60}',
+              normalizedName: 'player number $i',
+              createdAt: _now,
+              updatedAt: _now,
+            ),
+        ]);
+      });
+    }
+
+    BackupRestoreService withCaps({int? picked, int? appCopy}) =>
+        BackupRestoreService(
+          database: live,
+          waitForPendingSaves: () async {},
+          stagingDirectory: () async => Directory('${dir.path}/staging'),
+          safetyDirectory: () async => Directory('${dir.path}/safety'),
+          now: () => _now,
+          maxPickedBytes: picked,
+          maxAppCopyBytesForTest: appCopy,
+        );
+
+    Matcher failsWith(RestoreFailureReason reason) => throwsA(
+      isA<RestoreFailure>().having((e) => e.reason, 'reason', reason),
+    );
+
+    test('the real limits: 50 MB for a picked file, 1 GiB for the app\'s '
+        'own copies', () {
+      expect(BackupRestoreService.maxFileBytes, 50 * 1024 * 1024);
+      expect(BackupRestoreService.maxAppCopyBytes, 1024 * 1024 * 1024);
+    });
+
+    test('a safety copy over the picked-file limit still undoes the '
+        'restore', () async {
+      await growLive();
+      final original = await _dump(live);
+      // The export fits; the current data's copy will not.
+      final limit = await export.databaseFile.length();
+      final service = withCaps(picked: limit);
+
+      final safety = await service.apply(
+        await service.inspect(export.databaseFile),
+      );
+      expect(await safety.length(), greaterThan(limit));
+      expect(await _dump(live), await _dump(source));
+
+      // The same file picked from anywhere else is a picked file
+      // (copied before the undo below writes a new safety copy).
+      final copied = await safety.copy(
+        '${dir.path}/picked-${safety.uri.pathSegments.last}',
+      );
+      await expectLater(
+        service.inspect(copied),
+        failsWith(RestoreFailureReason.tooLarge),
+      );
+
+      // The undo button passes the safety copy to inspect().
+      final undo = await service.inspect(safety);
+      expect(undo.counts.players, 2001);
+      await service.apply(undo);
+      expect(await _dump(live), original);
+    });
+
+    test('a link in the safety folder to a big file is not the app\'s '
+        'own copy', () async {
+      await growLive();
+      final limit = await export.databaseFile.length();
+      final service = withCaps(picked: limit);
+      final outside = File('${dir.path}/elsewhere.db');
+      await live.customStatement('VACUUM INTO ?', [outside.path]);
+      final safetyDir = Directory('${dir.path}/safety')..createSync();
+      final link = Link(
+        '${safetyDir.path}/${BackupRestoreService.weeklyPrefix}'
+        '20261101000000.db',
+      )..createSync(outside.path);
+
+      expect(await service.isAppCopy(File(link.path)), isFalse);
+      await expectLater(
+        service.inspect(File(link.path)),
+        failsWith(RestoreFailureReason.tooLarge),
+      );
+    });
+
+    test('a picked file over the limit is still refused', () async {
+      final service = withCaps(picked: await export.databaseFile.length() - 1);
+      await expectLater(
+        service.inspect(export.databaseFile),
+        failsWith(RestoreFailureReason.tooLarge),
+      );
+    });
+
+    test('a weekly copy over the picked-file limit restores', () async {
+      await growLive();
+      final original = await _dump(live);
+      final limit = await export.databaseFile.length();
+      final service = withCaps(picked: limit);
+
+      final weekly = (await service.weeklyBackupIfDue())!;
+      expect(await weekly.length(), greaterThan(limit));
+      expect(await service.isAppCopy(weekly), isTrue);
+
+      await service.apply(await service.inspect(export.databaseFile));
+      await service.apply(await service.inspect(weekly));
+      expect(await _dump(live), original);
+    });
+
+    test('a restore whose safety copy could not be restored does not '
+        'start, and the older copies stay', () async {
+      // A first restore, with the real limits, leaves one safety copy.
+      final first = withCaps();
+      final kept = await first.apply(await first.inspect(export.databaseFile));
+      await growLive();
+      final before = await _dump(live);
+
+      final service = withCaps(appCopy: await export.databaseFile.length());
+      final preview = await service.inspect(export.databaseFile);
+      RestoreFailure? failure;
+      try {
+        await service.apply(preview);
+      } on RestoreFailure catch (e) {
+        failure = e;
+      }
+      expect(failure?.reason, RestoreFailureReason.currentTooLarge);
+      expect(failure!.message, contains('بياناتك الحالية زي ما هي'));
+      expect(await _dump(live), before);
+      expect((await service.safetyBackups()).map((f) => f.path), [kept.path]);
+      expect(Directory('${dir.path}/safety').listSync().map((e) => e.path), [
+        kept.path,
+      ], reason: 'no unfinished copy is left behind');
+      await service.discard(preview);
+
+      // Same for the weekly copy: none is kept, the error is reported.
+      await expectLater(
+        service.weeklyBackupIfDue(),
+        failsWith(RestoreFailureReason.currentTooLarge),
+      );
+      expect(await service.weeklyBackups(), isEmpty);
+    });
+  });
+
   group('hardening', () {
     Future<RestoreFailure> failureFor(File file) async {
       try {

@@ -19,9 +19,15 @@ enum RestoreFailureReason {
   /// Not a SQLite database and not a LudoRank JSON export.
   notABackup,
 
-  /// Bigger than [BackupRestoreService.maxFileBytes] (a .db) or
-  /// [JsonImportLimits.maxBytes] (a JSON export).
+  /// Bigger than [BackupRestoreService.maxFileBytes] (a .db the user
+  /// picked), [BackupRestoreService.maxAppCopyBytes] (a copy the app made
+  /// itself) or [JsonImportLimits.maxBytes] (a JSON export).
   tooLarge,
+
+  /// The copy of the current data that [BackupRestoreService.apply] saves
+  /// first would be bigger than [BackupRestoreService.maxAppCopyBytes], so
+  /// it could never be restored. Nothing was changed.
+  currentTooLarge,
 
   /// A JSON export with more rows in one list than [JsonImportLimits]
   /// allows.
@@ -63,6 +69,9 @@ class RestoreFailure implements Exception {
           'اتعمل من "اعمل نسخة".',
     RestoreFailureReason.tooLarge =>
       'الملف كبير جدًا على إنه نسخة من LudoRank.',
+    RestoreFailureReason.currentTooLarge =>
+      'بياناتك الحالية كبيرة جدًا، ومش هنقدر نحفظ منها نسخة أمان ينفع '
+          'ترجّعها بعدين، فوقّفنا الاسترجاع. بياناتك الحالية زي ما هي.',
     RestoreFailureReason.tooManyRows =>
       'الملف فيه بيانات أكتر بكتير من أي نسخة عادية من LudoRank، '
           'ومينفعش نسترجعه. بياناتك الحالية زي ما هي.',
@@ -141,7 +150,9 @@ class RestorePreview {
 ///    app's own folder, checked (type from its content, size, SQLite
 ///    integrity, tables, schema version: newer than this app is refused,
 ///    older is upgraded with the normal migrations) and counted.
-///    A .db (at most [maxFileBytes]) is checked in a background isolate
+///    A .db (at most [maxFileBytes] when the user picked it,
+///    [maxAppCopyBytes] for the app's own safety and weekly copies, see
+///    [isAppCopy]) is checked in a background isolate
 ///    ([SourceDatabaseCheck]): opened read-only and query_only, with
 ///    SQLite's schema code locked down ([hardenConnection]), and refused
 ///    when it has triggers, views, virtual tables, tables the app never
@@ -153,13 +164,23 @@ class RestorePreview {
 ///    fresh install (name, type, not null, key) and every value the type
 ///    of its column; otherwise it is refused.
 /// 2. [apply] first saves the current data to [safetyDirectory]
-///    (the newest [keepSafetyBackups] are kept), then replaces every table
+///    (the newest [keepSafetyBackups] are kept). That copy must itself be
+///    restorable (at most [maxAppCopyBytes]); otherwise nothing is changed
+///    and the older copies stay. Then it replaces every table
 ///    in ONE transaction: either all of the backup is in, or nothing
 ///    changed.
 class BackupRestoreService {
-  /// The biggest .db accepted. A JSON export has its own, smaller limit
-  /// ([JsonImportLimits.maxBytes]).
+  /// The biggest .db accepted from a file the user picked. A JSON export
+  /// has its own, smaller limit ([JsonImportLimits.maxBytes]).
   static const int maxFileBytes = 50 * 1024 * 1024;
+
+  /// The biggest .db accepted when it is a copy the app made itself (a
+  /// safety copy before a restore, or a weekly copy) in its own private
+  /// folder ([isAppCopy]). Bigger than [maxFileBytes], so a user whose data
+  /// grew past 50 MB can still undo a restore; every other check still
+  /// runs on it. [apply] refuses to start when the safety copy it just
+  /// made is bigger than this, so a restore can always be undone.
+  static const int maxAppCopyBytes = 1024 * 1024 * 1024;
 
   /// Tables that older schemas had and the current one does not, so a
   /// backup from those versions is not refused. Empty today: every table
@@ -225,6 +246,11 @@ class BackupRestoreService {
   /// test passes smaller ones).
   final Map<String, int> _jsonRowLimits;
 
+  /// [maxFileBytes] and [maxAppCopyBytes], unless a test passes smaller
+  /// ones.
+  final int _maxPickedBytes;
+  final int _maxAppCopyBytes;
+
   BackupRestoreService({
     required AppDatabase database,
     required Future<void> Function() waitForPendingSaves,
@@ -232,12 +258,16 @@ class BackupRestoreService {
     required Future<Directory> Function() safetyDirectory,
     DateTime Function()? now,
     @visibleForTesting Map<String, int>? jsonRowLimits,
+    @visibleForTesting int? maxPickedBytes,
+    @visibleForTesting int? maxAppCopyBytesForTest,
   }) : _database = database,
        _waitForPendingSaves = waitForPendingSaves,
        _stagingDirectory = stagingDirectory,
        _safetyDirectory = safetyDirectory,
        _now = now ?? DateTime.now,
-       _jsonRowLimits = jsonRowLimits ?? JsonImportLimits.maxRows;
+       _jsonRowLimits = jsonRowLimits ?? JsonImportLimits.maxRows,
+       _maxPickedBytes = maxPickedBytes ?? maxFileBytes,
+       _maxAppCopyBytes = maxAppCopyBytesForTest ?? maxAppCopyBytes;
 
   /// Tables in parent-first order (insert order; delete runs backwards).
   List<TableInfo> _tablesOf(AppDatabase db) => [
@@ -269,10 +299,15 @@ class BackupRestoreService {
       throw RestoreFailure(RestoreFailureReason.unreadable, e);
     }
 
-    if (length > maxFileBytes) {
-      throw const RestoreFailure(RestoreFailureReason.tooLarge);
-    }
     final isSqlite = _isSqlite(header);
+    // The app's own copies may be bigger (so a restore can be undone);
+    // anything else, a file the user picked, has the smaller limit.
+    final limit = isSqlite && await isAppCopy(source)
+        ? _maxAppCopyBytes
+        : _maxPickedBytes;
+    if (length > limit) {
+      throw RestoreFailure(RestoreFailureReason.tooLarge, '$length > $limit');
+    }
     final isJson = !isSqlite && _looksLikeJson(header);
     if (isJson && length > JsonImportLimits.maxBytes) {
       throw const RestoreFailure(RestoreFailureReason.tooLarge);
@@ -321,6 +356,33 @@ class BackupRestoreService {
           index.createStatementsByDialect[SqlDialect.sqlite] ??
           index.createStatementsByDialect.values.first,
   };
+
+  /// Whether [file] is one of the app's own safety or weekly copies: its
+  /// real path (links resolved) is a regular file named like one, right
+  /// inside the real [safetyDirectory]. A link, or a file anywhere else
+  /// (even one with the same name), is not. Only the size limit depends on
+  /// this; every other check runs on every file.
+  Future<bool> isAppCopy(File file) async {
+    try {
+      final name = p.basename(file.path);
+      if (!(name.startsWith(safetyPrefix) || name.startsWith(weeklyPrefix)) ||
+          !name.endsWith('.db')) {
+        return false;
+      }
+      if (await FileSystemEntity.isLink(file.path)) return false;
+      final dir = await _safetyDirectory();
+      if (!await dir.exists()) return false;
+      final realDir = await dir.resolveSymbolicLinks();
+      final real = await file.resolveSymbolicLinks();
+      return p.equals(p.dirname(real), realDir) &&
+          p.basename(real) == name &&
+          await FileSystemEntity.type(real, followLinks: false) ==
+              FileSystemEntityType.file;
+    } catch (e) {
+      debugPrint('Could not tell where $file is from: $e');
+      return false;
+    }
+  }
 
   /// Checks [source] in a background isolate (a big file would freeze the
   /// screen otherwise) and writes a self-contained copy to [staging].
@@ -717,7 +779,10 @@ class BackupRestoreService {
 
   /// Replaces all data with [preview]'s. Returns the safety copy of the
   /// data that was there before. Throws [RestoreFailure]; then nothing
-  /// changed.
+  /// changed (and the older safety copies are all still there).
+  /// [RestoreFailureReason.currentTooLarge] when that copy would be bigger
+  /// than [maxAppCopyBytes]: it could never be restored, so the restore
+  /// does not start.
   Future<File> apply(RestorePreview preview) async {
     final staging = preview.stagingFile;
     if (!await staging.exists()) {
@@ -730,6 +795,8 @@ class BackupRestoreService {
     final File safety;
     try {
       safety = await _writeSafetyCopy();
+    } on RestoreFailure {
+      rethrow;
     } catch (e) {
       throw RestoreFailure(RestoreFailureReason.applyFailed, e);
     }
@@ -784,7 +851,9 @@ class BackupRestoreService {
   }
 
   /// Writes the current data to a new file in the safety folder and
-  /// keeps only the newest [keepSafetyBackups] of them.
+  /// keeps only the newest [keepSafetyBackups] of them. Throws
+  /// [RestoreFailure] (currentTooLarge) when the copy is too big to be
+  /// restored ([_writeCopy]).
   Future<File> _writeSafetyCopy() =>
       _writeCopy(prefix: safetyPrefix, keep: keepSafetyBackups);
 
@@ -798,15 +867,35 @@ class BackupRestoreService {
       '',
     );
     final file = File(p.join(dir.path, '$prefix$stamp.db'));
+
+    // Written under another name first (not listed by [_copies]), and
+    // only kept, and the older copies rotated, once it is known to be
+    // restorable: a copy over [maxAppCopyBytes] would be refused by
+    // [inspect], so it must not push a good one out.
+    final pending = File('${file.path}.part');
+    await _deleteQuietly(pending);
+    try {
+      await _database.customStatement('VACUUM INTO ?', [pending.path]);
+      final size = await pending.length();
+      if (size > _maxAppCopyBytes) {
+        throw RestoreFailure(
+          RestoreFailureReason.currentTooLarge,
+          '$prefix copy: $size > $_maxAppCopyBytes',
+        );
+      }
+    } catch (_) {
+      await _deleteQuietly(pending);
+      rethrow;
+    }
     if (await file.exists()) await file.delete();
-    await _database.customStatement('VACUUM INTO ?', [file.path]);
+    final saved = await pending.rename(file.path);
 
     final old = await _copies(prefix);
     for (final extra in old.skip(keep)) {
       await _deleteQuietly(extra);
     }
 
-    return file;
+    return saved;
   }
 
   /// The copies made before earlier restores, newest first.
@@ -835,7 +924,8 @@ class BackupRestoreService {
   /// Saves a weekly copy on the device when the newest one is a week old
   /// (or there is none) and there is data to keep. The newest
   /// [keepWeeklyBackups] are kept. Returns the new file, or null when
-  /// none was due.
+  /// none was due. Throws [RestoreFailure] (currentTooLarge), keeping the
+  /// older copies, when the data is too big for a restorable copy.
   Future<File?> weeklyBackupIfDue() async {
     final newest = (await weeklyBackups()).firstOrNull;
     final at = newest == null ? null : safetyBackupDate(newest);
@@ -1199,6 +1289,7 @@ final class SourceDatabaseCheck {
 /// Far above what a club ever plays (a few hundred matches a year), so a
 /// real export never comes close; they only stop a file that would fill
 /// the phone's memory. The .db path has [BackupRestoreService.maxFileBytes]
+/// (and [BackupRestoreService.maxAppCopyBytes] for the app's own copies)
 /// instead (SQLite reads it page by page).
 ///
 /// When a new list is added to the export (for example a per-match log of
