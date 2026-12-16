@@ -85,7 +85,7 @@ extension _EngineExecution on LudoGameEngine {
     // DESTINATION
     // ==========================================================
 
-    final destination = _calculateDestinationStep(
+    final destination = MoveGenerator(_state).destinationStep(
       path: path,
       player: player,
       token: token,
@@ -280,123 +280,43 @@ extension _EngineExecution on LudoGameEngine {
     required String attackerPlayerId,
     required Position destination,
   }) {
-    // Safe cells cannot be captured.
-    if (SafeCells.contains(destination)) {
-      return false;
-    }
+    final outcome = CaptureResolver(
+      _state,
+    ).captureAt(attackerPlayerId: attackerPlayerId, destination: destination);
+    if (outcome == null) return false;
 
-    // Home Lane cannot contain captures.
-    //
-    // We check all Home Lanes because physical positions
-    // belonging to Home Lane are never valid capture targets.
-    for (final player in _state.players) {
-      final path = LudoPaths.forColor(player.color);
+    final updatedPlayers = [..._state.players];
 
-      if (path.homePath.contains(destination)) {
-        return false;
-      }
-    }
+    updatedPlayers[outcome.playerIndex] = outcome.after;
 
-    for (
-      var playerIndex = 0;
-      playerIndex < _state.players.length;
-      playerIndex++
-    ) {
-      final player = _state.players[playerIndex];
+    _state = _state.copyWith(players: updatedPlayers);
 
-      if (player.playerId == attackerPlayerId) {
-        continue;
-      }
-
-      final tokenIndex = player.tokens.indexWhere(
-        (token) =>
-            !token.isInitial &&
-            !token.isFinished &&
-            token.position == destination,
-      );
-
-      if (tokenIndex == -1) {
-        continue;
-      }
-
-      final defenderToken = player.tokens[tokenIndex];
-
-      // ========================================================
-      // RESET DEFENDER TO HOME
-      // ========================================================
-      //
-      // This is intentionally:
-      //
-      // positionInPath = -1
-      // state = initial
-      // position = (0, 0)
-      //
-      // It does NOT use defenderPath.startingPosition.
-
-      final resetToken = defenderToken.copyWith(
-        position: const Position(row: 0, column: 0),
-        positionInPath: -1,
-        state: LudoTokenState.initial,
-        homeEntryPending: false,
-      );
-
-      final updatedTokens = [...player.tokens];
-
-      updatedTokens[tokenIndex] = resetToken;
-
-      // Hunter: being captured closes one home lock again
-      // (the upper one first, then the lower one).
-      final rules = _state.rules;
-      final nextCaptureCount = rules.loseCaptureWhenCaptured
-          ? rules.clampCaptures(player.captureCount - 1)
-          : player.captureCount;
-
-      // When the home lane closes again, "must finish one more lap"
-      // means nothing any more (the lane is closed for every token).
-      final laneClosedNow =
-          rules.homeLaneOpen(player.captureCount) &&
-          !rules.homeLaneOpen(nextCaptureCount);
-
-      final updatedPlayer = player.copyWith(
-        tokens: laneClosedNow
-            ? updatedTokens
-                  .map((token) => token.copyWith(homeEntryPending: false))
-                  .toList(growable: false)
-            : updatedTokens,
-        captureCount: nextCaptureCount,
-      );
-
-      final updatedPlayers = [..._state.players];
-
-      updatedPlayers[playerIndex] = updatedPlayer;
-
-      _state = _state.copyWith(players: updatedPlayers);
-
-      final defender = player.playerId;
-      _record(
-        (r) => r
-            .updateTally(
-              attackerPlayerId,
-              (t) => t.copyWith(captures: t.captures + 1),
-            )
-            .updateTally(
-              defender,
-              (t) => t.copyWith(timesCaptured: t.timesCaptured + 1),
-            )
-            .addEvent(
-              MatchEvent(
-                type: MatchEventType.capture,
-                turn: r.turns,
-                playerId: attackerPlayerId,
-                otherPlayerId: defender,
-              ),
+    final defender = outcome.before.playerId;
+    _record(
+      (r) => r
+          .updateTally(
+            attackerPlayerId,
+            (t) => t.copyWith(captures: t.captures + 1),
+          )
+          .updateTally(
+            defender,
+            (t) => t.copyWith(timesCaptured: t.timesCaptured + 1),
+          )
+          .addEvent(
+            MatchEvent(
+              type: MatchEventType.capture,
+              turn: r.turns,
+              playerId: attackerPlayerId,
+              otherPlayerId: defender,
             ),
-      );
-      _recordLockChanges(defender, player.captureCount, nextCaptureCount);
+          ),
+    );
+    _recordLockChanges(
+      defender,
+      outcome.before.captureCount,
+      outcome.after.captureCount,
+    );
 
-      return true;
-    }
-
-    return false;
+    return true;
   }
 }

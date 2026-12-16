@@ -238,6 +238,12 @@ class MatchGameStateValidator {
         _fail('يوجد أكثر من لاعب بنفس اللون.');
       }
 
+      // One source of truth: a computer player is known by its id, and the
+      // flag the engine reads must say the same.
+      if (player.isBot != BotPlayers.isBot(player.playerId)) {
+        _fail('اللاعب ${player.playerId}: isBot مش مطابق للـ id.');
+      }
+
       if (player.tokens.length != tokensPerPlayer) {
         _fail('اللاعب ${player.playerId} لازم يكون معاه $tokensPerPlayer قطع.');
       }
@@ -433,7 +439,7 @@ class MatchGameStateValidator {
     final onlyComputersLeft =
         withdrawnIds.isNotEmpty &&
         stillPlaying.isNotEmpty &&
-        stillPlaying.every((p) => BotPlayers.isBot(p.playerId));
+        stillPlaying.every((p) => p.isBot);
 
     if (finished && state.endedByLimit) {
       // The length limit ended it early: fewer finishers.
@@ -457,7 +463,7 @@ class MatchGameStateValidator {
       // The match ends at once when the last person still in it withdraws
       // and leaves only computer players. So an active match where every
       // person withdrew (none finished) cannot exist.
-      final people = state.players.where((p) => !BotPlayers.isBot(p.playerId));
+      final people = state.players.where((p) => !p.isBot);
       if (people.isNotEmpty &&
           people.every((p) => withdrawnIds.contains(p.playerId))) {
         _fail('كل اللاعبين البشر انسحبوا والمباراة لسه شغالة.');

@@ -1,7 +1,13 @@
-part of '../ludo_game_engine.dart';
-
-// Part of ludo_game_engine.dart: code moved out of LudoGameEngine as it
-// was (private members only, as extension methods in the same library).
+import '../constants/ludo_paths.dart';
+import '../constants/safe_cells.dart';
+import '../entities/ludo_player.dart';
+import '../entities/ludo_token.dart';
+import '../entities/position.dart';
+import '../models/dice_roll.dart';
+import '../models/ludo_game_state.dart';
+import '../models/move_option.dart';
+import '../models/turn_state.dart';
+import 'ludo_move_tracer.dart';
 
 /// نتيجة حساب Destination داخل المسار.
 ///
@@ -11,23 +17,65 @@ part of '../ludo_game_engine.dart';
 /// - Home Lane Step 51
 ///
 /// لذلك لا يكفي أن نرجع رقم Step فقط.
-class _PathDestination {
+class PathDestination {
   final int step;
 
   /// true  = Step محسوب على مسار Home Lane
   /// false = Step محسوب على Main Loop
   final bool useHomeLane;
 
-  const _PathDestination({required this.step, required this.useHomeLane});
+  const PathDestination({required this.step, required this.useHomeLane});
 }
 
-/// Which moves a token has, where it lands, and blocks.
-extension _EngineMoves on LudoGameEngine {
+/// The legal moves in a [LudoGameState], without changing it: which
+/// moves each token has with each roll, where a move lands, and blocks.
+///
+/// [LudoGameEngine] asks it for every move list and destination; the bot,
+/// a replay or a check can use it on any state without an engine.
+class MoveGenerator {
+  final LudoGameState state;
+
+  const MoveGenerator(this.state);
+
+  /// The current player's legal moves (none unless the match is in its
+  /// playing phase with rolls left).
+  List<MoveOption> validMoves() {
+    final turn = state.turnState;
+
+    if (!state.isStarted || state.isFinished) {
+      return const [];
+    }
+
+    if (turn.phase != TurnPhase.playing) {
+      return const [];
+    }
+
+    if (turn.availableRolls.isEmpty) {
+      return const [];
+    }
+
+    final player = state.currentPlayer;
+
+    final moves = <MoveOption>[];
+
+    for (final roll in turn.availableRolls.rolls) {
+      for (final token in player.tokens) {
+        final move = optionFor(player: player, token: token, roll: roll);
+
+        if (move != null) {
+          moves.add(move);
+        }
+      }
+    }
+
+    return List.unmodifiable(moves);
+  }
+
   // ============================================================
   // MOVE CALCULATION
   // ============================================================
 
-  MoveOption? _getMoveOptionForToken({
+  MoveOption? optionFor({
     required LudoPlayer player,
     required LudoToken token,
     required DiceRoll roll,
@@ -72,7 +120,7 @@ extension _EngineMoves on LudoGameEngine {
     // DESTINATION
     // ==========================================================
 
-    final destination = _calculateDestinationStep(
+    final destination = destinationStep(
       path: path,
       player: player,
       token: token,
@@ -98,7 +146,7 @@ extension _EngineMoves on LudoGameEngine {
     //
     final destinationIsHomeLane = destination.useHomeLane;
 
-    if (_isBlockedDestination(
+    if (isBlockedDestination(
       player: player,
       destination: destinationPosition,
       isHomeLane: destinationIsHomeLane,
@@ -117,7 +165,7 @@ extension _EngineMoves on LudoGameEngine {
   // DESTINATION CALCULATION
   // ============================================================
 
-  _PathDestination? _calculateDestinationStep({
+  PathDestination? destinationStep({
     required LudoPath path,
     required LudoPlayer player,
     required LudoToken token,
@@ -126,8 +174,8 @@ extension _EngineMoves on LudoGameEngine {
     // المنطق كله في LudoMoveTracer عشان الأنيميشن يستخدم نفس الحساب.
     final trace = LudoMoveTracer.trace(
       path: path,
-      homeLaneOpen: _state.homeLaneOpenForToken(player, token),
-      finishOpen: _state.finishOpenFor(player),
+      homeLaneOpen: state.homeLaneOpenForToken(player, token),
+      finishOpen: state.finishOpenFor(player),
       token: token,
       steps: steps,
     );
@@ -138,7 +186,7 @@ extension _EngineMoves on LudoGameEngine {
 
     final last = trace.last;
 
-    return _PathDestination(step: last.step, useHomeLane: last.useHomeLane);
+    return PathDestination(step: last.step, useHomeLane: last.useHomeLane);
   }
 
   // ============================================================
@@ -154,7 +202,7 @@ extension _EngineMoves on LudoGameEngine {
   /// - 2+ enemy tokens = enemy block.
   /// - Exactly 1 enemy token is capturable.
   /// - Blocks only affect landing, not passing over.
-  bool _isBlockedDestination({
+  bool isBlockedDestination({
     required LudoPlayer player,
     required Position destination,
     required bool isHomeLane,
@@ -170,7 +218,7 @@ extension _EngineMoves on LudoGameEngine {
     var ownCount = 0;
     var enemyCount = 0;
 
-    for (final otherPlayer in _state.players) {
+    for (final otherPlayer in state.players) {
       for (final token in otherPlayer.tokens) {
         if (token.isInitial || token.isFinished) {
           continue;

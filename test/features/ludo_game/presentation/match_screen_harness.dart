@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:ludo_rank/features/players/domain/bot_players.dart';
 import 'package:ludo_rank/core/audio/game_sound.dart';
 import 'package:ludo_rank/app/theme_controller.dart';
 import 'package:ludo_rank/core/audio/sound_controller.dart';
@@ -101,6 +102,8 @@ LudoPlayer ludoPlayer(
     name: playerId,
     color: color,
     seat: seat,
+    // As the match service does when it makes the match.
+    isBot: BotPlayers.isBot(playerId),
     tokens: List<LudoToken>.generate(4, (index) {
       final step = onLoop[index];
       return step == null

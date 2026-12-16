@@ -2,8 +2,6 @@ import 'dart:math';
 
 import 'package:meta/meta.dart' show visibleForTesting;
 
-import 'package:ludo_rank/features/players/domain/bot_players.dart';
-
 import '../constants/ludo_paths.dart';
 import '../constants/safe_cells.dart';
 import '../entities/ludo_player.dart';
@@ -11,6 +9,7 @@ import '../entities/ludo_token.dart';
 import '../entities/position.dart';
 import '../models/available_rolls.dart';
 import '../models/dice_roll.dart';
+import '../models/engine_action.dart';
 import '../models/game_result.dart';
 import '../models/match_record.dart';
 import '../models/ludo_game_state.dart';
@@ -18,9 +17,9 @@ import '../models/move_option.dart';
 import '../models/turn_state.dart';
 import '../rules/game_rules.dart';
 import '../rules/progress_ranking.dart';
-import 'ludo_move_tracer.dart';
+import 'capture_resolver.dart';
+import 'move_generator.dart';
 
-part 'engine/ludo_game_engine_moves.dart';
 part 'engine/ludo_game_engine_execution.dart';
 part 'engine/ludo_game_engine_turns.dart';
 part 'engine/ludo_game_engine_support.dart';
@@ -75,6 +74,68 @@ class LudoGameEngine {
   LudoGameEngine({required LudoGameState initialState, Random? random})
     : _state = initialState,
       _random = random ?? Random.secure();
+
+  /// The engine's behaviour version. Raise it whenever the same starting
+  /// state and the same rolls and choices would play out differently (a
+  /// rule change: the engine fingerprints change). A replay is exact only
+  /// with the version that recorded it (docs/08_Decisions.md).
+  static const int engineVersion = 1;
+
+  /// Plays [actions] again from [initial] (a started match, or one that is
+  /// started first) through the same code as a live match, and returns
+  /// the state after each action, in order.
+  ///
+  /// Throws [StateError], naming the action's index, when an action does
+  /// not fit (a move that is not legal then, a roll while a move is due,
+  /// play time that is not positive or comes after the end): the actions
+  /// are not from this match, or from another [engineVersion].
+  static List<LudoGameState> replay({
+    required LudoGameState initial,
+    required Iterable<EngineAction> actions,
+  }) {
+    final dice = _ReplayDice();
+    final engine = LudoGameEngine(initialState: initial, random: dice);
+    if (!initial.isStarted) engine.startGame();
+
+    final states = <LudoGameState>[];
+    var index = 0;
+    for (final action in actions) {
+      switch (action) {
+        case RollAction(:final value):
+          if (value < 1 || value > 6) {
+            throw StateError('action $index: die value $value');
+          }
+          if (engine.state.turnState.phase != TurnPhase.rolling) {
+            throw StateError('action $index: a roll while no roll is due');
+          }
+          dice.next = value;
+          engine.rollDice();
+        case MoveAction(:final move):
+          if (!engine.getValidMoves().any((m) => engine._sameMove(m, move))) {
+            throw StateError('action $index: the move is not legal here');
+          }
+          engine.executeMove(move);
+        case WithdrawAction(:final playerId):
+          if (!engine.canWithdraw(playerId)) {
+            throw StateError('action $index: $playerId cannot withdraw');
+          }
+          engine.withdraw(playerId);
+        case PlayTimeAction(:final seconds):
+          // A live match never records these: they would only repeat the
+          // state, so they mean the actions are broken.
+          if (seconds <= 0) {
+            throw StateError('action $index: play time $seconds seconds');
+          }
+          if (engine.isFinished) {
+            throw StateError('action $index: play time after the end');
+          }
+          engine.addPlayTime(seconds);
+      }
+      states.add(engine.state);
+      index++;
+    }
+    return states;
+  }
 
   // ============================================================
   // GETTERS
@@ -333,41 +394,7 @@ class LudoGameEngine {
   /// - with any available roll
   ///
   /// The engine never auto-selects a token.
-  List<MoveOption> getValidMoves() {
-    final turn = _state.turnState;
-
-    if (!_state.isStarted || _state.isFinished) {
-      return const [];
-    }
-
-    if (turn.phase != TurnPhase.playing) {
-      return const [];
-    }
-
-    if (turn.availableRolls.isEmpty) {
-      return const [];
-    }
-
-    final player = _state.currentPlayer;
-
-    final moves = <MoveOption>[];
-
-    for (final roll in turn.availableRolls.rolls) {
-      for (final token in player.tokens) {
-        final move = _getMoveOptionForToken(
-          player: player,
-          token: token,
-          roll: roll,
-        );
-
-        if (move != null) {
-          moves.add(move);
-        }
-      }
-    }
-
-    return List.unmodifiable(moves);
-  }
+  List<MoveOption> getValidMoves() => MoveGenerator(_state).validMoves();
 
   // ============================================================
   // AUTOMATIC MOVE
@@ -484,7 +511,7 @@ class LudoGameEngine {
     }
 
     if (move is MoveToken) {
-      final destination = _calculateDestinationStep(
+      final destination = MoveGenerator(_state).destinationStep(
         path: path,
         player: player,
         token: token,
@@ -687,12 +714,14 @@ class LudoGameEngine {
   /// Whether [playerId] may still withdraw: a person (computer players
   /// never withdraw), the match is running and they neither finished nor
   /// withdrew already.
-  bool canWithdraw(String playerId) =>
-      !BotPlayers.isBot(playerId) &&
-      _state.isStarted &&
-      !_state.isFinished &&
-      _state.getPlayerById(playerId) != null &&
-      !_state.isOut(playerId);
+  bool canWithdraw(String playerId) {
+    final player = _state.getPlayerById(playerId);
+    return player != null &&
+        !player.isBot &&
+        _state.isStarted &&
+        !_state.isFinished &&
+        !_state.isOut(playerId);
+  }
 
   /// [playerId] leaves this match (decision 08, 2026-12-02): they take
   /// the last place still free (the first to leave is last) with that
@@ -743,8 +772,7 @@ class LudoGameEngine {
         .where((p) => !_state.isOut(p.playerId))
         .toList();
     final onlyComputersLeft =
-        stillPlaying.isNotEmpty &&
-        stillPlaying.every((p) => BotPlayers.isBot(p.playerId));
+        stillPlaying.isNotEmpty && stillPlaying.every((p) => p.isBot);
 
     if (_matchEndReached || onlyComputersLeft) {
       _state = _state.copyWith(
@@ -943,4 +971,25 @@ class LudoGameEngine {
       throw StateError('اللعبة لم تبدأ.');
     }
   }
+}
+
+/// The dice of a replay: each roll shows the value the replay sets.
+class _ReplayDice implements Random {
+  int? next;
+
+  @override
+  int nextInt(int max) {
+    final value = next;
+    if (value == null || max != 6) {
+      throw StateError('replay: a roll with no recorded value');
+    }
+    next = null;
+    return value - 1;
+  }
+
+  @override
+  bool nextBool() => throw UnsupportedError('replay dice');
+
+  @override
+  double nextDouble() => throw UnsupportedError('replay dice');
 }

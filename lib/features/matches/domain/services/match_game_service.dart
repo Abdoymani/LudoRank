@@ -409,6 +409,7 @@ class MatchGameService {
             color: match.colorOfSeat(matchPlayer.seat),
             seat: matchPlayer.seat,
             tokens: _createInitialTokens(playerId: matchPlayer.playerId),
+            isBot: BotPlayers.isBot(matchPlayer.playerId),
           ),
         )
         .toList(growable: false);

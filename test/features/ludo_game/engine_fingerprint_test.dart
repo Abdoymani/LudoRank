@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,6 +18,9 @@ import 'package:ludo_rank/features/ludo_game/domain/services/ludo_game_engine.da
 import 'package:ludo_rank/features/matches/domain/entities/seat_colors.dart';
 import 'package:ludo_rank/features/players/domain/bot_players.dart';
 
+import '../../helpers/fingerprint_guard.dart';
+import '../../helpers/seeded_random.dart';
+
 /// The engine's safety net: whole games played with fixed dice and fixed
 /// choices, every step written down and hashed (SHA-256), compared with
 /// the hashes in `test/fixtures/engine_fingerprints.json`.
@@ -32,17 +34,52 @@ import 'package:ludo_rank/features/players/domain/bot_players.dart';
 /// A hash may only change on purpose (a rule change). Then: regenerate
 /// with
 ///   UPDATE_ENGINE_FINGERPRINTS=1 flutter test test/features/ludo_game/engine_fingerprint_test.dart
-/// and raise the engine version (docs/08_Decisions.md, "Engine version").
+/// after raising [LudoGameEngine.engineVersion] (docs/08_Decisions.md,
+/// "Engine version"). Regenerating writes nothing, and leaves the file as
+/// it was byte for byte, when any group of the run fails, when the file's
+/// version is missing or malformed, when the version went down, when
+/// games changed under the same version, or when the version went up and
+/// not every group ran (--plain-name). Under the same version,
+/// --plain-name regenerates a few groups and keeps the others. The cases
+/// are in `test/helpers/fingerprint_guard.dart` and its test.
 void main() {
   final fixture = File('test/fixtures/engine_fingerprints.json');
   final update = Platform.environment['UPDATE_ENGINE_FINGERPRINTS'] == '1';
   final actual = <String, String>{};
-  _seen.clear();
 
-  final expected = !update && fixture.existsSync()
+  final previous = fixture.existsSync()
       ? (jsonDecode(fixture.readAsStringSync()) as Map<String, dynamic>)
             .cast<String, String>()
       : const <String, String>{};
+  final expected = update ? const <String, String>{} : previous;
+  const versionKey = fingerprintVersionKey;
+  const version = LudoGameEngine.engineVersion;
+  // A group test of this run failed: regenerating writes nothing.
+  var failed = false;
+
+  /// A test for one group: a failure anywhere in it (a game that never
+  /// ends, a coverage check) marks the run as failed.
+  void groupTest(String description, void Function() body) {
+    test(description, () {
+      try {
+        body();
+      } catch (_) {
+        failed = true;
+        rethrow;
+      }
+    });
+  }
+
+  test('the fingerprints are from this engine version', () {
+    if (update) return;
+    expect(
+      parseFingerprintVersion(previous[versionKey]),
+      version,
+      reason:
+          'LudoGameEngine.engineVersion changed: regenerate the fingerprints '
+          '(see this file\'s doc comment)',
+    );
+  });
 
   void check(String key, String hash) {
     actual[key] = hash;
@@ -69,7 +106,7 @@ void main() {
 
   for (final MapEntry(key: name, value: rules) in rulesSets.entries) {
     for (final count in [2, 3, 4]) {
-      test('$name, $count players: 100 random games', () {
+      groupTest('$name, $count players: 100 random games', () {
         check(
           'random/$name/$count',
           _groupHash([
@@ -79,17 +116,38 @@ void main() {
         );
       });
 
-      test('$name, $count players: limits, play time, withdrawals', () {
-        check(
-          'events/$name/$count',
-          _groupHash([
-            for (var seed = 0; seed < 60; seed++)
-              _playGame(rules: rules, count: count, seed: seed, events: true),
-          ]),
+      groupTest('$name, $count players: limits, play time, withdrawals', () {
+        final seen = <String, int>{};
+        final hash = _groupHash([
+          for (var seed = 0; seed < 60; seed++)
+            _playGame(
+              rules: rules,
+              count: count,
+              seed: seed,
+              events: true,
+              seen: seen,
+            ),
+        ]);
+        // Checked apart from the fingerprint: these games really end on a
+        // limit and really have people withdrawing.
+        expect(seen['limit'] ?? 0, greaterThanOrEqualTo(20), reason: '$seen');
+        expect(
+          seen['withdraw'] ?? 0,
+          greaterThanOrEqualTo(15),
+          reason: '$seen',
         );
+        if (count == 2) {
+          // With two players a withdrawal ends the match.
+          expect(
+            seen['ended by withdraw'] ?? 0,
+            greaterThanOrEqualTo(15),
+            reason: '$seen',
+          );
+        }
+        check('events/$name/$count', hash);
       });
 
-      test('$name, $count players: computer players', () {
+      groupTest('$name, $count players: computer players', () {
         check(
           'bot/$name/$count',
           _groupHash([
@@ -101,29 +159,34 @@ void main() {
     }
   }
 
-  test('the events games really end by a limit and see withdrawals', () {
-    // Runs after the groups above (tests run in order).
-    expect(_seen['limit'], greaterThan(50));
-    expect(_seen['withdraw'], greaterThan(50));
-    expect(_seen['finished after withdraw'], greaterThan(10));
-  });
-
   tearDownAll(() {
-    if (!update) return;
-    final sorted = Map.fromEntries(
-      actual.entries.toList()..sort((a, b) => a.key.compareTo(b.key)),
+    if (!update || actual.isEmpty) return;
+    final refusal = fingerprintWriteRefusal(
+      previous: previous,
+      actual: actual,
+      version: version,
+      failed: failed,
+    );
+    if (refusal != null) {
+      throw StateError(
+        'Fingerprints not written: $refusal (docs/08_Decisions.md, '
+        '"Engine version"). The file is as it was.',
+      );
+    }
+    // Merged into the old file, so regenerating a few groups
+    // (--plain-name) under the same version keeps the others.
+    final merged = mergedFingerprints(
+      previous: previous,
+      actual: actual,
+      version: version,
     );
     fixture
       ..createSync(recursive: true)
       ..writeAsStringSync(
-        '${const JsonEncoder.withIndent('  ').convert(sorted)}\n',
+        '${const JsonEncoder.withIndent('  ').convert(merged)}\n',
       );
   });
 }
-
-final _seen = <String, int>{};
-
-void _count(String what) => _seen[what] = (_seen[what] ?? 0) + 1;
 
 String _groupHash(List<String> games) =>
     sha256.convert(utf8.encode(games.join('\n'))).toString();
@@ -141,7 +204,12 @@ String _playGame({
   required int seed,
   bool events = false,
   bool bots = false,
+  Map<String, int>? seen,
 }) {
+  void tally(String what) {
+    if (seen != null) seen[what] = (seen[what] ?? 0) + 1;
+  }
+
   final options = SeatColors.choices(count);
   final colors = options[seed % options.length];
   final players = [
@@ -157,7 +225,7 @@ String _playGame({
           _ => MatchLimit(minutes: 2 + seed % 3),
         };
 
-  final choice = Random(seed);
+  final choice = SeededRandom(seed);
   final engine = LudoGameEngine(
     initialState: LudoGameState.initial(
       players: players,
@@ -165,7 +233,7 @@ String _playGame({
       limit: limit,
       startingSeat: 1 + seed % count,
     ),
-    random: Random(seed * 7 + 1),
+    random: SeededRandom(seed * 7 + 1),
   );
 
   final log = StringBuffer();
@@ -179,7 +247,6 @@ String _playGame({
   final withdrawAt = events && seed.isOdd ? 20 + seed % 40 : -1;
   const bot = LudoBot();
 
-  var withdrew = false;
   var actions = 0;
   while (!engine.isFinished) {
     actions++;
@@ -193,9 +260,9 @@ String _playGame({
       if (candidates.isNotEmpty) {
         final who = candidates[choice.nextInt(candidates.length)];
         write('withdraw $who');
-        _count('withdraw');
-        withdrew = true;
+        tally('withdraw');
         engine.withdraw(who);
+        if (engine.isFinished) tally('ended by withdraw');
         write(LudoGameStateJsonCodec.encode(engine.state));
         continue;
       }
@@ -224,8 +291,7 @@ String _playGame({
     write(LudoGameStateJsonCodec.encode(engine.state));
   }
 
-  if (engine.state.endedByLimit) _count('limit');
-  if (withdrew && !engine.state.endedByLimit) _count('finished after withdraw');
+  if (engine.state.endedByLimit) tally('limit');
   final result = engine.getResult();
   write('finished ${result.isFinished}');
   for (final p in result.players) {
@@ -252,6 +318,7 @@ LudoPlayer _player(String id, int seat, LudoPlayerColor color) => LudoPlayer(
   name: id,
   color: color,
   seat: seat,
+  isBot: BotPlayers.isBot(id),
   tokens: List.generate(
     4,
     (i) => LudoToken(
