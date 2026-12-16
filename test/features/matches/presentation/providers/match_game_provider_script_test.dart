@@ -49,6 +49,7 @@ void main() {
   scriptTest('two people play a full match', (s) {
     s.start(_session(GameMode.fast, ['a', 'b'], dice: SeededRandom(3)));
     s.play(until: (p) => p.isFinished);
+    expect(s.provider.endedByLimit, isFalse, reason: 'someone won');
   });
 
   scriptTest('a save fails, the board waits, retry goes on', (s) {
@@ -57,12 +58,23 @@ void main() {
     s.log('-- saves start failing');
     s.states.throwExceptionOnSave = true;
     // The failed save blocks the next roll: nothing more happens.
-    s.play(actions: 2, maxSteps: 30);
+    final whileFailing = s.play(actions: 2, maxSteps: 30, mayStop: true);
+    expect(s.provider.hasSnapshotSaveError, isTrue, reason: 'save failed');
+    expect(s.provider.isSnapshotSaveBlocked, isTrue);
+    expect(s.provider.canRollDice, isFalse);
+    expect(s.provider.canExecuteMove, isFalse);
+    expect(whileFailing, lessThan(2), reason: 'play stopped at the failure');
+    final stuckAt = s.provider.state;
     s.log('-- saves work again, retry');
     s.states.throwExceptionOnSave = false;
     s.async.run((_) => s.provider.retrySnapshotSave());
     s.settle();
+    expect(s.provider.hasSnapshotSaveError, isFalse, reason: 'retry saved');
+    expect(s.provider.isSnapshotSaveBlocked, isFalse);
+    expect(s.provider.state, same(stuckAt), reason: 'nothing was lost');
+    // play() fails unless all 10 taps happen: play goes on.
     s.play(actions: 10);
+    expect(s.provider.hasSnapshotSaveError, isFalse);
   });
 
   scriptTest('the time runs out', (s) {
@@ -75,6 +87,7 @@ void main() {
       ),
     );
     s.play(until: (p) => p.isFinished, stepMs: 1000);
+    expect(s.provider.endedByLimit, isTrue, reason: 'the time ran out');
   });
 
   scriptTest('a player withdraws', (s) {
@@ -135,8 +148,19 @@ void main() {
     );
     s.async.run((_) => s.provider.resumeMatch(matchId: paused.match.id));
     s.settle();
+    // It goes on exactly where it was saved.
+    expect(s.provider.state, saved);
     s.showScreen();
     s.play(actions: 16);
+    expect(
+      s.provider.state!.record.playSeconds,
+      greaterThanOrEqualTo(saved.record.playSeconds),
+    );
+    expect(
+      s.provider.state!.record.turns,
+      greaterThan(saved.record.turns),
+      reason: 'play went on',
+    );
   });
 
   scriptTest('the computer plays its turns', (s) {
@@ -146,7 +170,15 @@ void main() {
         BotPlayers.idOf(1),
       ], dice: SeededRandom(34)),
     );
+    // Only people may withdraw; the card knows who is the computer.
+    expect(s.provider.withdrawablePlayers.map((p) => p.playerId), ['a']);
+    expect(s.provider.players.map((p) => p.isBot), [false, true]);
     s.play(until: (p) => p.isFinished, maxSteps: 4000);
+    expect(
+      s.lines.where((l) => l.contains('turn ${BotPlayers.idOf(1)} playing')),
+      isNotEmpty,
+      reason: 'the computer played',
+    );
   });
 
   scriptTest('the match ends on a roll with no move', (s) {
@@ -161,6 +193,7 @@ void main() {
       ),
     );
     s.play(until: (p) => p.isFinished);
+    expect(s.provider.endedByLimit, isTrue, reason: 'the round limit');
   });
 }
 
@@ -275,18 +308,21 @@ class Script {
   /// board plays an offered automatic move (or the computer's), otherwise
   /// the person rolls when they may or plays one of the offered moves,
   /// then [stepMs] pass. Stops after [actions] taps, when [until] holds or
-  /// after [maxSteps] steps.
-  void play({
+  /// after [maxSteps] steps, and returns the taps made. Fails when [until]
+  /// never holds, or when fewer than [actions] taps could be made, unless
+  /// [mayStop] (play is expected to stop).
+  int play({
     int? actions,
     bool Function(MatchGameProvider p)? until,
     int stepMs = 100,
     int maxSteps = 3000,
+    bool mayStop = false,
   }) {
     final stopAtEnd = until != null;
     var done = 0;
     for (var step = 0; step < maxSteps; step++) {
-      if (until != null && until(provider)) return;
-      if (actions != null && done >= actions) return;
+      if (until != null && until(provider)) return done;
+      if (actions != null && done >= actions) return done;
       final pending = provider.pendingAutoMove;
       if (pending != null &&
           !provider.isSnapshotSaveBlocked &&
@@ -313,12 +349,13 @@ class Script {
       settle();
       async.elapse(Duration(milliseconds: stepMs));
     }
-    if (stopAtEnd) {
+    if (stopAtEnd || !mayStop) {
       fail(
-        'the match did not reach its end:\n'
+        '${stopAtEnd ? 'the match did not reach its end' : 'only $done of $actions taps'}:\n'
         '${_lines.skip(max(0, _lines.length - 12)).join('\n')}',
       );
     }
+    return done;
   }
 
   void finish() {

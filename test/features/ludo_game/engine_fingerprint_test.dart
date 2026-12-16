@@ -18,6 +18,7 @@ import 'package:ludo_rank/features/ludo_game/domain/services/ludo_game_engine.da
 import 'package:ludo_rank/features/matches/domain/entities/seat_colors.dart';
 import 'package:ludo_rank/features/players/domain/bot_players.dart';
 
+import '../../helpers/fingerprint_guard.dart';
 import '../../helpers/seeded_random.dart';
 
 /// The engine's safety net: whole games played with fixed dice and fixed
@@ -34,11 +35,13 @@ import '../../helpers/seeded_random.dart';
 /// with
 ///   UPDATE_ENGINE_FINGERPRINTS=1 flutter test test/features/ludo_game/engine_fingerprint_test.dart
 /// after raising [LudoGameEngine.engineVersion] (docs/08_Decisions.md,
-/// "Engine version"): regenerating refuses changed games under the old
-/// version, refuses a lower version, and after a version change refuses
-/// a partial run (--plain-name), since every group gets the new version.
-/// Under the same version, --plain-name regenerates a few groups and
-/// keeps the others.
+/// "Engine version"). Regenerating writes nothing, and leaves the file as
+/// it was byte for byte, when any group of the run fails, when the file's
+/// version is missing or malformed, when the version went down, when
+/// games changed under the same version, or when the version went up and
+/// not every group ran (--plain-name). Under the same version,
+/// --plain-name regenerates a few groups and keeps the others. The cases
+/// are in `test/helpers/fingerprint_guard.dart` and its test.
 void main() {
   final fixture = File('test/fixtures/engine_fingerprints.json');
   final update = Platform.environment['UPDATE_ENGINE_FINGERPRINTS'] == '1';
@@ -49,13 +52,28 @@ void main() {
             .cast<String, String>()
       : const <String, String>{};
   final expected = update ? const <String, String>{} : previous;
-  const versionKey = 'engineVersion';
-  final version = '${LudoGameEngine.engineVersion}';
+  const versionKey = fingerprintVersionKey;
+  const version = LudoGameEngine.engineVersion;
+  // A group test of this run failed: regenerating writes nothing.
+  var failed = false;
+
+  /// A test for one group: a failure anywhere in it (a game that never
+  /// ends, a coverage check) marks the run as failed.
+  void groupTest(String description, void Function() body) {
+    test(description, () {
+      try {
+        body();
+      } catch (_) {
+        failed = true;
+        rethrow;
+      }
+    });
+  }
 
   test('the fingerprints are from this engine version', () {
     if (update) return;
     expect(
-      previous[versionKey],
+      parseFingerprintVersion(previous[versionKey]),
       version,
       reason:
           'LudoGameEngine.engineVersion changed: regenerate the fingerprints '
@@ -88,7 +106,7 @@ void main() {
 
   for (final MapEntry(key: name, value: rules) in rulesSets.entries) {
     for (final count in [2, 3, 4]) {
-      test('$name, $count players: 100 random games', () {
+      groupTest('$name, $count players: 100 random games', () {
         check(
           'random/$name/$count',
           _groupHash([
@@ -98,21 +116,18 @@ void main() {
         );
       });
 
-      test('$name, $count players: limits, play time, withdrawals', () {
+      groupTest('$name, $count players: limits, play time, withdrawals', () {
         final seen = <String, int>{};
-        check(
-          'events/$name/$count',
-          _groupHash([
-            for (var seed = 0; seed < 60; seed++)
-              _playGame(
-                rules: rules,
-                count: count,
-                seed: seed,
-                events: true,
-                seen: seen,
-              ),
-          ]),
-        );
+        final hash = _groupHash([
+          for (var seed = 0; seed < 60; seed++)
+            _playGame(
+              rules: rules,
+              count: count,
+              seed: seed,
+              events: true,
+              seen: seen,
+            ),
+        ]);
         // Checked apart from the fingerprint: these games really end on a
         // limit and really have people withdrawing.
         expect(seen['limit'] ?? 0, greaterThanOrEqualTo(20), reason: '$seen');
@@ -129,9 +144,10 @@ void main() {
             reason: '$seen',
           );
         }
+        check('events/$name/$count', hash);
       });
 
-      test('$name, $count players: computer players', () {
+      groupTest('$name, $count players: computer players', () {
         check(
           'bot/$name/$count',
           _groupHash([
@@ -144,51 +160,30 @@ void main() {
   }
 
   tearDownAll(() {
-    if (!update) return;
-    // A game that now plays out differently needs a new engine version.
-    final changed = [
-      for (final MapEntry(:key, :value) in actual.entries)
-        if (previous.containsKey(key) && previous[key] != value) key,
-    ];
-    final stored = int.tryParse(previous[versionKey] ?? '');
-    if (stored != null && LudoGameEngine.engineVersion < stored) {
+    if (!update || actual.isEmpty) return;
+    final refusal = fingerprintWriteRefusal(
+      previous: previous,
+      actual: actual,
+      version: version,
+      failed: failed,
+    );
+    if (refusal != null) {
       throw StateError(
-        'LudoGameEngine.engineVersion is $version but the fingerprints are '
-        'from version $stored: the version never goes down. Nothing was '
-        'written.',
-      );
-    }
-    if (stored != null && stored != LudoGameEngine.engineVersion) {
-      // A new version stamps every group, so every group must be new.
-      final missing = [
-        for (final key in previous.keys)
-          if (key != versionKey && !actual.containsKey(key)) key,
-      ];
-      if (missing.isNotEmpty) {
-        throw StateError(
-          'engineVersion went from $stored to $version: regenerate every '
-          'group (no --plain-name). Not run: ${missing.join(', ')}. '
-          'Nothing was written.',
-        );
-      }
-    }
-    if (changed.isNotEmpty && previous[versionKey] == version) {
-      throw StateError(
-        'Fingerprints changed (${changed.join(', ')}) but '
-        'LudoGameEngine.engineVersion is still $version: raise it '
-        '(docs/08_Decisions.md, "Engine version"). Nothing was written.',
+        'Fingerprints not written: $refusal (docs/08_Decisions.md, '
+        '"Engine version"). The file is as it was.',
       );
     }
     // Merged into the old file, so regenerating a few groups
-    // (--plain-name) keeps the others.
-    final merged = {...previous, ...actual, versionKey: version};
-    final sorted = Map.fromEntries(
-      merged.entries.toList()..sort((a, b) => a.key.compareTo(b.key)),
+    // (--plain-name) under the same version keeps the others.
+    final merged = mergedFingerprints(
+      previous: previous,
+      actual: actual,
+      version: version,
     );
     fixture
       ..createSync(recursive: true)
       ..writeAsStringSync(
-        '${const JsonEncoder.withIndent('  ').convert(sorted)}\n',
+        '${const JsonEncoder.withIndent('  ').convert(merged)}\n',
       );
   });
 }
