@@ -82,9 +82,13 @@ void main() {
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await pumpSplash(tester, () async {});
 
-    await tester.pump(const Duration(milliseconds: 900));
-    expect(find.text('home'), findsNothing);
-    expect(find.text('LudoRank'), findsOneWidget);
+    // Frame by frame, as on a phone: one long pump would hide a splash
+    // that ends after its first frame.
+    for (var ms = 100; ms <= 900; ms += 100) {
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('home'), findsNothing, reason: 'home at $ms ms');
+      expect(find.text('LudoRank'), findsOneWidget);
+    }
 
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pumpAndSettle();

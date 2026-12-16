@@ -2,8 +2,6 @@ import 'dart:math';
 
 import 'package:meta/meta.dart' show visibleForTesting;
 
-import 'package:ludo_rank/features/players/domain/bot_players.dart';
-
 import '../constants/ludo_paths.dart';
 import '../constants/safe_cells.dart';
 import '../entities/ludo_player.dart';
@@ -11,6 +9,7 @@ import '../entities/ludo_token.dart';
 import '../entities/position.dart';
 import '../models/available_rolls.dart';
 import '../models/dice_roll.dart';
+import '../models/engine_action.dart';
 import '../models/game_result.dart';
 import '../models/match_record.dart';
 import '../models/ludo_game_state.dart';
@@ -18,25 +17,12 @@ import '../models/move_option.dart';
 import '../models/turn_state.dart';
 import '../rules/game_rules.dart';
 import '../rules/progress_ranking.dart';
-import 'ludo_move_tracer.dart';
+import 'capture_resolver.dart';
+import 'move_generator.dart';
 
-/// نتيجة حساب Destination داخل المسار.
-///
-/// نحتاج الاثنين معًا لأن Step 51 له تفسيرين:
-///
-/// - Main Loop Step 51
-/// - Home Lane Step 51
-///
-/// لذلك لا يكفي أن نرجع رقم Step فقط.
-class _PathDestination {
-  final int step;
-
-  /// true  = Step محسوب على مسار Home Lane
-  /// false = Step محسوب على Main Loop
-  final bool useHomeLane;
-
-  const _PathDestination({required this.step, required this.useHomeLane});
-}
+part 'engine/ludo_game_engine_execution.dart';
+part 'engine/ludo_game_engine_turns.dart';
+part 'engine/ludo_game_engine_support.dart';
 
 /// Core domain engine for a Ludo match, played with the match's
 /// [GameRules] (Fast, Classic, Two tokens, Hunter, ...).
@@ -88,6 +74,68 @@ class LudoGameEngine {
   LudoGameEngine({required LudoGameState initialState, Random? random})
     : _state = initialState,
       _random = random ?? Random.secure();
+
+  /// The engine's behaviour version. Raise it whenever the same starting
+  /// state and the same rolls and choices would play out differently (a
+  /// rule change: the engine fingerprints change). A replay is exact only
+  /// with the version that recorded it (docs/08_Decisions.md).
+  static const int engineVersion = 1;
+
+  /// Plays [actions] again from [initial] (a started match, or one that is
+  /// started first) through the same code as a live match, and returns
+  /// the state after each action, in order.
+  ///
+  /// Throws [StateError], naming the action's index, when an action does
+  /// not fit (a move that is not legal then, a roll while a move is due,
+  /// play time that is not positive or comes after the end): the actions
+  /// are not from this match, or from another [engineVersion].
+  static List<LudoGameState> replay({
+    required LudoGameState initial,
+    required Iterable<EngineAction> actions,
+  }) {
+    final dice = _ReplayDice();
+    final engine = LudoGameEngine(initialState: initial, random: dice);
+    if (!initial.isStarted) engine.startGame();
+
+    final states = <LudoGameState>[];
+    var index = 0;
+    for (final action in actions) {
+      switch (action) {
+        case RollAction(:final value):
+          if (value < 1 || value > 6) {
+            throw StateError('action $index: die value $value');
+          }
+          if (engine.state.turnState.phase != TurnPhase.rolling) {
+            throw StateError('action $index: a roll while no roll is due');
+          }
+          dice.next = value;
+          engine.rollDice();
+        case MoveAction(:final move):
+          if (!engine.getValidMoves().any((m) => engine._sameMove(m, move))) {
+            throw StateError('action $index: the move is not legal here');
+          }
+          engine.executeMove(move);
+        case WithdrawAction(:final playerId):
+          if (!engine.canWithdraw(playerId)) {
+            throw StateError('action $index: $playerId cannot withdraw');
+          }
+          engine.withdraw(playerId);
+        case PlayTimeAction(:final seconds):
+          // A live match never records these: they would only repeat the
+          // state, so they mean the actions are broken.
+          if (seconds <= 0) {
+            throw StateError('action $index: play time $seconds seconds');
+          }
+          if (engine.isFinished) {
+            throw StateError('action $index: play time after the end');
+          }
+          engine.addPlayTime(seconds);
+      }
+      states.add(engine.state);
+      index++;
+    }
+    return states;
+  }
 
   // ============================================================
   // GETTERS
@@ -346,41 +394,7 @@ class LudoGameEngine {
   /// - with any available roll
   ///
   /// The engine never auto-selects a token.
-  List<MoveOption> getValidMoves() {
-    final turn = _state.turnState;
-
-    if (!_state.isStarted || _state.isFinished) {
-      return const [];
-    }
-
-    if (turn.phase != TurnPhase.playing) {
-      return const [];
-    }
-
-    if (turn.availableRolls.isEmpty) {
-      return const [];
-    }
-
-    final player = _state.currentPlayer;
-
-    final moves = <MoveOption>[];
-
-    for (final roll in turn.availableRolls.rolls) {
-      for (final token in player.tokens) {
-        final move = _getMoveOptionForToken(
-          player: player,
-          token: token,
-          roll: roll,
-        );
-
-        if (move != null) {
-          moves.add(move);
-        }
-      }
-    }
-
-    return List.unmodifiable(moves);
-  }
+  List<MoveOption> getValidMoves() => MoveGenerator(_state).validMoves();
 
   // ============================================================
   // AUTOMATIC MOVE
@@ -497,7 +511,7 @@ class LudoGameEngine {
     }
 
     if (move is MoveToken) {
-      final destination = _calculateDestinationStep(
+      final destination = MoveGenerator(_state).destinationStep(
         path: path,
         player: player,
         token: token,
@@ -694,765 +708,20 @@ class LudoGameEngine {
   }
 
   // ============================================================
-  // MOVE CALCULATION
-  // ============================================================
-
-  MoveOption? _getMoveOptionForToken({
-    required LudoPlayer player,
-    required LudoToken token,
-    required DiceRoll roll,
-  }) {
-    // Finished token cannot move.
-    if (token.isFinished) {
-      return null;
-    }
-
-    // ==========================================================
-    // EXIT TOKEN
-    // ==========================================================
-
-    if (token.isInitial) {
-      if (!roll.isSix) {
-        return null;
-      }
-
-      return ExitToken(tokenId: token.id, rollSequence: roll.sequence);
-    }
-
-    // ==========================================================
-    // MOVABLE TOKEN
-    // ==========================================================
-
-    final isMovableState =
-        token.state == LudoTokenState.normal ||
-        token.state == LudoTokenState.safe;
-
-    if (!isMovableState) {
-      return null;
-    }
-
-    if (token.positionInPath < 0 ||
-        token.positionInPath > LudoPath.finishStep) {
-      return null;
-    }
-
-    final path = LudoPaths.forColor(player.color);
-
-    // ==========================================================
-    // DESTINATION
-    // ==========================================================
-
-    final destination = _calculateDestinationStep(
-      path: path,
-      player: player,
-      token: token,
-      steps: roll.value,
-    );
-
-    if (destination == null) {
-      return null;
-    }
-
-    final destinationPosition = path.positionAt(
-      step: destination.step,
-      useHomeLane: destination.useHomeLane,
-    );
-
-    // IMPORTANT:
-    //
-    // Do NOT use only:
-    //
-    // path.isHomeLaneStep(destination.step)
-    //
-    // because Step 51 can still be Main Loop.
-    //
-    final destinationIsHomeLane = destination.useHomeLane;
-
-    if (_isBlockedDestination(
-      player: player,
-      destination: destinationPosition,
-      isHomeLane: destinationIsHomeLane,
-    )) {
-      return null;
-    }
-
-    return MoveToken(
-      tokenId: token.id,
-      steps: roll.value,
-      rollSequence: roll.sequence,
-    );
-  }
-
-  // ============================================================
-  // DESTINATION CALCULATION
-  // ============================================================
-
-  _PathDestination? _calculateDestinationStep({
-    required LudoPath path,
-    required LudoPlayer player,
-    required LudoToken token,
-    required int steps,
-  }) {
-    // المنطق كله في LudoMoveTracer عشان الأنيميشن يستخدم نفس الحساب.
-    final trace = LudoMoveTracer.trace(
-      path: path,
-      homeLaneOpen: _state.homeLaneOpenForToken(player, token),
-      finishOpen: _state.finishOpenFor(player),
-      token: token,
-      steps: steps,
-    );
-
-    if (trace == null || trace.isEmpty) {
-      return null;
-    }
-
-    final last = trace.last;
-
-    return _PathDestination(step: last.step, useHomeLane: last.useHomeLane);
-  }
-
-  // ============================================================
-  // BLOCKS
-  // ============================================================
-
-  /// Determines whether the final destination is blocked.
-  ///
-  /// Rules:
-  /// - Safe cells are never blocked.
-  /// - Home Lane is never blocked.
-  /// - 2+ own tokens = own block.
-  /// - 2+ enemy tokens = enemy block.
-  /// - Exactly 1 enemy token is capturable.
-  /// - Blocks only affect landing, not passing over.
-  bool _isBlockedDestination({
-    required LudoPlayer player,
-    required Position destination,
-    required bool isHomeLane,
-  }) {
-    if (isHomeLane) {
-      return false;
-    }
-
-    if (SafeCells.contains(destination)) {
-      return false;
-    }
-
-    var ownCount = 0;
-    var enemyCount = 0;
-
-    for (final otherPlayer in _state.players) {
-      for (final token in otherPlayer.tokens) {
-        if (token.isInitial || token.isFinished) {
-          continue;
-        }
-
-        if (token.position != destination) {
-          continue;
-        }
-
-        if (otherPlayer.playerId == player.playerId) {
-          ownCount++;
-        } else {
-          enemyCount++;
-        }
-      }
-    }
-
-    // Own block.
-    if (ownCount >= 2) {
-      return true;
-    }
-
-    // Enemy block.
-    if (enemyCount >= 2) {
-      return true;
-    }
-
-    return false;
-  }
-
-  // ============================================================
-  // EXIT TOKEN
-  // ============================================================
-
-  /// Moves an Initial token onto its own Starting Cell.
-  void _executeExitToken(ExitToken move) {
-    final playerIndex = _state.currentPlayerIndex;
-
-    final player = _state.players[playerIndex];
-
-    final tokenIndex = player.tokens.indexWhere(
-      (token) => token.id == move.tokenId,
-    );
-
-    if (tokenIndex == -1) {
-      throw StateError('الـ Token غير موجود.');
-    }
-
-    final token = player.tokens[tokenIndex];
-
-    if (!token.isInitial) {
-      throw StateError('الـ Token ليس في الحالة Initial.');
-    }
-
-    final path = LudoPaths.forColor(player.color);
-
-    final startingPosition = path.startingPosition;
-
-    final updatedToken = token.copyWith(
-      position: startingPosition,
-      positionInPath: 0,
-      state: SafeCells.contains(startingPosition)
-          ? LudoTokenState.safe
-          : LudoTokenState.normal,
-      homeEntryPending: false,
-    );
-
-    final updatedTokens = [...player.tokens];
-
-    updatedTokens[tokenIndex] = updatedToken;
-
-    final updatedPlayer = player.copyWith(tokens: updatedTokens);
-
-    final updatedPlayers = [..._state.players];
-
-    updatedPlayers[playerIndex] = updatedPlayer;
-
-    _state = _state.copyWith(players: updatedPlayers);
-  }
-
-  // ============================================================
-  // NORMAL TOKEN MOVEMENT
-  // ============================================================
-
-  /// Executes a normal Token movement.
-  void _executeMoveToken(MoveToken move) {
-    final playerIndex = _state.currentPlayerIndex;
-
-    final player = _state.players[playerIndex];
-
-    final tokenIndex = player.tokens.indexWhere(
-      (token) => token.id == move.tokenId,
-    );
-
-    if (tokenIndex == -1) {
-      throw StateError('الـ Token غير موجود.');
-    }
-
-    final token = player.tokens[tokenIndex];
-
-    if (token.isInitial || token.isFinished) {
-      throw StateError('الـ Token غير قابل للحركة.');
-    }
-
-    final path = LudoPaths.forColor(player.color);
-
-    // ==========================================================
-    // DESTINATION
-    // ==========================================================
-
-    final destination = _calculateDestinationStep(
-      path: path,
-      player: player,
-      token: token,
-      steps: move.steps,
-    );
-
-    if (destination == null) {
-      throw StateError('الحركة تتجاوز نهاية المسار.');
-    }
-
-    final newPathIndex = destination.step;
-
-    final newPosition = path.positionAt(
-      step: destination.step,
-      useHomeLane: destination.useHomeLane,
-    );
-
-    final reachesFinish = destination.step == LudoPath.finishStep;
-
-    // IMPORTANT:
-    //
-    // Use the actual route interpretation calculated above.
-    //
-    // Do not infer Step 51 from its number alone.
-    final isHomeLane = destination.useHomeLane;
-
-    // ==========================================================
-    // CAPTURE
-    // ==========================================================
-
-    var captureOccurred = false;
-
-    if (!reachesFinish && !isHomeLane) {
-      captureOccurred = _applyCaptureIfNeeded(
-        attackerPlayerId: player.playerId,
-        destination: newPosition,
-      );
-    }
-
-    _lastMoveWasCapture = captureOccurred;
-
-    final rules = _state.rules;
-
-    final nextCaptureCount = captureOccurred
-        ? rules.clampCaptures(player.captureCount + 1)
-        : player.captureCount;
-
-    final homeLaneWasOpen = rules.homeLaneOpen(player.captureCount);
-    final homeLaneOpensNow = rules.homeLaneOpen(nextCaptureCount);
-
-    // A token reaching the finish earns a bonus roll in modes that give
-    // one; when it also finishes the player, the turn ends instead.
-    _lastMoveEarnedHomeBonus = reachesFinish && rules.bonusRollOnTokenHome;
-
-    // ==========================================================
-    // HOME ENTRY PENDING
-    // ==========================================================
-    //
-    // Special rule:
-    //
-    // If THIS token performs the capture that OPENS the home lane
-    // (the first capture in Fast mode) on Main Loop Step 51, it does
-    // NOT immediately enter Home Lane.
-    //
-    // Instead:
-    //
-    //   51(Main)
-    //      ↓
-    //   0
-    //      ↓
-    //   ...
-    //      ↓
-    //   50
-    //      ↓
-    //   51(Home)
-    //
-    final shouldDelayHomeEntry =
-        captureOccurred &&
-        !homeLaneWasOpen &&
-        homeLaneOpensNow &&
-        newPathIndex == LudoPath.lastMainLoopStep &&
-        !isHomeLane;
-
-    final nextHomeEntryPending = reachesFinish
-        ? false
-        : isHomeLane
-        ? false
-        : shouldDelayHomeEntry
-        ? true
-        : token.homeEntryPending;
-
-    // ==========================================================
-    // TOKEN STATE
-    // ==========================================================
-
-    final nextTokenState = reachesFinish
-        ? LudoTokenState.finished
-        : isHomeLane
-        ? LudoTokenState.safe
-        : SafeCells.contains(newPosition)
-        ? LudoTokenState.safe
-        : LudoTokenState.normal;
-
-    final updatedToken = token.copyWith(
-      position: newPosition,
-      positionInPath: newPathIndex,
-      state: nextTokenState,
-      homeEntryPending: nextHomeEntryPending,
-    );
-
-    final updatedTokens = [...player.tokens];
-
-    updatedTokens[tokenIndex] = updatedToken;
-
-    // ==========================================================
-    // PLAYER CAPTURE STATUS
-    // ==========================================================
-    //
-    // Player-level state:
-    //
-    // captureCount = captures toward the home locks
-    //                (rules decide which lock each count opens)
-    //
-    // Token-level state:
-    //
-    // homeEntryPending = "this specific token must complete
-    //                     one extra loop before Home Lane"
-    //
-    final updatedPlayer = player.copyWith(
-      tokens: updatedTokens,
-      captureCount: nextCaptureCount,
-    );
-
-    final updatedPlayers = [..._state.players];
-
-    updatedPlayers[playerIndex] = updatedPlayer;
-
-    _state = _state.copyWith(players: updatedPlayers);
-
-    _recordLockChanges(player.playerId, player.captureCount, nextCaptureCount);
-  }
-
-  /// Hunter: logs each home lock that opened or closed when a player's
-  /// capture count went from [before] to [after].
-  void _recordLockChanges(String playerId, int before, int after) {
-    final rules = _state.rules;
-    if (before == after || !rules.capturesMatter) return;
-    final thresholds = [
-      rules.capturesToOpenHomeLane,
-      if (rules.hasFinishLock) rules.capturesToFinish,
-    ];
-    final opened = after > before;
-    // Opening goes lower lock then upper; closing goes upper then lower.
-    final order = opened
-        ? [for (var i = 0; i < thresholds.length; i++) i]
-        : [for (var i = thresholds.length - 1; i >= 0; i--) i];
-    for (final index in order) {
-      final threshold = thresholds[index];
-      if (threshold <= 0) continue;
-      final crossed = opened
-          ? before < threshold && after >= threshold
-          : before >= threshold && after < threshold;
-      if (!crossed) continue;
-      _record(
-        (r) => r.addEvent(
-          MatchEvent(
-            type: opened
-                ? MatchEventType.lockOpened
-                : MatchEventType.lockClosed,
-            turn: r.turns,
-            playerId: playerId,
-            lock: index + 1,
-          ),
-        ),
-      );
-    }
-  }
-
-  // ============================================================
-  // CAPTURE
-  // ============================================================
-
-  /// Captures exactly one enemy token on
-  /// an ordinary non-safe Main Loop cell.
-  ///
-  /// Returns true when a capture happened.
-  ///
-  /// IMPORTANT:
-  /// The defender returns to Home / Initial.
-  /// It does NOT return to its Starting Cell.
-  bool _applyCaptureIfNeeded({
-    required String attackerPlayerId,
-    required Position destination,
-  }) {
-    // Safe cells cannot be captured.
-    if (SafeCells.contains(destination)) {
-      return false;
-    }
-
-    // Home Lane cannot contain captures.
-    //
-    // We check all Home Lanes because physical positions
-    // belonging to Home Lane are never valid capture targets.
-    for (final player in _state.players) {
-      final path = LudoPaths.forColor(player.color);
-
-      if (path.homePath.contains(destination)) {
-        return false;
-      }
-    }
-
-    for (
-      var playerIndex = 0;
-      playerIndex < _state.players.length;
-      playerIndex++
-    ) {
-      final player = _state.players[playerIndex];
-
-      if (player.playerId == attackerPlayerId) {
-        continue;
-      }
-
-      final tokenIndex = player.tokens.indexWhere(
-        (token) =>
-            !token.isInitial &&
-            !token.isFinished &&
-            token.position == destination,
-      );
-
-      if (tokenIndex == -1) {
-        continue;
-      }
-
-      final defenderToken = player.tokens[tokenIndex];
-
-      // ========================================================
-      // RESET DEFENDER TO HOME
-      // ========================================================
-      //
-      // This is intentionally:
-      //
-      // positionInPath = -1
-      // state = initial
-      // position = (0, 0)
-      //
-      // It does NOT use defenderPath.startingPosition.
-
-      final resetToken = defenderToken.copyWith(
-        position: const Position(row: 0, column: 0),
-        positionInPath: -1,
-        state: LudoTokenState.initial,
-        homeEntryPending: false,
-      );
-
-      final updatedTokens = [...player.tokens];
-
-      updatedTokens[tokenIndex] = resetToken;
-
-      // Hunter: being captured closes one home lock again
-      // (the upper one first, then the lower one).
-      final rules = _state.rules;
-      final nextCaptureCount = rules.loseCaptureWhenCaptured
-          ? rules.clampCaptures(player.captureCount - 1)
-          : player.captureCount;
-
-      // When the home lane closes again, "must finish one more lap"
-      // means nothing any more (the lane is closed for every token).
-      final laneClosedNow =
-          rules.homeLaneOpen(player.captureCount) &&
-          !rules.homeLaneOpen(nextCaptureCount);
-
-      final updatedPlayer = player.copyWith(
-        tokens: laneClosedNow
-            ? updatedTokens
-                  .map((token) => token.copyWith(homeEntryPending: false))
-                  .toList(growable: false)
-            : updatedTokens,
-        captureCount: nextCaptureCount,
-      );
-
-      final updatedPlayers = [..._state.players];
-
-      updatedPlayers[playerIndex] = updatedPlayer;
-
-      _state = _state.copyWith(players: updatedPlayers);
-
-      final defender = player.playerId;
-      _record(
-        (r) => r
-            .updateTally(
-              attackerPlayerId,
-              (t) => t.copyWith(captures: t.captures + 1),
-            )
-            .updateTally(
-              defender,
-              (t) => t.copyWith(timesCaptured: t.timesCaptured + 1),
-            )
-            .addEvent(
-              MatchEvent(
-                type: MatchEventType.capture,
-                turn: r.turns,
-                playerId: attackerPlayerId,
-                otherPlayerId: defender,
-              ),
-            ),
-      );
-      _recordLockChanges(defender, player.captureCount, nextCaptureCount);
-
-      return true;
-    }
-
-    return false;
-  }
-
-  // ============================================================
-  // PLAYER FINISH / RANKING
-  // ============================================================
-
-  /// A player finishes when [GameRules.tokensToFinish] of their tokens
-  /// reached the finish (Fast: the first one; Classic: all four).
-  bool _hasPlayerFinished(LudoPlayer player) {
-    return _state.finishedTokensOf(player) >= _state.rules.tokensToFinish;
-  }
-
-  /// Registers the next player rank.
-  ///
-  /// finishedPlayerIds order = rank order.
-  void _registerPlayerFinished(String playerId) {
-    if (_state.finishedPlayerIds.contains(playerId)) {
-      return;
-    }
-
-    _state = _state.copyWith(
-      finishedPlayerIds: [..._state.finishedPlayerIds, playerId],
-    );
-  }
-
-  /// عدد اللاعبين الذين يجب أن يصلوا إلى Finish
-  /// حتى تنتهي المباراة.
-  ///
-  /// 2 لاعبين -> 1
-  /// 3 لاعبين -> 2
-  /// 4 لاعبين -> 3
-  ///
-  /// Players who withdrew do not count: with one of four gone, two
-  /// finishers end the match.
-  int get _requiredFinishedPlayers {
-    if (_state.players.length <= 1) {
-      return 1;
-    }
-
-    return _state.activePlayersCount - 1;
-  }
-
-  /// هل وصلت المباراة إلى العدد المطلوب من اللاعبين
-  /// الذين أنهوا اللعبة فعليًا؟
-  bool get _matchEndReached {
-    return _state.finishedPlayerIds.length >= _requiredFinishedPlayers;
-  }
-
-  /// بعد ما اللاعب يخلص (وصّل عدد القطع المطلوب):
-  /// جميع Tokens الأخرى تعود إلى Home.
-  ///
-  /// الـ Token الذي وصل Finish يظل كما هو.
-  void _resetRemainingTokensAfterPlayerFinish(String playerId) {
-    final playerIndex = _state.players.indexWhere(
-      (player) => player.playerId == playerId,
-    );
-
-    if (playerIndex == -1) {
-      throw StateError('اللاعب غير موجود.');
-    }
-
-    final player = _state.players[playerIndex];
-
-    final updatedTokens = player.tokens
-        .map((token) {
-          // Token الذي وصل Finish يظل في Finish.
-          if (token.isFinished) {
-            return token;
-          }
-
-          // كل Token آخر يرجع إلى Home.
-          return token.copyWith(
-            position: const Position(row: 0, column: 0),
-            positionInPath: -1,
-            state: LudoTokenState.initial,
-            homeEntryPending: false,
-          );
-        })
-        .toList(growable: false);
-
-    final updatedPlayer = player.copyWith(tokens: updatedTokens);
-
-    final updatedPlayers = [..._state.players];
-
-    updatedPlayers[playerIndex] = updatedPlayer;
-
-    _state = _state.copyWith(players: updatedPlayers);
-  }
-
-  // ============================================================
-  // TURN TRANSITIONS
-  // ============================================================
-
-  LudoGameState _finishTurnWithoutMove() {
-    return _moveToNextPlayer();
-  }
-
-  LudoGameState _cancelTurnAndMoveNext() {
-    _lastMoveWasCapture = false;
-    _lastMoveEarnedHomeBonus = false;
-
-    return _moveToNextPlayer();
-  }
-
-  /// Moves to the next unfinished player.
-  LudoGameState _moveToNextPlayer() {
-    if (_state.isFinished) {
-      return _state;
-    }
-
-    if (_state.players.isEmpty) {
-      throw StateError('اللعبة لا تحتوي على لاعبين.');
-    }
-
-    if (_matchEndReached) {
-      _state = _state.copyWith(
-        isFinished: true,
-        turnState: _state.turnState.copyWith(
-          availableRolls: const AvailableRolls(),
-          phase: TurnPhase.completed,
-        ),
-      );
-
-      return _state;
-    }
-
-    final totalPlayers = _state.players.length;
-
-    for (var offset = 1; offset <= totalPlayers; offset++) {
-      final nextIndex = (_state.currentPlayerIndex + offset) % totalPlayers;
-
-      final nextPlayer = _state.players[nextIndex];
-
-      if (_state.isOut(nextPlayer.playerId)) {
-        continue;
-      }
-
-      // Back around to (or past) the starter: every remaining player had
-      // a turn. Seat order counts from the starter, not from seat 1.
-      final roundDone =
-          _state.turnOrderOf(nextIndex) <=
-          _state.turnOrderOf(_state.currentPlayerIndex);
-      _record(
-        (r) => r.copyWith(
-          turns: r.turns + 1,
-          rounds: roundDone ? r.rounds + 1 : r.rounds,
-        ),
-      );
-
-      if (_state.limitReached) {
-        _endByLimit();
-        return _state;
-      }
-
-      _state = _state.copyWith(
-        currentPlayerIndex: nextIndex,
-        turnState: TurnState.initial(nextPlayer.playerId),
-      );
-
-      _lastMoveWasCapture = false;
-      _lastMoveEarnedHomeBonus = false;
-
-      return _state;
-    }
-
-    // Safety fallback.
-    _state = _state.copyWith(
-      isFinished: true,
-      turnState: _state.turnState.copyWith(phase: TurnPhase.completed),
-    );
-
-    _lastMoveWasCapture = false;
-
-    return _state;
-  }
-
-  // ============================================================
   // WITHDRAWAL
   // ============================================================
 
   /// Whether [playerId] may still withdraw: a person (computer players
   /// never withdraw), the match is running and they neither finished nor
   /// withdrew already.
-  bool canWithdraw(String playerId) =>
-      !BotPlayers.isBot(playerId) &&
-      _state.isStarted &&
-      !_state.isFinished &&
-      _state.getPlayerById(playerId) != null &&
-      !_state.isOut(playerId);
+  bool canWithdraw(String playerId) {
+    final player = _state.getPlayerById(playerId);
+    return player != null &&
+        !player.isBot &&
+        _state.isStarted &&
+        !_state.isFinished &&
+        !_state.isOut(playerId);
+  }
 
   /// [playerId] leaves this match (decision 08, 2026-12-02): they take
   /// the last place still free (the first to leave is last) with that
@@ -1503,8 +772,7 @@ class LudoGameEngine {
         .where((p) => !_state.isOut(p.playerId))
         .toList();
     final onlyComputersLeft =
-        stillPlaying.isNotEmpty &&
-        stillPlaying.every((p) => BotPlayers.isBot(p.playerId));
+        stillPlaying.isNotEmpty && stillPlaying.every((p) => p.isBot);
 
     if (_matchEndReached || onlyComputersLeft) {
       _state = _state.copyWith(
@@ -1592,90 +860,6 @@ class LudoGameEngine {
     final rules = _state.rules;
     if (!rules.capturesMatter) return 0;
     return rules.clampCaptures(player.captureCount);
-  }
-
-  // ============================================================
-  // ROLL MANAGEMENT
-  // ============================================================
-
-  TurnState _consumeRoll(int rollSequence) {
-    if (!_state.turnState.availableRolls.containsSequence(rollSequence)) {
-      throw StateError('الرمية المطلوبة غير متاحة للاستهلاك.');
-    }
-
-    return _state.turnState.copyWith(
-      availableRolls: _state.turnState.availableRolls.removeBySequence(
-        rollSequence,
-      ),
-    );
-  }
-
-  // ============================================================
-  // MOVE COMPARISON
-  // ============================================================
-
-  bool _sameMove(MoveOption a, MoveOption b) {
-    if (a.runtimeType != b.runtimeType) {
-      return false;
-    }
-
-    if (a is MoveToken && b is MoveToken) {
-      return a.tokenId == b.tokenId &&
-          a.steps == b.steps &&
-          a.rollSequence == b.rollSequence;
-    }
-
-    if (a is ExitToken && b is ExitToken) {
-      return a.tokenId == b.tokenId && a.rollSequence == b.rollSequence;
-    }
-
-    return false;
-  }
-
-  // ============================================================
-  // MATCH PREPARATION
-  // ============================================================
-
-  /// Puts tokens #0..#(startTokensOut - 1) on the Starting Cell
-  /// (Fast: token #0; Classic: none). The others remain Initial.
-  LudoPlayer _preparePlayer(LudoPlayer player) {
-    if (player.tokens.isEmpty) {
-      throw StateError('اللاعب ${player.playerId} لا يملك أي Token.');
-    }
-
-    final path = LudoPaths.forColor(player.color);
-    final startingPosition = path.startingPosition;
-    final startOut = _state.rules.startTokensOut;
-
-    final updatedTokens = [...player.tokens];
-
-    for (var index = 0; index < startOut; index++) {
-      final tokenListIndex = updatedTokens.indexWhere(
-        (token) => token.tokenIndex == index,
-      );
-
-      if (tokenListIndex == -1) {
-        throw StateError('اللاعب ${player.playerId} لا يملك Token رقم $index.');
-      }
-
-      final token = updatedTokens[tokenListIndex];
-
-      if (!token.isInitial) continue;
-
-      updatedTokens[tokenListIndex] = token.copyWith(
-        position: startingPosition,
-        positionInPath: 0,
-        state: SafeCells.contains(startingPosition)
-            ? LudoTokenState.safe
-            : LudoTokenState.normal,
-        homeEntryPending: false,
-      );
-    }
-
-    return player.copyWith(
-      tokens: updatedTokens,
-      captureCount: _state.rules.clampCaptures(player.captureCount),
-    );
   }
 
   // ============================================================
@@ -1787,4 +971,25 @@ class LudoGameEngine {
       throw StateError('اللعبة لم تبدأ.');
     }
   }
+}
+
+/// The dice of a replay: each roll shows the value the replay sets.
+class _ReplayDice implements Random {
+  int? next;
+
+  @override
+  int nextInt(int max) {
+    final value = next;
+    if (value == null || max != 6) {
+      throw StateError('replay: a roll with no recorded value');
+    }
+    next = null;
+    return value - 1;
+  }
+
+  @override
+  bool nextBool() => throw UnsupportedError('replay dice');
+
+  @override
+  double nextDouble() => throw UnsupportedError('replay dice');
 }

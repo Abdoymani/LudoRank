@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ludo_rank/features/players/domain/bot_players.dart';
 import 'package:ludo_rank/features/ludo_game/domain/entities/ludo_player.dart';
 import 'package:ludo_rank/features/ludo_game/domain/entities/ludo_token.dart';
 import 'package:ludo_rank/features/ludo_game/domain/entities/position.dart';
@@ -29,6 +30,8 @@ LudoPlayer _player(String id, int seat) => LudoPlayer(
   name: id,
   color: _colors[seat - 1],
   seat: seat,
+  // As the match service does when it makes the match.
+  isBot: BotPlayers.isBot(id),
   tokens: List.generate(
     4,
     (i) => LudoToken(

@@ -10,6 +10,7 @@ import 'package:ludo_rank/features/ludo_game/domain/models/move_option.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/turn_state.dart';
 import 'package:ludo_rank/features/ludo_game/domain/rules/game_rules.dart';
 import 'package:ludo_rank/features/ludo_game/domain/services/ludo_game_engine.dart';
+import 'move_generator.dart';
 
 /// The computer player.
 ///
@@ -53,8 +54,7 @@ class LudoBot {
   /// The move to play now. [state] must be the bot's turn, in the playing
   /// phase, with at least one legal move.
   MoveOption chooseMove(LudoGameState state) {
-    final engine = LudoGameEngine(initialState: state);
-    final moves = engine.getValidMoves();
+    final moves = MoveGenerator(state).validMoves();
     if (moves.isEmpty) {
       throw StateError('مفيش حركة متاحة للكمبيوتر.');
     }
@@ -67,8 +67,7 @@ class LudoBot {
 
     // Best score reachable from [current] by spending the remaining rolls.
     double search(LudoGameState current, int depth) {
-      final branchEngine = LudoGameEngine(initialState: current);
-      final options = _distinct(current, branchEngine.getValidMoves());
+      final options = _distinct(current, MoveGenerator(current).validMoves());
       var top = double.negativeInfinity;
       for (final move in options) {
         if (budget-- <= 0 && top > double.negativeInfinity) break;
@@ -110,7 +109,7 @@ class LudoBot {
     if (state.isFinished) return false;
     if (state.currentPlayer.playerId != me) return false;
     if (state.turnState.phase != TurnPhase.playing) return false;
-    return LudoGameEngine(initialState: state).getValidMoves().isNotEmpty;
+    return MoveGenerator(state).validMoves().isNotEmpty;
   }
 
   /// One move per distinct outcome (two pieces at home with a 6 are the

@@ -28,7 +28,6 @@ import '../../domain/entities/match_status.dart';
 import '../../domain/services/match_game_service.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/match_record.dart';
 import 'package:ludo_rank/features/ludo_game/domain/services/ludo_bot.dart';
-import 'package:ludo_rank/features/players/domain/bot_players.dart';
 import '../../domain/services/match_game_session.dart';
 import 'package:ludo_rank/features/ludo_game/domain/entities/ludo_token.dart';
 import 'package:ludo_rank/features/ludo_game/domain/entities/position.dart';
@@ -171,14 +170,10 @@ class MatchGameProvider extends ChangeNotifier {
 
   Timer? _botTimer;
 
-  bool isBotPlayer(String playerId) => BotPlayers.isBot(playerId);
-
   /// It is a computer player's turn (it rolls and moves on its own).
   bool get isBotTurn {
     final player = currentPlayer;
-    return player != null &&
-        BotPlayers.isBot(player.playerId) &&
-        !isGameFinished;
+    return player != null && player.isBot && !isGameFinished;
   }
 
   void _scheduleBot() {
@@ -1179,9 +1174,8 @@ class MatchGameProvider extends ChangeNotifier {
     if (session == null || session.isFinished) return const [];
     return [
       for (final player in session.state.players)
-        if (!BotPlayers.isBot(player.playerId) &&
-            session.engine.canWithdraw(player.playerId))
-          player,
+        // canWithdraw already leaves computer players out.
+        if (session.engine.canWithdraw(player.playerId)) player,
     ];
   }
 

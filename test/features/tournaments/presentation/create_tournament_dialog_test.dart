@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -5,6 +7,10 @@ import 'package:ludo_rank/core/theme/app_theme.dart';
 import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
 import 'package:ludo_rank/features/tournaments/domain/default_tournament_name.dart';
 import 'package:ludo_rank/features/tournaments/domain/repositories/tournament_repository.dart';
+
+import 'package:ludo_rank/features/tournaments/data/data_sources/local/tournament_dao.dart';
+import 'package:ludo_rank/features/tournaments/data/repositories/tournament_repository_impl.dart';
+import 'package:ludo_rank/features/tournaments/domain/entities/tournament.dart';
 
 import '../../../helpers/test_app.dart';
 
@@ -138,7 +144,13 @@ void main() {
       expect(saved, hasLength(1));
     });
 
-    testWidgets('"إلغاء" is locked once "إنشاء" is tapped', (tester) async {
+    testWidgets('"إلغاء" is locked while "إنشاء" is saving', (tester) async {
+      // The save is held open, so the dialog is checked mid-save, however
+      // the router closes it afterwards.
+      final held = _HeldTournamentRepository(sl<TournamentDao>());
+      sl
+        ..unregister<TournamentRepository>()
+        ..registerLazySingleton<TournamentRepository>(() => held);
       await app.pump(tester);
       await tester.pumpAndSettle();
       await openDialog(tester);
@@ -153,7 +165,9 @@ void main() {
         ),
       );
       expect(cancel.onPressed, isNull);
+      held.release.complete();
       await tester.pumpAndSettle();
+      expect(find.text('إلغاء'), findsNothing);
     });
 
     testWidgets('a tap in the field before the check still gets (2)', (
@@ -210,4 +224,16 @@ void main() {
       });
     }
   });
+}
+
+class _HeldTournamentRepository extends TournamentRepositoryImpl {
+  _HeldTournamentRepository(super.dao);
+
+  final release = Completer<void>();
+
+  @override
+  Future<void> addTournament(Tournament tournament) async {
+    await release.future;
+    return super.addTournament(tournament);
+  }
 }
