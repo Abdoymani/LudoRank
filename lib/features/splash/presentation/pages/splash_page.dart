@@ -85,13 +85,21 @@ class _SplashPageState extends State<SplashPage>
   void initState() {
     super.initState();
 
-    _intro = AnimationController(vsync: this, duration: widget.minimumDuration)
-      ..addStatusListener((status) {
-        if (status == AnimationStatus.completed) {
-          _introDone = true;
-          _openHomeWhenReady();
-        }
-      });
+    _intro =
+        AnimationController(
+          vsync: this,
+          duration: widget.minimumDuration,
+          // The intro's length is a promise (1 s with reduced motion), not an
+          // effect: without this, Flutter runs it 20x faster when animations
+          // are turned off, and the splash flashed for about 50 ms. Under
+          // reduced motion nothing on it moves anyway (see _shown).
+          animationBehavior: AnimationBehavior.preserve,
+        )..addStatusListener((status) {
+          if (status == AnimationStatus.completed) {
+            _introDone = true;
+            _openHomeWhenReady();
+          }
+        });
 
     unawaited(_warmUp());
   }
