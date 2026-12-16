@@ -1,6 +1,6 @@
 # قواعد اللعبة (زي ما المحرك بيطبقها)
 
-المصدر: `lib/features/ludo_game/domain/services/ludo_game_engine.dart`، وقيم كل نمط في `lib/features/ludo_game/domain/rules/game_rules.dart` و`game_mode.dart`.
+المصدر: `lib/features/ludo_game/domain/services/ludo_game_engine.dart` (ومعاه ملفاته في `services/engine/`، و`move_generator.dart` للحركات، و`capture_resolver.dart` للأكل)، وقيم كل نمط في `lib/features/ludo_game/domain/rules/game_rules.dart` و`game_mode.dart`.
 لو غيّرت أي قاعدة هنا، لازم تغيّر الكود والاختبارات معاها، وتكتب القرار في [08_Decisions.md](08_Decisions.md).
 
 ## الأساسيات

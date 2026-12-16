@@ -10,6 +10,7 @@ import 'dice_roll.dart';
 import 'ludo_game_state.dart';
 import 'match_record.dart';
 import 'turn_state.dart';
+import '../../../players/domain/bot_players.dart';
 
 /// مسؤول فقط عن تحويل LudoGameState من وإلى JSON.
 ///
@@ -161,9 +162,11 @@ class LudoGameStateJsonCodec {
       throw FormatException('player.captureCount خارج المدى: $captureCount');
     }
 
+    final playerId = _asString(json['playerId'], 'player.playerId');
+
     return LudoPlayer(
       id: _asString(json['id'], 'player.id'),
-      playerId: _asString(json['playerId'], 'player.playerId'),
+      playerId: playerId,
       name: _asString(json['name'], 'player.name'),
       color: _enumByName(LudoPlayerColor.values, json['color'], 'player.color'),
       seat: _asInt(json['seat'], 'player.seat'),
@@ -171,6 +174,8 @@ class LudoGameStateJsonCodec {
           .map((item) => _tokenFromJson(_asMap(item, 'player.tokens[]')))
           .toList(growable: false),
       captureCount: captureCount,
+      // Not stored: a computer player is known by its id.
+      isBot: BotPlayers.isBot(playerId),
     );
   }
 
