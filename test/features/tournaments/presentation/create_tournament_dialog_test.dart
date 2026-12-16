@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -5,8 +7,6 @@ import 'package:ludo_rank/core/theme/app_theme.dart';
 import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
 import 'package:ludo_rank/features/tournaments/domain/default_tournament_name.dart';
 import 'package:ludo_rank/features/tournaments/domain/repositories/tournament_repository.dart';
-
-import 'dart:async';
 
 import 'package:ludo_rank/features/tournaments/data/data_sources/local/tournament_dao.dart';
 import 'package:ludo_rank/features/tournaments/data/repositories/tournament_repository_impl.dart';
@@ -147,7 +147,7 @@ void main() {
     testWidgets('"إلغاء" is locked while "إنشاء" is saving', (tester) async {
       // The save is held open, so the dialog is checked mid-save, however
       // the router closes it afterwards.
-      final held = _HeldSave(sl<TournamentDao>());
+      final held = _HeldTournamentRepository(sl<TournamentDao>());
       sl
         ..unregister<TournamentRepository>()
         ..registerLazySingleton<TournamentRepository>(() => held);
@@ -226,8 +226,8 @@ void main() {
   });
 }
 
-class _HeldSave extends TournamentRepositoryImpl {
-  _HeldSave(super.dao);
+class _HeldTournamentRepository extends TournamentRepositoryImpl {
+  _HeldTournamentRepository(super.dao);
 
   final release = Completer<void>();
 
