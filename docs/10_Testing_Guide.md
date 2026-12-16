@@ -44,7 +44,7 @@ flutter test test/features/ludo_game/engine_regressions_test.dart
 | `test/core/audio/sound_controller_test.dart` | زرار الكتم بيتحفظ، والأصوات مش بتاخد audio focus، والثيم |
 | `test/features/ludo_game/starting_seat_test.dart` | مين يبدأ: المقعد المختار بيلعب الأول، ترتيب الأدوار من اللي بدأ، حد الجولات بيتحسب منه، وبيتحفظ مع الـ snapshot، ومباريات عشوائية من كل مقعد في كل نمط |
 | `test/features/matches/seat_colors/seat_colors_test.dart` | ألوان المقاعد: الأزواج المسموحة للاتنين، اللون اللي بيقعد برّه للتلاتة، حفظ الاختيار (وفشل حفظه ما يوقفش المباراة)، وإن ألوان القوايم = ألوان اللوحة ومقروءة في الفاتح والغامق |
-| `test/features/tournaments/presentation/create_tournament_dialog_test.dart` | نافذة إنشاء البطولة: الاسم التلقائي بالتاريخ، "(2)" و"(3)" للأسماء المكررة، وضغطتين بسرعة = بطولة واحدة |
+| `test/features/tournaments/presentation/create_tournament_dialog_test.dart` | نافذة إنشاء البطولة: الاسم التلقائي بالتاريخ، "(2)" و"(3)" للأسماء المكررة، وضغطتين بسرعة = بطولة واحدة، و"إلغاء" مقفول وقت الحفظ (الحفظ متمسوك مفتوح بـ `Completer`) |
 
 وكمان:
 
