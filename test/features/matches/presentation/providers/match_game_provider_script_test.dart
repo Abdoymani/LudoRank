@@ -175,9 +175,9 @@ void main() {
     expect(s.provider.players.map((p) => p.isBot), [false, true]);
     s.play(until: (p) => p.isFinished, maxSteps: 4000);
     expect(
-      s.lines.where((l) => l.contains('turn ${BotPlayers.idOf(1)} playing')),
+      s.lines.where((l) => l.contains('plays ${BotPlayers.idOf(1)}-token')),
       isNotEmpty,
-      reason: 'the computer played',
+      reason: 'the computer moved its tokens',
     );
   });
 
@@ -349,7 +349,8 @@ class Script {
       settle();
       async.elapse(Duration(milliseconds: stepMs));
     }
-    if (stopAtEnd || !mayStop) {
+    final short = actions != null && done < actions;
+    if (stopAtEnd || (short && !mayStop)) {
       fail(
         '${stopAtEnd ? 'the match did not reach its end' : 'only $done of $actions taps'}:\n'
         '${_lines.skip(max(0, _lines.length - 12)).join('\n')}',

@@ -56,7 +56,8 @@ String? fingerprintWriteRefusal({
     ];
     if (missing.isNotEmpty) {
       return 'engineVersion went from $stored to $version: regenerate '
-          'every group (no --plain-name). Not run: ${missing.join(', ')}';
+          'every group (no --plain-name). Not run: ${missing.join(', ')} '
+          '(a group that no longer exists: delete its line by hand)';
     }
     return null;
   }
