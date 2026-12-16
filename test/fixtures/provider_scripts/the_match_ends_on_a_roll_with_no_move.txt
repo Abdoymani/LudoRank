@@ -1,0 +1,16 @@
+      0 notify no match (loading true, null)
+      0 notify status playing, turn a rolling, rolls [], selectable [], moves , seconds 0
+      0 screen shown
+      0 tap roll
+      0 sound dice
+      0 notify status playing, turn b rolling, rolls [], selectable [], moves , dice a 1, saving, seconds 0
+      0 save turn b rolling rolls [] turns 2 seconds 0 finished false
+      0 notify status playing, turn b rolling, rolls [], selectable [], moves , dice a 1, seconds 0
+    700 notify status playing, turn b rolling, rolls [], selectable [], moves , notice a 1, seconds 0
+    700 tap roll
+    700 sound dice
+    700 notify status playing, turn b completed, rolls [2], selectable [], moves , dice b 2, seconds 0, ended-by-limit, game-finished
+    700 notify status playing, turn b completed, rolls [2], selectable [], moves , dice b 2, loading, seconds 0, ended-by-limit, game-finished
+    700 notify status finished, turn b completed, rolls [2], selectable [], moves , dice b 2, seconds 0, ended-by-limit, game-finished, finished 2
+    800 end: status finished, turn b completed, rolls [2], selectable [], moves , dice b 2, seconds 0, ended-by-limit, game-finished, finished 2
+    800 pending timers after dispose: 0
