@@ -78,7 +78,9 @@ class _MatchGamePageState extends State<MatchGamePage> {
         _appVisible = false;
         _updateRunning();
         // The app may be closed in the background: keep the play time.
-        unawaited(provider.saveProgress());
+        // Not while leaving: [_leave] saves it itself, and a cancelled
+        // match must get no snapshot written after the cancel.
+        if (!_leaving) unawaited(provider.saveProgress());
       },
       onShow: () {
         _appVisible = true;
@@ -176,6 +178,7 @@ class _MatchGamePageState extends State<MatchGamePage> {
         listenable: provider,
         builder: (_, _) => _LeaveMatchSheet(
           saveFailed: provider.hasSnapshotSaveError,
+          onlyPlayTime: provider.onlyPlayTimeUnsaved,
           saving: provider.isSavingSnapshot,
           canWithdraw: provider.withdrawablePlayers.isNotEmpty,
         ),
@@ -298,6 +301,7 @@ class _MatchGamePageState extends State<MatchGamePage> {
       // Never claim a save that did not happen: the match goes on later
       // from the last board that was saved.
       final unsaved = !cancel && provider.hasSnapshotSaveError;
+      final onlyPlayTime = provider.onlyPlayTimeUnsaved;
 
       final messenger = ScaffoldMessenger.maybeOf(context);
       Navigator.pop(context, true);
@@ -308,6 +312,8 @@ class _MatchGamePageState extends State<MatchGamePage> {
             content: Text(
               cancel
                   ? 'المباراة اتلغت.'
+                  : unsaved && onlyPlayTime
+                  ? 'المباراة اتحفظت، بس وقت اللعب الأخير ما اتحفظش. تقدر تكملها بزرار «كمّل».'
                   : unsaved
                   ? 'آخر حركة ما اتحفظتش. المباراة هتكمل من آخر حالة محفوظة بزرار «كمّل».'
                   : 'المباراة اتحفظت. تقدر تكملها من قائمة المباريات بزرار «كمّل».',
@@ -1176,6 +1182,9 @@ enum _LeaveChoice { stay, pause, withdraw, cancel }
 class _LeaveMatchSheet extends StatelessWidget {
   final bool saveFailed;
 
+  /// The failed save held only the play time: the board is saved.
+  final bool onlyPlayTime;
+
   /// The last roll or move is being saved now.
   final bool saving;
 
@@ -1184,6 +1193,7 @@ class _LeaveMatchSheet extends StatelessWidget {
 
   const _LeaveMatchSheet({
     required this.saveFailed,
+    this.onlyPlayTime = false,
     this.saving = false,
     this.canWithdraw = false,
   });
@@ -1207,7 +1217,9 @@ class _LeaveMatchSheet extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              saveFailed
+              saveFailed && onlyPlayTime
+                  ? 'خد بالك: وقت اللعب الأخير ما اتحفظش. لو خرجت، هيتحسب من آخر وقت محفوظ.'
+                  : saveFailed
                   ? 'خد بالك: آخر حركة ما اتحفظتش. لو خرجت، المباراة هتكمل من آخر حالة محفوظة.'
                   : saving
                   ? 'بيحفظ آخر حركة...'

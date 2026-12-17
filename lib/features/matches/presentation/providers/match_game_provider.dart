@@ -504,6 +504,13 @@ class MatchGameProvider extends ChangeNotifier {
 
   bool get hasSnapshotSaveError => _snapshotSaveFailed;
 
+  // The failed save was only the play time of [saveProgress]: the board of
+  // the last roll or move is saved.
+  bool _onlyPlayTimeUnsaved = false;
+
+  /// True when the failed save held only the play time, not a new board.
+  bool get onlyPlayTimeUnsaved => _snapshotSaveFailed && _onlyPlayTimeUnsaved;
+
   bool get isSnapshotSaveBlocked => _isSavingSnapshot || _snapshotSaveFailed;
 
   // ============================================================
@@ -854,6 +861,7 @@ class MatchGameProvider extends ChangeNotifier {
       } catch (e) {
         _isSavingSnapshot = false;
         _snapshotSaveFailed = true;
+        _onlyPlayTimeUnsaved = false;
 
         _error = userMessage(
           e,
@@ -887,12 +895,19 @@ class MatchGameProvider extends ChangeNotifier {
         _matchStatus != MatchStatus.playing) {
       return;
     }
+    final save = _trackSave(service.saveSnapshot(session: currentSession));
     try {
-      await _trackSave(service.saveSnapshot(session: currentSession));
+      await save;
     } catch (e) {
-      if (_disposed) return;
+      // A roll or move saved after this one holds the same play time and a
+      // newer board: its result counts, not this older failure.
+      if (_disposed || !identical(_pendingSave, save)) return;
       _snapshotSaveFailed = true;
-      _error = userMessage(e, 'حصلت مشكلة في الحفظ. دوس "إعادة المحاولة".');
+      _onlyPlayTimeUnsaved = true;
+      _error = userMessage(
+        e,
+        'وقت اللعب الأخير ما اتحفظش. دوس "إعادة المحاولة".',
+      );
       notifyListeners();
     }
   }
@@ -1177,6 +1192,7 @@ class MatchGameProvider extends ChangeNotifier {
       } catch (e) {
         _isSavingSnapshot = false;
         _snapshotSaveFailed = true;
+        _onlyPlayTimeUnsaved = false;
         _error = userMessage(
           e,
           'حصلت مشكلة في حفظ الحركة. دوس "إعادة المحاولة".',
@@ -1272,6 +1288,7 @@ class MatchGameProvider extends ChangeNotifier {
       } catch (e) {
         _isSavingSnapshot = false;
         _snapshotSaveFailed = true;
+        _onlyPlayTimeUnsaved = false;
         _error = userMessage(
           e,
           'حصلت مشكلة في حفظ الانسحاب. دوس "إعادة المحاولة".',

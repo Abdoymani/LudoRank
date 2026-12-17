@@ -127,6 +127,16 @@ void main() {
     }
   }
 
+  void hideApp(WidgetTester tester) {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+  }
+
+  void showApp(WidgetTester tester) {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+  }
+
   /// The computer has not rolled since [before].
   bool computerWaiting(MatchScreenHarness h, LudoGameState before) =>
       h.engine.state.currentPlayer.playerId == 'bot-1' &&
@@ -226,8 +236,7 @@ void main() {
       await tester.pumpAndSettle();
       // The app goes to the background with the sheet open, and the sheet
       // is closed (here by a tap above it) before the app comes back.
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      hideApp(tester);
       await tester.pump();
       await tester.tapAt(const Offset(5, 5));
       await tester.pumpAndSettle();
@@ -235,8 +244,7 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
       expect(h.provider!.playSeconds.value, seconds);
 
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      showApp(tester);
       await tester.pump(const Duration(seconds: 5));
       expect(h.provider!.playSeconds.value, seconds + 5);
     });
@@ -424,14 +432,90 @@ void main() {
     testWidgets('when the app goes to the background', (tester) async {
       final h = await open(tester, limit: const MatchLimit(minutes: 15));
       await tester.pump(const Duration(seconds: 25));
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      hideApp(tester);
       await tester.pump();
       expect(h.gameStates.snapshots['match-1']!.record.playSeconds, 25);
       expect(h.gameStates.snapshots['match-1'], h.engine.state);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      showApp(tester);
       await tester.pump();
+    });
+
+    testWidgets('a background save that fails after a newer roll saved '
+        'does not stop the match', (tester) async {
+      final h = await open(tester, limit: const MatchLimit(minutes: 15));
+      await tester.pump(const Duration(seconds: 10));
+      final background = Completer<void>();
+      h.gameStates.saveCompleter = background;
+      hideApp(tester);
+      await tester.pump();
+      showApp(tester);
+      await tester.pump();
+
+      // The roll is saved while the background save still runs.
+      h.gameStates.saveCompleter = null;
+      await h.roll(tester);
+      await tester.pumpAndSettle();
+      expect(h.gameStates.snapshots['match-1'], h.engine.state);
+
+      h.gameStates.throwExceptionOnSave = true;
+      background.complete();
+      await tester.pumpAndSettle();
+      h.gameStates.throwExceptionOnSave = false;
+
+      expect(h.provider!.hasSnapshotSaveError, isFalse);
+      expect(retryButton, findsNothing);
+      final before = h.provider!.playSeconds.value;
+      await tester.pump(const Duration(seconds: 3));
+      expect(h.provider!.playSeconds.value, before + 3);
+    });
+
+    testWidgets('a pause where only the play time fails to save says so', (
+      tester,
+    ) async {
+      final h = await open(tester, limit: const MatchLimit(minutes: 15));
+      await h.roll(tester);
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 40));
+
+      h.gameStates.throwExceptionOnSave = true;
+      await openLeaveSheet(tester);
+      await tester.tap(find.text(pauseLabel));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.byType(MatchGamePage), findsNothing);
+      expect(find.textContaining('آخر حركة ما اتحفظتش'), findsNothing);
+      expect(find.textContaining('وقت اللعب الأخير ما اتحفظش'), findsOneWidget);
+    });
+
+    testWidgets('hiding the app while the match is being cancelled starts '
+        'no new save', (tester) async {
+      final h = await open(tester, limit: const MatchLimit(minutes: 15));
+      await tester.pump(const Duration(seconds: 10));
+      // A background save is still running when the cancel is confirmed,
+      // so the cancel waits for it.
+      final background = Completer<void>();
+      h.gameStates.saveCompleter = background;
+      hideApp(tester);
+      await tester.pump();
+      showApp(tester);
+      await tester.pump();
+      final saves = h.gameStates.saveCallCount;
+
+      await openCancelConfirm(tester);
+      await tester.tap(find.text('إلغاء المباراة').last);
+      await tester.pump();
+      hideApp(tester);
+      await tester.pump();
+      expect(h.gameStates.saveCallCount, saves);
+
+      background.complete();
+      await tester.pump();
+      showApp(tester);
+      await tester.pumpAndSettle();
+      expect(h.gameStates.saveCallCount, saves);
+      expect(find.byType(MatchGamePage), findsNothing);
+      expect(find.text('المباراة اتلغت.'), findsOneWidget);
     });
   });
 }
