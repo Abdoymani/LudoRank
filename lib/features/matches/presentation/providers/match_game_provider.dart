@@ -246,7 +246,11 @@ class MatchGameProvider extends ChangeNotifier {
   /// The page calls this when it is shown or hidden (app in the
   /// background, pause sheet open). Time counts only while it runs.
   void setClockRunning(bool running) {
+    final changed = _clockWanted != running;
     _clockWanted = running;
+    // The board holds an offered automatic move while the match does not
+    // run, and plays it when it runs again.
+    if (changed && _pendingAutoMove != null) notifyListeners();
     _syncClock();
     // The computer waits while the match is hidden (leave sheet, app in
     // the background) and goes on when it is back.
@@ -503,6 +507,10 @@ class MatchGameProvider extends ChangeNotifier {
   bool get isSavingSnapshot => _isSavingSnapshot;
 
   bool get hasSnapshotSaveError => _snapshotSaveFailed;
+
+  /// The match is on screen with nothing over it (see [setClockRunning]).
+  /// The page holds an offered automatic move while it is not.
+  bool get isRunning => _clockWanted;
 
   // The failed save was only the play time of [saveProgress]: the board of
   // the last roll or move is saved.
@@ -843,7 +851,7 @@ class MatchGameProvider extends ChangeNotifier {
       notifyListeners();
 
       try {
-        await _trackSave(service.saveSnapshot(session: currentSession));
+        await _trackSave(() => service.saveSnapshot(session: currentSession));
 
         _isSavingSnapshot = false;
         _snapshotSaveFailed = false;
@@ -895,7 +903,9 @@ class MatchGameProvider extends ChangeNotifier {
         _matchStatus != MatchStatus.playing) {
       return;
     }
-    final save = _trackSave(service.saveSnapshot(session: currentSession));
+    final save = _trackSave(
+      () => service.saveSnapshot(session: currentSession),
+    );
     try {
       await save;
     } catch (e) {
@@ -926,7 +936,7 @@ class MatchGameProvider extends ChangeNotifier {
     try {
       // Tracked like every save, so leaving the match, a WAL checkpoint and
       // an export wait for it.
-      await _trackSave(service.saveSnapshot(session: currentSession));
+      await _trackSave(() => service.saveSnapshot(session: currentSession));
 
       _snapshotSaveFailed = false;
       _error = null;
@@ -1183,7 +1193,7 @@ class MatchGameProvider extends ChangeNotifier {
       // 5. حفظ الحالة الجديدة بعد الحركة.
       var saved = false;
       try {
-        await _trackSave(service.saveSnapshot(session: currentSession));
+        await _trackSave(() => service.saveSnapshot(session: currentSession));
 
         _isSavingSnapshot = false;
         _snapshotSaveFailed = false;
@@ -1282,7 +1292,7 @@ class MatchGameProvider extends ChangeNotifier {
       notifyListeners();
 
       try {
-        await _trackSave(service.saveSnapshot(session: currentSession));
+        await _trackSave(() => service.saveSnapshot(session: currentSession));
         _isSavingSnapshot = false;
         _snapshotSaveFailed = false;
       } catch (e) {
@@ -1537,10 +1547,25 @@ class MatchGameProvider extends ChangeNotifier {
           a.currentPlayerIndex == b.currentPlayerIndex &&
           a.isFinished == b.isFinished);
 
-  Future<void> _trackSave(Future<void> save) {
-    _pendingSave = save;
-    return save;
+  /// Starts [save] once the save before it (if still running) ended, so
+  /// saves land in the order they were asked for, and [_pendingSave]
+  /// (what leaving waits for) ends only after all of them.
+  Future<void> _trackSave(Future<void> Function() save) {
+    final previous = _pendingSave;
+    final Future<void> next;
+    if (previous == null || _savesRunning == 0) {
+      next = save();
+    } else {
+      next = previous.then((_) {}, onError: (_) {}).then((_) => save());
+    }
+    _savesRunning++;
+    _pendingSave = next;
+    next.then((_) {}, onError: (_) {}).whenComplete(() => _savesRunning--);
+    return next;
   }
+
+  // Saves started and not ended yet.
+  int _savesRunning = 0;
 
   /// Starts the die animation of a roll from [before] (the roller's
   /// state). A roll that passed the turn is announced when the die stops.
