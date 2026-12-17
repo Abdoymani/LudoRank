@@ -280,6 +280,9 @@ class MatchGameProvider extends ChangeNotifier {
       _syncClock();
       return;
     }
+    // A failed save blocks play until it is retried: that time is nobody's
+    // turn, so it does not count (decision 08, 2026-12-17).
+    if (_snapshotSaveFailed) return;
     final wasReached = session.state.limitReached;
     session.engine.addPlayTime(1);
     playSeconds.value = session.state.record.playSeconds;
@@ -500,6 +503,13 @@ class MatchGameProvider extends ChangeNotifier {
   bool get isSavingSnapshot => _isSavingSnapshot;
 
   bool get hasSnapshotSaveError => _snapshotSaveFailed;
+
+  // The failed save was only the play time of [saveProgress]: the board of
+  // the last roll or move is saved.
+  bool _onlyPlayTimeUnsaved = false;
+
+  /// True when the failed save held only the play time, not a new board.
+  bool get onlyPlayTimeUnsaved => _snapshotSaveFailed && _onlyPlayTimeUnsaved;
 
   bool get isSnapshotSaveBlocked => _isSavingSnapshot || _snapshotSaveFailed;
 
@@ -851,6 +861,7 @@ class MatchGameProvider extends ChangeNotifier {
       } catch (e) {
         _isSavingSnapshot = false;
         _snapshotSaveFailed = true;
+        _onlyPlayTimeUnsaved = false;
 
         _error = userMessage(
           e,
@@ -867,6 +878,40 @@ class MatchGameProvider extends ChangeNotifier {
     }
   }
 
+  /// Saves the play time counted since the last roll or move, which is
+  /// otherwise saved only with the next one: called when the match is
+  /// paused and when the app goes to the background (it may be closed
+  /// there). Only for a time limit, and not while another save runs or
+  /// after one failed. Never throws: a failure is shown like any failed
+  /// save.
+  Future<void> saveProgress() async {
+    final currentSession = _session;
+    if (_disposed ||
+        currentSession == null ||
+        currentSession.isFinished ||
+        currentSession.state.limit.minutes == null ||
+        _isSavingSnapshot ||
+        _snapshotSaveFailed ||
+        _matchStatus != MatchStatus.playing) {
+      return;
+    }
+    final save = _trackSave(service.saveSnapshot(session: currentSession));
+    try {
+      await save;
+    } catch (e) {
+      // A roll or move saved after this one holds the same play time and a
+      // newer board: its result counts, not this older failure.
+      if (_disposed || !identical(_pendingSave, save)) return;
+      _snapshotSaveFailed = true;
+      _onlyPlayTimeUnsaved = true;
+      _error = userMessage(
+        e,
+        'وقت اللعب الأخير ما اتحفظش. دوس "إعادة المحاولة".',
+      );
+      notifyListeners();
+    }
+  }
+
   Future<void> retrySnapshotSave() async {
     final currentSession = _session;
 
@@ -879,10 +924,20 @@ class MatchGameProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await service.saveSnapshot(session: currentSession);
+      // Tracked like every save, so leaving the match, a WAL checkpoint and
+      // an export wait for it.
+      await _trackSave(service.saveSnapshot(session: currentSession));
 
       _snapshotSaveFailed = false;
       _error = null;
+      // The roll or move whose save failed may have left a single legal
+      // move: offer it again, as after a save that worked. The computer
+      // picks its own move.
+      if (turnState?.isPlaying == true &&
+          _pendingAutoMove == null &&
+          !isBotTurn) {
+        _pendingAutoMove = currentSession.engine.automaticMove();
+      }
     } catch (e) {
       _snapshotSaveFailed = true;
       _error = userMessage(e, 'لسه مقدرناش نحفظ. جرّب تاني.');
@@ -1137,6 +1192,7 @@ class MatchGameProvider extends ChangeNotifier {
       } catch (e) {
         _isSavingSnapshot = false;
         _snapshotSaveFailed = true;
+        _onlyPlayTimeUnsaved = false;
         _error = userMessage(
           e,
           'حصلت مشكلة في حفظ الحركة. دوس "إعادة المحاولة".',
@@ -1232,6 +1288,7 @@ class MatchGameProvider extends ChangeNotifier {
       } catch (e) {
         _isSavingSnapshot = false;
         _snapshotSaveFailed = true;
+        _onlyPlayTimeUnsaved = false;
         _error = userMessage(
           e,
           'حصلت مشكلة في حفظ الانسحاب. دوس "إعادة المحاولة".',
