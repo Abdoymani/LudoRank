@@ -52,8 +52,8 @@
    6100 -- saves work again, retry
    6100 notify status playing, turn a playing, rolls [3], selectable [1], moves a-token-0+3#1, saving, save-error, error "حصلت مشكلة في حفظ الرمية. دوس "إعادة المحاولة".", seconds 0
    6100 save turn a playing rolls [3] turns 5 seconds 0 finished false
-   6100 notify status playing, turn a playing, rolls [3], selectable [1], moves a-token-0+3#1, seconds 0
-   6100 tap a-token-0+3#1
+   6100 notify status playing, turn a playing, rolls [3], selectable [1], moves a-token-0+3#1, auto a-token-0+3#1, seconds 0
+   6100 board plays a-token-0+3#1
    6100 notify status playing, turn b rolling, rolls [], selectable [], moves , saving, seconds 0
    6100 save turn b rolling rolls [] turns 6 seconds 0 finished false
    6100 notify status playing, turn b rolling, rolls [], selectable [], moves , seconds 0
@@ -93,12 +93,12 @@
    9100 save turn a playing rolls [6, 2] turns 9 seconds 0 finished false
    9100 notify status playing, turn a playing, rolls [6, 2], selectable [1, 2], moves a-token-0+2#2|a-token-0+6#1|a-token-1:exit#1|a-token-2:exit#1|a-token-3:exit#1, dice a 2, seconds 0
    9800 notify status playing, turn a playing, rolls [6, 2], selectable [1, 2], moves a-token-0+2#2|a-token-0+6#1|a-token-1:exit#1|a-token-2:exit#1|a-token-3:exit#1, seconds 0
-   9800 tap a-token-3:exit#1
+   9800 tap a-token-2:exit#1
    9800 sound enter
-   9800 notify status playing, turn a playing, rolls [6, 2], selectable [2], moves a-token-0+2#2|a-token-3+2#2, saving, seconds 0
+   9800 notify status playing, turn a playing, rolls [6, 2], selectable [2], moves a-token-0+2#2|a-token-2+2#2, saving, seconds 0
    9800 save turn a playing rolls [6, 2] turns 9 seconds 0 finished false
-   9800 notify status playing, turn a playing, rolls [6, 2], selectable [2], moves a-token-0+2#2|a-token-3+2#2, seconds 0
-   9900 tap a-token-3+2#2
+   9800 notify status playing, turn a playing, rolls [6, 2], selectable [2], moves a-token-0+2#2|a-token-2+2#2, seconds 0
+   9900 tap a-token-2+2#2
    9900 notify status playing, turn b rolling, rolls [], selectable [], moves , saving, seconds 0
    9900 save turn b rolling rolls [] turns 10 seconds 0 finished false
    9900 notify status playing, turn b rolling, rolls [], selectable [], moves , seconds 0
@@ -110,8 +110,13 @@
   10700 notify status playing, turn a rolling, rolls [], selectable [], moves , notice b 3, seconds 0
   10700 tap roll
   10700 sound dice
-  10700 notify status playing, turn a playing, rolls [2], selectable [1], moves a-token-0+2#1|a-token-3+2#1, dice a 2, saving, seconds 0
+  10700 notify status playing, turn a playing, rolls [2], selectable [1], moves a-token-0+2#1|a-token-2+2#1, dice a 2, saving, seconds 0
   10700 save turn a playing rolls [2] turns 11 seconds 0 finished false
-  10700 notify status playing, turn a playing, rolls [2], selectable [1], moves a-token-0+2#1|a-token-3+2#1, dice a 2, seconds 0
-  10800 end: status playing, turn a playing, rolls [2], selectable [1], moves a-token-0+2#1|a-token-3+2#1, dice a 2, seconds 0
-  10800 pending timers after dispose: 0
+  10700 notify status playing, turn a playing, rolls [2], selectable [1], moves a-token-0+2#1|a-token-2+2#1, dice a 2, seconds 0
+  11400 notify status playing, turn a playing, rolls [2], selectable [1], moves a-token-0+2#1|a-token-2+2#1, seconds 0
+  11400 tap a-token-2+2#1
+  11400 notify status playing, turn b rolling, rolls [], selectable [], moves , saving, seconds 0
+  11400 save turn b rolling rolls [] turns 12 seconds 0 finished false
+  11400 notify status playing, turn b rolling, rolls [], selectable [], moves , seconds 0
+  11500 end: status playing, turn b rolling, rolls [], selectable [], moves , seconds 0
+  11500 pending timers after dispose: 0
