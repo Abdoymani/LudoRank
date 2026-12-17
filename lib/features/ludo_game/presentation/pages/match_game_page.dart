@@ -69,12 +69,19 @@ class _MatchGamePageState extends State<MatchGamePage> {
 
     provider = sl<MatchGameProvider>();
 
-    // A time limit counts only while the match is on screen: the clock
-    // stops when the app goes to the background or the leave sheet opens.
-    provider.setClockRunning(true);
+    // A time limit counts, and the computer plays, only while the match is
+    // on screen: not with the app in the background, nor while a sheet or
+    // dialog of this page covers it.
+    _updateRunning();
     _lifecycle = AppLifecycleListener(
-      onHide: () => provider.setClockRunning(false),
-      onShow: () => provider.setClockRunning(true),
+      onHide: () {
+        _appVisible = false;
+        _updateRunning();
+      },
+      onShow: () {
+        _appVisible = true;
+        _updateRunning();
+      },
     );
 
     // Long matches with the phone lying on the table: no screen timeout.
@@ -108,6 +115,33 @@ class _MatchGamePageState extends State<MatchGamePage> {
 
   bool _leaving = false;
 
+  // Whether the match runs is decided here only, from these three facts,
+  // so no way of closing a sheet or dialog can leave it stopped (or
+  // running behind a sheet when the app comes back).
+  bool _appVisible = true;
+  int _covers = 0;
+
+  void _updateRunning() {
+    provider.setClockRunning(_appVisible && _covers == 0 && !_leaving);
+  }
+
+  /// A sheet or dialog of this page opens ([covered] true) or closes.
+  void _setCovered(bool covered) {
+    _covers += covered ? 1 : -1;
+    if (mounted) _updateRunning();
+  }
+
+  /// Runs [body] with the match covered, and uncovers it however [body]
+  /// ends (a choice, Android back, a tap outside, an error).
+  Future<void> _whileCovered(Future<void> Function() body) async {
+    _setCovered(true);
+    try {
+      await body();
+    } finally {
+      _setCovered(false);
+    }
+  }
+
   bool get _canPopFreely => provider.isGameFinished && provider.isFinished;
 
   /// Back arrow and Android back both land here: the player chooses to keep
@@ -127,7 +161,10 @@ class _MatchGamePageState extends State<MatchGamePage> {
       return;
     }
 
-    provider.setClockRunning(false);
+    await _whileCovered(_askLeave);
+  }
+
+  Future<void> _askLeave() async {
     final choice = await showModalBottomSheet<_LeaveChoice>(
       context: context,
       showDragHandle: true,
@@ -138,10 +175,7 @@ class _MatchGamePageState extends State<MatchGamePage> {
     );
 
     if (!mounted) return;
-    if (choice == null || choice == _LeaveChoice.stay) {
-      provider.setClockRunning(true);
-      return;
-    }
+    if (choice == null || choice == _LeaveChoice.stay) return;
 
     if (choice == _LeaveChoice.pause) {
       await _leave(cancel: false);
@@ -150,7 +184,6 @@ class _MatchGamePageState extends State<MatchGamePage> {
 
     if (choice == _LeaveChoice.withdraw) {
       await _withdraw();
-      if (mounted) provider.setClockRunning(true);
       return;
     }
 
@@ -314,7 +347,7 @@ class _MatchGamePageState extends State<MatchGamePage> {
                 centerTitle: true,
                 title: const _MatchTitle(),
                 leading: _BackButton(leaving: _leaving, onBack: _handleBack),
-                actions: const <Widget>[_AppBarAction()],
+                actions: <Widget>[_AppBarAction(onSheetOpen: _setCovered)],
                 bottom: const PreferredSize(
                   preferredSize: Size.fromHeight(1),
                   child: Divider(
@@ -544,7 +577,10 @@ class MatchLimitChip extends StatelessWidget {
 }
 
 class _AppBarAction extends StatelessWidget {
-  const _AppBarAction();
+  /// The look sheet opened (true) or closed (false).
+  final ValueChanged<bool> onSheetOpen;
+
+  const _AppBarAction({required this.onSheetOpen});
 
   @override
   Widget build(BuildContext context) {
@@ -557,12 +593,9 @@ class _AppBarAction extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           const SoundToggleButton(),
-          // Same look sheet as every other page. Time does not count while
-          // it is open, like the pause sheet.
-          ThemeModeButton(
-            onSheetOpen: (open) =>
-                context.read<MatchGameProvider>().setClockRunning(!open),
-          ),
+          // Same look sheet as every other page. The match waits while it
+          // is open, like with the leave sheet.
+          ThemeModeButton(onSheetOpen: onSheetOpen),
         ],
       );
     }
