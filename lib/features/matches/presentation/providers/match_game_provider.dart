@@ -879,10 +879,20 @@ class MatchGameProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await service.saveSnapshot(session: currentSession);
+      // Tracked like every save, so leaving the match, a WAL checkpoint and
+      // an export wait for it.
+      await _trackSave(service.saveSnapshot(session: currentSession));
 
       _snapshotSaveFailed = false;
       _error = null;
+      // The roll or move whose save failed may have left a single legal
+      // move: offer it again, as after a save that worked. The computer
+      // picks its own move.
+      if (turnState?.isPlaying == true &&
+          _pendingAutoMove == null &&
+          !isBotTurn) {
+        _pendingAutoMove = currentSession.engine.automaticMove();
+      }
     } catch (e) {
       _snapshotSaveFailed = true;
       _error = userMessage(e, 'لسه مقدرناش نحفظ. جرّب تاني.');

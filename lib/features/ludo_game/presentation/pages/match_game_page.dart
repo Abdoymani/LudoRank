@@ -168,9 +168,15 @@ class _MatchGamePageState extends State<MatchGamePage> {
     final choice = await showModalBottomSheet<_LeaveChoice>(
       context: context,
       showDragHandle: true,
-      builder: (sheetContext) => _LeaveMatchSheet(
-        saveFailed: provider.hasSnapshotSaveError,
-        canWithdraw: provider.withdrawablePlayers.isNotEmpty,
+      // Follows the provider: a save still running when the sheet opened
+      // can fail (or finish) while it is open.
+      builder: (sheetContext) => ListenableBuilder(
+        listenable: provider,
+        builder: (_, _) => _LeaveMatchSheet(
+          saveFailed: provider.hasSnapshotSaveError,
+          saving: provider.isSavingSnapshot,
+          canWithdraw: provider.withdrawablePlayers.isNotEmpty,
+        ),
       ),
     );
 
@@ -267,7 +273,9 @@ class _MatchGamePageState extends State<MatchGamePage> {
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
       SnackBar(
         content: Text(
-          provider.error ?? 'استنى الحركة تخلص وجرّب تاني.',
+          provider.hasSnapshotSaveError
+              ? 'آخر حركة ما اتحفظتش: دوس «إعادة المحاولة» الأول.'
+              : provider.error ?? 'استنى الحركة تخلص وجرّب تاني.',
           textDirection: TextDirection.rtl,
           textAlign: TextAlign.left,
         ),
@@ -283,6 +291,9 @@ class _MatchGamePageState extends State<MatchGamePage> {
       await provider.waitForPendingSave();
       if (cancel) await sl<CancelMatch>()(widget.matchId);
       if (!mounted) return;
+      // Never claim a save that did not happen: the match goes on later
+      // from the last board that was saved.
+      final unsaved = !cancel && provider.hasSnapshotSaveError;
 
       final messenger = ScaffoldMessenger.maybeOf(context);
       Navigator.pop(context, true);
@@ -293,6 +304,8 @@ class _MatchGamePageState extends State<MatchGamePage> {
             content: Text(
               cancel
                   ? 'المباراة اتلغت.'
+                  : unsaved
+                  ? 'آخر حركة ما اتحفظتش. المباراة هتكمل من آخر حالة محفوظة بزرار «كمّل».'
                   : 'المباراة اتحفظت. تقدر تكملها من قائمة المباريات بزرار «كمّل».',
               textDirection: TextDirection.rtl,
               textAlign: TextAlign.left,
@@ -645,15 +658,23 @@ class _ErrorLayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final error = context.select<MatchGameProvider, String?>((p) => p.error);
-    if (error == null) return const SizedBox.shrink();
+    final (error, saveFailed, saving) = context
+        .select<MatchGameProvider, (String?, bool, bool)>(
+          (p) => (p.error, p.hasSnapshotSaveError, p.isSavingSnapshot),
+        );
+    if (error == null && !saveFailed) return const SizedBox.shrink();
+    final provider = context.read<MatchGameProvider>();
     return Positioned(
       left: 10,
       right: 10,
       bottom: 8,
+      // A failed save blocks play until it is saved: the message stays,
+      // with the one button that unblocks it, instead of a close button.
       child: _ErrorBanner(
-        message: error,
-        onClose: context.read<MatchGameProvider>().clearError,
+        message: error ?? 'آخر حركة ما اتحفظتش. دوس "إعادة المحاولة".',
+        onClose: saveFailed ? null : provider.clearError,
+        onRetry: saveFailed ? provider.retrySnapshotSave : null,
+        retrying: saveFailed && saving,
       ),
     );
   }
@@ -1082,9 +1103,22 @@ typedef _BoardData = ({
 
 class _ErrorBanner extends StatelessWidget {
   final String message;
-  final VoidCallback onClose;
 
-  const _ErrorBanner({required this.message, required this.onClose});
+  /// Hides the message. Null when it must stay.
+  final VoidCallback? onClose;
+
+  /// Saves again after a failed save. Shown instead of [onClose].
+  final VoidCallback? onRetry;
+
+  /// The retry is saving now.
+  final bool retrying;
+
+  const _ErrorBanner({
+    required this.message,
+    this.onClose,
+    this.onRetry,
+    this.retrying = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1111,11 +1145,21 @@ class _ErrorBanner extends StatelessWidget {
                 textAlign: TextAlign.left,
               ),
             ),
-            IconButton(
-              onPressed: onClose,
-              icon: const Icon(Icons.close),
-              color: Theme.of(context).colorScheme.onErrorContainer,
-            ),
+            if (onRetry != null)
+              TextButton(
+                key: const ValueKey('retry-save'),
+                onPressed: retrying ? null : onRetry,
+                child: Text(
+                  retrying ? 'بيحفظ...' : 'إعادة المحاولة',
+                  textDirection: TextDirection.rtl,
+                ),
+              )
+            else if (onClose != null)
+              IconButton(
+                onPressed: onClose,
+                icon: const Icon(Icons.close),
+                color: Theme.of(context).colorScheme.onErrorContainer,
+              ),
           ],
         ),
       ),
@@ -1128,10 +1172,17 @@ enum _LeaveChoice { stay, pause, withdraw, cancel }
 class _LeaveMatchSheet extends StatelessWidget {
   final bool saveFailed;
 
+  /// The last roll or move is being saved now.
+  final bool saving;
+
   /// A person can still withdraw from this match.
   final bool canWithdraw;
 
-  const _LeaveMatchSheet({required this.saveFailed, this.canWithdraw = false});
+  const _LeaveMatchSheet({
+    required this.saveFailed,
+    this.saving = false,
+    this.canWithdraw = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1154,6 +1205,8 @@ class _LeaveMatchSheet extends StatelessWidget {
             Text(
               saveFailed
                   ? 'خد بالك: آخر حركة ما اتحفظتش. لو خرجت، المباراة هتكمل من آخر حالة محفوظة.'
+                  : saving
+                  ? 'بيحفظ آخر حركة...'
                   : 'المباراة محفوظة بعد كل رمية وحركة.',
               textAlign: TextAlign.center,
               style: TextStyle(
