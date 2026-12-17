@@ -12,6 +12,7 @@ import 'package:ludo_rank/features/ludo_game/domain/models/ludo_game_state.dart'
 import 'package:ludo_rank/features/ludo_game/domain/models/match_record.dart';
 import 'package:ludo_rank/features/ludo_game/presentation/pages/match_game_page.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
+import 'package:ludo_rank/shared/widgets/theme_mode_button.dart';
 
 import 'match_screen_harness.dart';
 
@@ -451,16 +452,20 @@ void main() {
       showApp(tester);
       await tester.pump();
 
-      // The roll is saved while the background save still runs.
-      h.gameStates.saveCompleter = null;
+      // A roll while the background save still runs: its save starts
+      // after it, and works; the background one fails.
+      final roll = Completer<void>();
+      h.gameStates.saveCompleter = roll;
       await h.roll(tester);
-      await tester.pumpAndSettle();
-      expect(h.gameStates.snapshots['match-1'], h.engine.state);
-
+      await tester.pump();
       h.gameStates.throwExceptionOnSave = true;
       background.complete();
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump();
       h.gameStates.throwExceptionOnSave = false;
+      roll.complete();
+      await tester.pumpAndSettle();
+      expect(h.gameStates.snapshots['match-1'], h.engine.state);
 
       expect(h.provider!.hasSnapshotSaveError, isFalse);
       expect(retryButton, findsNothing);
@@ -516,6 +521,108 @@ void main() {
       expect(h.gameStates.saveCallCount, saves);
       expect(find.byType(MatchGamePage), findsNothing);
       expect(find.text('المباراة اتلغت.'), findsOneWidget);
+    });
+  });
+
+  group('after the review of the merged fix', () {
+    testWidgets('the look sheet cannot keep the match open while leaving', (
+      tester,
+    ) async {
+      final h = await open(tester, limit: const MatchLimit(minutes: 15));
+      await tester.pump(const Duration(seconds: 5));
+      final gate = Completer<void>();
+      h.gameStates.saveCompleter = gate;
+      await openLeaveSheet(tester);
+      await tester.tap(find.text(pauseLabel));
+      await tester.pumpAndSettle();
+      // The play time is still being saved: the look button is tapped.
+      await tester.tap(find.byType(ThemeModeButton), warnIfMissed: false);
+      await tester.pumpAndSettle();
+
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(MatchGamePage), findsNothing);
+      expect(find.textContaining('المباراة اتحفظت'), findsOneWidget);
+      expect(h.gameStates.snapshots['match-1']!.record.playSeconds, 5);
+    });
+
+    testWidgets('two trips to the background save in order: the last '
+        'play time stays, and leaving waits for both', (tester) async {
+      final h = await open(tester, limit: const MatchLimit(minutes: 15));
+      final first = Completer<void>();
+      h.gameStates.saveCompleter = first;
+      hideApp(tester);
+      await tester.pump();
+      showApp(tester);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 5));
+
+      h.gameStates.saveCompleter = null;
+      hideApp(tester);
+      await tester.pump();
+      var waited = false;
+      unawaited(h.provider!.waitForPendingSave().then((_) => waited = true));
+      await tester.pump();
+      expect(waited, isFalse);
+
+      first.complete();
+      await tester.pump();
+      await tester.pump();
+      expect(waited, isTrue);
+      expect(h.gameStates.snapshots['match-1']!.record.playSeconds, 5);
+      showApp(tester);
+      await tester.pump();
+    });
+
+    testWidgets('a single move offered while the leave sheet is open '
+        'waits, and plays once the match is back', (tester) async {
+      final h = await open(
+        tester,
+        players: computerFirst(),
+        autoMoveDelay: const Duration(seconds: 1),
+      );
+      // The computer rolls (a 3: one legal move), then the sheet opens
+      // before that move is offered.
+      await tester.pump(const Duration(milliseconds: 800));
+      expect(h.engine.state.turnState.isPlaying, isTrue);
+      await openLeaveSheet(tester);
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 250));
+      }
+      expect(h.engine.state.currentPlayer.playerId, 'bot-1');
+      expect(h.engine.state.turnState.isPlaying, isTrue);
+      expect(h.engine.state.players.first.tokens.first.positionInPath, 5);
+
+      await tester.tap(find.text('كمّل اللعب'));
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 250));
+      }
+      expect(h.engine.state.players.first.tokens.first.positionInPath, 8);
+      expect(h.engine.state.currentPlayer.playerId, 'a');
+    });
+
+    testWidgets('a withdrawal when only the play time failed to save says '
+        'so', (tester) async {
+      final h = await open(tester, limit: const MatchLimit(minutes: 15));
+      await tester.pump(const Duration(seconds: 5));
+      h.gameStates.throwExceptionOnSave = true;
+      hideApp(tester);
+      await tester.pump();
+      showApp(tester);
+      await tester.pumpAndSettle();
+      expect(h.provider!.onlyPlayTimeUnsaved, isTrue);
+
+      await openLeaveSheet(tester);
+      await tester.tap(find.byKey(const ValueKey('leave-withdraw')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('withdraw-a')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('confirm-withdraw')));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('آخر حركة ما اتحفظتش'), findsNothing);
+      expect(find.textContaining('وقت اللعب الأخير ما اتحفظش'), findsWidgets);
+      expect(h.engine.state.withdrawnPlayerIds, isEmpty);
     });
   });
 }
