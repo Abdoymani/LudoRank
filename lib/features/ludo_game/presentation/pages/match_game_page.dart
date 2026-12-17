@@ -77,6 +77,8 @@ class _MatchGamePageState extends State<MatchGamePage> {
       onHide: () {
         _appVisible = false;
         _updateRunning();
+        // The app may be closed in the background: keep the play time.
+        unawaited(provider.saveProgress());
       },
       onShow: () {
         _appVisible = true;
@@ -289,6 +291,8 @@ class _MatchGamePageState extends State<MatchGamePage> {
       // Let the last roll/move finish saving so nothing is written after
       // the player left (or after the match was cancelled).
       await provider.waitForPendingSave();
+      // Keeps the play time counted since the last roll or move.
+      if (!cancel) await provider.saveProgress();
       if (cancel) await sl<CancelMatch>()(widget.matchId);
       if (!mounted) return;
       // Never claim a save that did not happen: the match goes on later

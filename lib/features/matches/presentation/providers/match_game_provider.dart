@@ -280,6 +280,9 @@ class MatchGameProvider extends ChangeNotifier {
       _syncClock();
       return;
     }
+    // A failed save blocks play until it is retried: that time is nobody's
+    // turn, so it does not count (decision 08, 2026-12-17).
+    if (_snapshotSaveFailed) return;
     final wasReached = session.state.limitReached;
     session.engine.addPlayTime(1);
     playSeconds.value = session.state.record.playSeconds;
@@ -863,6 +866,33 @@ class MatchGameProvider extends ChangeNotifier {
       _error = userMessage(e, 'حصلت مشكلة في الرمية، جرّب تاني.');
       _pendingAutoMove = null;
 
+      notifyListeners();
+    }
+  }
+
+  /// Saves the play time counted since the last roll or move, which is
+  /// otherwise saved only with the next one: called when the match is
+  /// paused and when the app goes to the background (it may be closed
+  /// there). Only for a time limit, and not while another save runs or
+  /// after one failed. Never throws: a failure is shown like any failed
+  /// save.
+  Future<void> saveProgress() async {
+    final currentSession = _session;
+    if (_disposed ||
+        currentSession == null ||
+        currentSession.isFinished ||
+        currentSession.state.limit.minutes == null ||
+        _isSavingSnapshot ||
+        _snapshotSaveFailed ||
+        _matchStatus != MatchStatus.playing) {
+      return;
+    }
+    try {
+      await _trackSave(service.saveSnapshot(session: currentSession));
+    } catch (e) {
+      if (_disposed) return;
+      _snapshotSaveFailed = true;
+      _error = userMessage(e, 'حصلت مشكلة في الحفظ. دوس "إعادة المحاولة".');
       notifyListeners();
     }
   }
