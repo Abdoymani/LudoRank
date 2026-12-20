@@ -66,6 +66,8 @@ flutter test          # كل الاختبارات لازم تنجح
 flutter run           # تشغيل على موبايل أو محاكي متوصّل
 ```
 
+**النسخ الجاهزة:** آخر APK متوقّع في صفحة [Releases](https://github.com/iso-abdo/LudoRank/releases) (نزّل `arm64-v8a` لأغلب الموبايلات). طريقة عمل نسخة جديدة في [11_Team_Workflow](docs/11_Team_Workflow.md#عمل-نسخة-جديدة-release).
+
 بناء APK:
 
 ```bash
