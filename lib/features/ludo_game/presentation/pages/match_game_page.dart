@@ -278,7 +278,9 @@ class _MatchGamePageState extends State<MatchGamePage> {
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
       SnackBar(
         content: Text(
-          provider.hasSnapshotSaveError
+          provider.onlyPlayTimeUnsaved
+              ? 'وقت اللعب الأخير ما اتحفظش: دوس «إعادة المحاولة» الأول.'
+              : provider.hasSnapshotSaveError
               ? 'آخر حركة ما اتحفظتش: دوس «إعادة المحاولة» الأول.'
               : provider.error ?? 'استنى الحركة تخلص وجرّب تاني.',
           textDirection: TextDirection.rtl,
@@ -304,7 +306,13 @@ class _MatchGamePageState extends State<MatchGamePage> {
       final onlyPlayTime = provider.onlyPlayTimeUnsaved;
 
       final messenger = ScaffoldMessenger.maybeOf(context);
-      Navigator.pop(context, true);
+      // Close this page, not whatever opened over it while leaving.
+      final navigator = Navigator.of(context);
+      final page = ModalRoute.of(context);
+      if (page != null && !page.isCurrent) {
+        navigator.popUntil((route) => route == page);
+      }
+      navigator.pop(true);
       messenger
         ?..hideCurrentSnackBar()
         ..showSnackBar(
@@ -370,7 +378,13 @@ class _MatchGamePageState extends State<MatchGamePage> {
                 centerTitle: true,
                 title: const _MatchTitle(),
                 leading: _BackButton(leaving: _leaving, onBack: _handleBack),
-                actions: <Widget>[_AppBarAction(onSheetOpen: _setCovered)],
+                // Nothing opens over the match once it is being left.
+                actions: <Widget>[
+                  IgnorePointer(
+                    ignoring: _leaving,
+                    child: _AppBarAction(onSheetOpen: _setCovered),
+                  ),
+                ],
                 bottom: const PreferredSize(
                   preferredSize: Size.fromHeight(1),
                   child: Divider(
@@ -1067,7 +1081,11 @@ class _BoardSlot extends StatelessWidget {
         moves: p.availableMoves,
         selectedTokenId: p.selectedTokenId,
         selectedRoll: p.selectedRollSequence,
-        pending: p.isSnapshotSaveBlocked ? null : p.pendingAutoMove,
+        // Held while the match does not run (a sheet or dialog over it,
+        // the app in the background), and played once it runs again.
+        pending: p.isSnapshotSaveBlocked || !p.isRunning
+            ? null
+            : p.pendingAutoMove,
         destinations: p.selectedMoveDestinations,
         selectableRolls: p.selectableRolls,
         diceRolling: p.isDiceRolling,
