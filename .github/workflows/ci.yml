@@ -295,6 +295,7 @@ jobs:
     # One release job at a time, so two quick merges can't both try to
     # create the same tag. `queue: max` keeps every waiting job: by default a
     # new one cancels the one already waiting, and its version would be lost.
+    # (Up to 100 wait; GitHub does not promise their order.)
     concurrency:
       group: github-release
       cancel-in-progress: false

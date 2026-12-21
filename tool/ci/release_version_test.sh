@@ -184,6 +184,123 @@ expect "ci: tags that cannot be read are red" red "$(step "$tmp/pubspec.yaml" "$
 expect "ci: releases that cannot be read are red" red "$(step "$tmp/pubspec.yaml" "$tmp/changelog.md" "$tmp/tags-100" "")"
 expect "ci: a tag without a release is red" red "$(step "$tmp/pubspec.yaml" "$tmp/changelog.md" "$tmp/tags-101" "$tmp/releases-without-101")"
 
+# --- The release job as a whole (its two `run:` steps from ci.yml), for a
+# few merges in different orders. The fake `gh` remembers what was published:
+# $FAKE_GH/tags, $FAKE_GH/releases and $FAKE_GH/published/<tag>/ (the commit,
+# the notes and the files).
+# This does not cover what only GitHub does: the order jobs wait in
+# (`queue: max`) and where the artifacts come from (the same run).
+awk '
+  /^      - / { in_step = 0; in_run = 0 }
+  /^      - name: Create the release$/ { in_step = 1 }
+  in_run { sub(/^          /, ""); print }
+  in_step && /^        run: \|$/ { in_run = 1 }
+' "$workflow" >"$tmp/create.sh"
+expect "ci: the create step was found" yes "$(grep -q 'gh release create' "$tmp/create.sh" && echo yes || echo no)"
+cat >"$tmp/bin/gh" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+case "$*" in
+  *matching-refs/tags*) cat "$FAKE_GH/tags"; exit ;;
+  *"/releases "*) cat "$FAKE_GH/releases"; exit ;;
+  "release create "*) ;;
+  *) exit 1 ;;
+esac
+# Like gh: a draft until every file is uploaded, so a failure publishes
+# neither the tag nor the release.
+if [ -e "$FAKE_GH/upload-fails" ]; then exit 1; fi
+tag=$3
+shift 3
+out=$FAKE_GH/published/$tag
+mkdir -p "$(dirname "$out")"
+mkdir "$out"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --target) echo "$2" >"$out/commit"; shift 2 ;;
+    --notes-file) cp "$2" "$out/notes"; shift 2 ;;
+    --notes-start-tag) echo "$2" >"$out/previous"; shift 2 ;;
+    --generate-notes) shift ;;
+    --*) shift 2 ;;
+    *) cp "$1" "$out/"; shift ;;
+  esac
+done
+echo "refs/tags/$tag" >>"$FAKE_GH/tags"
+echo "$tag" >>"$FAKE_GH/releases"
+EOF
+
+# scenario: nothing published yet but v1.0.0.
+scenario() {
+  rm -rf "$tmp/gh"
+  mkdir -p "$tmp/gh"
+  echo refs/tags/v1.0.0 >"$tmp/gh/tags"
+  echo v1.0.0 >"$tmp/gh/releases"
+}
+# release <commit> <version>: the release job of the run that built <commit>.
+# Prints released, nothing or red.
+release() {
+  local commit=$1 version=$2 dir abi
+  dir=$(mktemp -d "$tmp/run.XXXX")
+  mkdir -p "$dir/docs" "$dir/runner" "$dir/dist/apk" "$dir/dist/symbols"
+  ln -s "$root/tool" "$dir/tool"
+  printf 'version: %s+1\n' "$version" >"$dir/pubspec.yaml"
+  printf '## v%s: x\n\n- notes from %s\n' "$version" "$commit" >"$dir/docs/09_Changelog.md"
+  for abi in arm64-v8a armeabi-v7a x86_64; do
+    echo "apk $abi from $commit" >"$dir/dist/apk/app-$abi-release.apk"
+  done
+  echo "symbols from $commit" >"$dir/dist/symbols/app.android-arm64.symbols"
+  export PATH="$tmp/bin:$PATH" FAKE_GH="$tmp/gh" GITHUB_REPOSITORY=o/r \
+    GITHUB_SERVER_URL=https://example.test GITHUB_SHA=$commit \
+    RUNNER_TEMP="$dir/runner" GITHUB_OUTPUT="$dir/output" \
+    GITHUB_STEP_SUMMARY="$dir/summary"
+  out() { sed -n "s/^$1=//p" "$dir/output"; }
+  if ! (cd "$dir" && "${step_shell[@]}" "$tmp/step.sh") >/dev/null 2>&1; then
+    echo red
+  elif [ "$(out release)" != true ]; then
+    echo nothing
+  elif (cd "$dir" && VERSION=$(out version) TAG=$(out tag) PREVIOUS_TAG=$(out previous_tag) BUILD=7 \
+    "${step_shell[@]}" "$tmp/create.sh") >/dev/null 2>&1; then
+    echo released
+  else
+    echo red
+  fi
+}
+published() { cat "$tmp/gh/published/$1/commit" 2>/dev/null || echo none; }
+
+scenario
+expect "merges: A raised the version, built first" released "$(release A 1.0.1)"
+expect "merges: B, same version, releases nothing" nothing "$(release B 1.0.1)"
+expect "merges: v1.0.1 is A" A "$(published v1.0.1)"
+
+scenario
+expect "merges: B, same version, built first" released "$(release B 1.0.1)"
+expect "merges: then A (or A re-run) releases nothing" nothing "$(release A 1.0.1)"
+expect "merges: v1.0.1 is B" B "$(published v1.0.1)"
+files=$tmp/gh/published/v1.0.1
+expect "merges: its APKs, symbols and notes are all B's" "3 1 1" \
+  "$(cat "$files"/*.apk | grep -c 'from B$') $(unzip -p "$files/ludorank-v1.0.1-symbols.zip" | grep -c 'from B$') $(grep -c 'from B$' "$files/notes")"
+expect "merges: the checksums match the files" yes "$(cd "$files" && sha256sum --quiet -c SHA256SUMS.txt >/dev/null 2>&1 && echo yes || echo no)"
+
+scenario
+expect "two versions in order: the first" released "$(release A 1.0.1)"
+expect "two versions in order: the second" released "$(release C 1.0.2)"
+expect "two versions in order: notes since the first" v1.0.1 "$(cat "$tmp/gh/published/v1.0.2/previous")"
+
+scenario
+expect "two versions, the higher built first" released "$(release C 1.0.2)"
+expect "two versions: the lower is skipped" nothing "$(release A 1.0.1)"
+expect "two versions: and never published" none "$(published v1.0.1)"
+
+scenario
+touch "$tmp/gh/upload-fails"
+expect "an upload that fails is red" red "$(release A 1.0.1)"
+rm "$tmp/gh/upload-fails"
+expect "and a re-run releases it" released "$(release A 1.0.1)"
+
+scenario
+echo refs/tags/v1.0.1 >>"$tmp/gh/tags"
+expect "a tag without a release is red" red "$(release A 1.0.1)"
+expect "and stays red for the next version" red "$(release C 1.0.2)"
+
 expect "notes" "$(printf -- '- fix one\n- fix two')" "$(CHANGELOG=$tmp/changelog.md "$script" notes 1.0.1)"
 
 if [ "$failures" -ne 0 ]; then
