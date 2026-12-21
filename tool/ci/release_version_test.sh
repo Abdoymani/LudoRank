@@ -206,8 +206,9 @@ case "$*" in
   "release create "*) ;;
   *) exit 1 ;;
 esac
-# Like gh: a draft until every file is uploaded, so a failure publishes
-# neither the tag nor the release.
+# Like gh 2.89: a draft until every file is uploaded, deleted when an upload
+# fails, so neither the tag nor the release is published. (A job killed
+# meanwhile can leave the draft: docs/11.)
 if [ -e "$FAKE_GH/upload-fails" ]; then exit 1; fi
 tag=$3
 shift 3
