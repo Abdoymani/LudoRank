@@ -29,6 +29,7 @@ import 'package:ludo_rank/features/tournament_players/data/repositories/tourname
 import 'package:ludo_rank/features/tournament_players/domain/entities/tournament_player.dart';
 import 'package:ludo_rank/features/tournaments/data/repositories/tournament_repository_impl.dart';
 import 'package:ludo_rank/features/tournaments/domain/entities/tournament.dart';
+import 'package:ludo_rank/features/tournaments/domain/services/tournament_lifecycle_service.dart';
 
 final _now = DateTime(2026, 11, 27);
 
@@ -307,6 +308,71 @@ void main() {
       final rows = await matchPlayers.getMatchPlayers('m1');
       expect(rows.every((row) => (row.points > 0) == completed), isTrue);
       expect(await database.matchDao.getGameStateJson('m1'), isNull);
+    });
+  }
+
+  for (final cancelFirst in [false, true]) {
+    test('a final cancelled while its result is saved (cancel first: '
+        '$cancelFirst): the match, its points and the tournament always '
+        'agree', () async {
+      matches.crash = false;
+      final tournaments = TournamentRepositoryImpl(database.tournamentDao);
+      await database.customStatement("UPDATE matches SET is_final = 1");
+      final finalService = MatchGameService(
+        matchRepository: matches,
+        matchPlayerRepository: matchPlayers,
+        gameStateRepository: gameStates,
+        transactionRunner: DriftTransactionRunner(database),
+        recordRepository: MatchRecordRepositoryImpl(database),
+        tournamentLifecycle: TournamentLifecycleService(
+          tournamentRepository: tournaments,
+          matchRepository: matches,
+        ),
+      );
+      final cancelMatch = CancelMatch(
+        matchRepository: matches,
+        gameStateRepository: gameStates,
+        transactionRunner: DriftTransactionRunner(database),
+      );
+      Future<bool> worked(Future<Object?> work) =>
+          work.then((_) => true, onError: (_) => false);
+
+      for (var delay = 0; delay <= 12; delay++) {
+        for (final sql in [
+          "UPDATE tournaments SET status = 'running'",
+          "UPDATE matches SET status = 'pending', game_state_json = NULL",
+          'UPDATE match_players SET points = 0, "rank" = NULL, finished = 0',
+          'DELETE FROM match_player_stats',
+        ]) {
+          await database.customStatement(sql);
+        }
+        final session = await finishedSession();
+        final steps = [
+          () => worked(finalService.completeMatch(session)),
+          () => worked(cancelMatch('m1')),
+        ];
+        final first = steps[cancelFirst ? 1 : 0]();
+        for (var i = 0; i < delay; i++) {
+          await Future<void>.value();
+        }
+        final second = steps[cancelFirst ? 0 : 1]();
+        final results = [await first, await second];
+        final completed = results[cancelFirst ? 1 : 0];
+        final cancelled = results[cancelFirst ? 0 : 1];
+
+        expect(completed, isNot(cancelled), reason: 'delay $delay');
+        expect(
+          (await matches.getById('m1'))!.status,
+          completed ? MatchStatus.finished : MatchStatus.cancelled,
+        );
+        expect(
+          (await tournaments.getTournamentById('t1'))!.status,
+          completed ? TournamentStatus.finished : TournamentStatus.running,
+        );
+        final rows = await matchPlayers.getMatchPlayers('m1');
+        expect(rows.every((row) => (row.points > 0) == completed), isTrue);
+        expect(await database.matchDao.getGameStateJson('m1'), isNull);
+      }
     });
   }
 

@@ -48,6 +48,9 @@ Future<void> resumeMatch(BuildContext context, MatchOverview match) async {
   }
 
   if (!context.mounted) return;
+  // A second quick tap: the first one already opened the match, and two
+  // pages playing it would overwrite each other's saves.
+  if (ModalRoute.of(context)?.isCurrent == false) return;
 
   final closed = await Navigator.of(context).push<Object?>(
     MaterialPageRoute<Object?>(
