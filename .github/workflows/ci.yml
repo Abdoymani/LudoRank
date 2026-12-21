@@ -272,14 +272,15 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-  # Makes the GitHub Release when the version in pubspec.yaml is higher than
-  # the last vX.Y.Z tag: tag vX.Y.Z on this commit, the three signed APKs
+  # Makes the GitHub Release when this push raised the version in pubspec.yaml
+  # above the last vX.Y.Z tag: tag vX.Y.Z on this commit, the three signed APKs
   # (renamed ludorank-vX.Y.Z-<cpu>.apk), their SHA-256 sums, the symbols
   # (to read crash reports from that version after the 90-day artifact is
   # gone) and notes from the version's section in docs/09_Changelog.md plus
   # the pull requests merged since the last release. Any other main build:
   # nothing. The tag, APKs, symbols and notes always come from the same commit
-  # (this run's): the first main build with the new version to get here.
+  # (this run's). A later merge with the same version never releases it; if
+  # this run fails, re-run it.
   # How to release: docs/11_Team_Workflow.md.
   # Only main in iso-abdo/LudoRank (the release-signed APKs), and the only
   # job with write access (contents: write, to create the tag and release).
@@ -309,10 +310,17 @@ jobs:
 
       - name: Is this a new version?
         id: plan
+        env:
+          # The tip of main before this push. Empty for a manual run.
+          BEFORE: ${{ github.event.before }}
         run: |
           gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v" --jq '.[].ref' > "$RUNNER_TEMP/tags"
           gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.draft | not) | .tag_name' > "$RUNNER_TEMP/releases"
-          tool/ci/release_version.sh plan "$RUNNER_TEMP/tags" "$RUNNER_TEMP/releases" | tee -a "$GITHUB_OUTPUT"
+          : > "$RUNNER_TEMP/previous-pubspec.yaml"
+          if [ -n "$BEFORE" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/contents/pubspec.yaml?ref=$BEFORE" -H 'Accept: application/vnd.github.raw' > "$RUNNER_TEMP/previous-pubspec.yaml"
+          fi
+          tool/ci/release_version.sh plan "$RUNNER_TEMP/tags" "$RUNNER_TEMP/releases" "$RUNNER_TEMP/previous-pubspec.yaml" | tee -a "$GITHUB_OUTPUT"
 
       - if: steps.plan.outputs.release == 'true'
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0

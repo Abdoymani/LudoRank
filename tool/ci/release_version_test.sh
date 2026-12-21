@@ -107,25 +107,37 @@ expect "check: lower than last release" fail "$(run "$tmp/pubspec.yaml" "$tmp/ch
 expect "check: first release needs a section" fail "$(run "$tmp/base.yaml" "$tmp/no-section.md" check "$tmp/tags-none")"
 expect "check: first release with section" pass "$(run "$tmp/base.yaml" "$tmp/changelog.md" check "$tmp/tags-none")"
 printf 'name: ludo\nversion: 1.0\n' >"$tmp/bad.yaml"
+expect "check: the base already has the version" pass "$(run "$tmp/pubspec.yaml" "$tmp/changelog.md" check "$tmp/tags-100" "$tmp/pubspec.yaml")"
+expect "check: that merge releases nothing" yes "$(grep -q 'makes no release' "$tmp/out" && echo yes || echo no)"
 expect "check: bad version" fail "$(run "$tmp/bad.yaml" "$tmp/changelog.md" check "$tmp/tags-none")"
 expect "check: needs a tags file" fail "$(run "$tmp/pubspec.yaml" "$tmp/changelog.md" check)"
 
-expect "plan: bump" pass "$(run "$tmp/pubspec.yaml" "$tmp/changelog.md" plan "$tmp/tags-100" "$tmp/releases")"
+expect "plan: bump" pass "$(run "$tmp/pubspec.yaml" "$tmp/changelog.md" plan "$tmp/tags-100" "$tmp/releases" "$tmp/base.yaml")"
 expect "plan: bump output" "$(printf 'release=true\nversion=1.0.1\ntag=v1.0.1\nprevious_tag=v1.0.0')" "$(cat "$tmp/out")"
-run "$tmp/pubspec.yaml" "$tmp/changelog.md" plan "$tmp/tags-101" "$tmp/releases" >/dev/null
+run "$tmp/pubspec.yaml" "$tmp/changelog.md" plan "$tmp/tags-101" "$tmp/releases" "$tmp/base.yaml" >/dev/null
 expect "plan: already released" "$(printf 'release=false\nversion=1.0.1\ntag=v1.0.1\nprevious_tag=v1.0.1')" "$(cat "$tmp/out")"
-run "$tmp/pubspec.yaml" "$tmp/changelog.md" plan "$tmp/tags-110" "$tmp/releases" >/dev/null
+run "$tmp/pubspec.yaml" "$tmp/changelog.md" plan "$tmp/tags-110" "$tmp/releases" "$tmp/base.yaml" >/dev/null
 expect "plan: lower than last release" "release=false" "$(head -n 1 "$tmp/out")"
 expect "plan: lower warns" yes "$(grep -q '::warning::' "$tmp/err" && echo yes || echo no)"
-run "$tmp/base.yaml" "$tmp/changelog.md" plan "$tmp/tags-none" "$tmp/releases" >/dev/null
+printf 'version: 0.9.0+1\n' >"$tmp/older.yaml"
+run "$tmp/base.yaml" "$tmp/changelog.md" plan "$tmp/tags-none" "$tmp/releases" "$tmp/older.yaml" >/dev/null
 expect "plan: first release" "$(printf 'release=true\nversion=1.0.0\ntag=v1.0.0\nprevious_tag=')" "$(cat "$tmp/out")"
-expect "plan: no section fails" fail "$(run "$tmp/pubspec.yaml" "$tmp/no-section.md" plan "$tmp/tags-100" "$tmp/releases")"
+expect "plan: no section fails" fail "$(run "$tmp/pubspec.yaml" "$tmp/no-section.md" plan "$tmp/tags-100" "$tmp/releases" "$tmp/base.yaml")"
 
-expect "plan: tag without a release fails" fail "$(run "$tmp/pubspec.yaml" "$tmp/changelog.md" plan "$tmp/tags-101" "$tmp/releases-without-101")"
+expect "plan: tag without a release fails" fail "$(run "$tmp/pubspec.yaml" "$tmp/changelog.md" plan "$tmp/tags-101" "$tmp/releases-without-101" "$tmp/base.yaml")"
 expect "plan: that error names the tag" yes "$(grep -q "tag v1.0.1 exists" "$tmp/err" && echo yes || echo no)"
-expect "plan: a higher tag without a release fails" fail "$(run "$tmp/pubspec.yaml" "$tmp/changelog.md" plan "$tmp/tags-110" "$tmp/releases-without-101")"
-expect "plan: a bump needs no release yet" pass "$(run "$tmp/pubspec.yaml" "$tmp/changelog.md" plan "$tmp/tags-100" "$tmp/releases-without-101")"
+expect "plan: a higher tag without a release fails" fail "$(run "$tmp/pubspec.yaml" "$tmp/changelog.md" plan "$tmp/tags-110" "$tmp/releases-without-101" "$tmp/base.yaml")"
+expect "plan: a bump needs no release yet" pass "$(run "$tmp/pubspec.yaml" "$tmp/changelog.md" plan "$tmp/tags-100" "$tmp/releases-without-101" "$tmp/base.yaml")"
 expect "plan: needs a releases file" fail "$(run "$tmp/pubspec.yaml" "$tmp/changelog.md" plan "$tmp/tags-100")"
+expect "plan: needs the pubspec before the push" fail "$(run "$tmp/pubspec.yaml" "$tmp/changelog.md" plan "$tmp/tags-100" "$tmp/releases")"
+
+# Only the push that raised the version releases it.
+run "$tmp/pubspec.yaml" "$tmp/no-section.md" plan "$tmp/tags-100" "$tmp/releases" "$tmp/pubspec.yaml" >/dev/null
+expect "plan: raised by an earlier push" "$(printf 'release=false\nversion=1.0.1\ntag=v1.0.1\nprevious_tag=v1.0.0')" "$(cat "$tmp/out")"
+expect "plan: that says which run to re-run" yes "$(grep -q '::warning::.*re-run' "$tmp/err" && echo yes || echo no)"
+: >"$tmp/no-push.yaml"
+expect "plan: a manual run is green" pass "$(run "$tmp/pubspec.yaml" "$tmp/changelog.md" plan "$tmp/tags-100" "$tmp/releases" "$tmp/no-push.yaml")"
+expect "plan: and releases nothing" "release=false" "$(head -n 1 "$tmp/out")"
 
 # --- The "Is this a new version?" step of ci.yml, run with the shell the
 # workflow gives it and a fake `gh`: a failure must turn the step red.
@@ -149,8 +161,10 @@ mkdir -p "$tmp/bin" "$tmp/repo/docs" "$tmp/runner"
 ln -s "$root/tool" "$tmp/repo/tool"
 cat >"$tmp/bin/gh" <<'EOF'
 #!/usr/bin/env bash
-# Any `gh api .../<name> ...`: prints $FAKE_GH/tags or $FAKE_GH/releases.
+# Any `gh api .../<name> ...`: prints $FAKE_GH/tags, $FAKE_GH/releases or
+# the pubspec of a commit, $FAKE_GH/pubspec-<commit>.
 case "$*" in
+  *contents/pubspec.yaml?ref=*) ref=${2##*ref=}; cat "$FAKE_GH/pubspec-$ref" ;;
   *matching-refs/tags*) cat "$FAKE_GH/tags" ;;
   *releases*) cat "$FAKE_GH/releases" ;;
   *) exit 1 ;;
@@ -158,7 +172,7 @@ esac
 EOF
 chmod +x "$tmp/bin/gh"
 
-# step <pubspec> <changelog> <tags> <releases>
+# step <pubspec> <changelog> <tags> <releases> [<commit before the push>]
 step() {
   mkdir -p "$tmp/gh"
   rm -f "$tmp/gh/"*
@@ -166,11 +180,12 @@ step() {
   cp "$2" "$tmp/repo/docs/09_Changelog.md"
   if [ -n "$3" ]; then cp "$3" "$tmp/gh/tags"; fi
   if [ -n "$4" ]; then cp "$4" "$tmp/gh/releases"; fi
+  cp "$tmp/base.yaml" "$tmp/gh/pubspec-main100"
   : >"$tmp/github_output"
   if (
     cd "$tmp/repo"
     PATH="$tmp/bin:$PATH" FAKE_GH="$tmp/gh" GITHUB_REPOSITORY=o/r \
-      RUNNER_TEMP="$tmp/runner" GITHUB_OUTPUT="$tmp/github_output" \
+      BEFORE=${5-main100} RUNNER_TEMP="$tmp/runner" GITHUB_OUTPUT="$tmp/github_output" \
       "${step_shell[@]}" "$tmp/step.sh"
   ) >/dev/null 2>&1; then echo green; else echo red; fi
 }
@@ -182,6 +197,9 @@ expect "ci: no changelog section is red" red "$(step "$tmp/pubspec.yaml" "$tmp/n
 expect "ci: a bad pubspec is red" red "$(step "$tmp/bad.yaml" "$tmp/changelog.md" "$tmp/tags-100" "$tmp/releases")"
 expect "ci: tags that cannot be read are red" red "$(step "$tmp/pubspec.yaml" "$tmp/changelog.md" "" "$tmp/releases")"
 expect "ci: releases that cannot be read are red" red "$(step "$tmp/pubspec.yaml" "$tmp/changelog.md" "$tmp/tags-100" "")"
+expect "ci: the commit before the push that cannot be read is red" red "$(step "$tmp/pubspec.yaml" "$tmp/changelog.md" "$tmp/tags-100" "$tmp/releases" gone)"
+expect "ci: a manual run is green" green "$(step "$tmp/pubspec.yaml" "$tmp/changelog.md" "$tmp/tags-100" "$tmp/releases" "")"
+expect "ci: and asks for no release" "release=false" "$(head -n 1 "$tmp/github_output")"
 expect "ci: a tag without a release is red" red "$(step "$tmp/pubspec.yaml" "$tmp/changelog.md" "$tmp/tags-101" "$tmp/releases-without-101")"
 
 # --- The release job as a whole (its two `run:` steps from ci.yml), for a
@@ -201,6 +219,7 @@ cat >"$tmp/bin/gh" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 case "$*" in
+  *contents/pubspec.yaml?ref=*) ref=${2##*ref=}; echo "version: $ref+1"; exit ;;
   *matching-refs/tags*) cat "$FAKE_GH/tags"; exit ;;
   *"/releases "*) cat "$FAKE_GH/releases"; exit ;;
   "release create "*) ;;
@@ -236,10 +255,12 @@ scenario() {
   echo refs/tags/v1.0.0 >"$tmp/gh/tags"
   echo v1.0.0 >"$tmp/gh/releases"
 }
-# release <commit> <version>: the release job of the run that built <commit>.
-# Prints released, nothing or red.
+# release <commit> <version> <version before>: the release job of the run
+# that built <commit>, pushed on a main that had <version before>. Prints
+# released, nothing or red. (The fake `gh` reads the version from the name of
+# the commit before the push.)
 release() {
-  local commit=$1 version=$2 dir abi
+  local commit=$1 version=$2 before=$3 dir abi
   dir=$(mktemp -d "$tmp/run.XXXX")
   mkdir -p "$dir/docs" "$dir/runner" "$dir/dist/apk" "$dir/dist/symbols"
   ln -s "$root/tool" "$dir/tool"
@@ -250,7 +271,7 @@ release() {
   done
   echo "symbols from $commit" >"$dir/dist/symbols/app.android-arm64.symbols"
   export PATH="$tmp/bin:$PATH" FAKE_GH="$tmp/gh" GITHUB_REPOSITORY=o/r \
-    GITHUB_SERVER_URL=https://example.test GITHUB_SHA=$commit \
+    GITHUB_SERVER_URL=https://example.test GITHUB_SHA=$commit BEFORE=$before \
     RUNNER_TEMP="$dir/runner" GITHUB_OUTPUT="$dir/output" \
     GITHUB_STEP_SUMMARY="$dir/summary"
   out() { sed -n "s/^$1=//p" "$dir/output"; }
@@ -268,39 +289,44 @@ release() {
 published() { cat "$tmp/gh/published/$1/commit" 2>/dev/null || echo none; }
 
 scenario
-expect "merges: A raised the version, built first" released "$(release A 1.0.1)"
-expect "merges: B, same version, releases nothing" nothing "$(release B 1.0.1)"
+expect "merges: A raised the version, built first" released "$(release A 1.0.1 1.0.0)"
+expect "merges: B, same version, releases nothing" nothing "$(release B 1.0.1 1.0.1)"
 expect "merges: v1.0.1 is A" A "$(published v1.0.1)"
 
 scenario
-expect "merges: B, same version, built first" released "$(release B 1.0.1)"
-expect "merges: then A (or A re-run) releases nothing" nothing "$(release A 1.0.1)"
-expect "merges: v1.0.1 is B" B "$(published v1.0.1)"
+expect "merges: B, same version, built first, waits for A" nothing "$(release B 1.0.1 1.0.1)"
+expect "merges: then A (or A re-run) releases it" released "$(release A 1.0.1 1.0.0)"
+expect "merges: v1.0.1 is A, not B" A "$(published v1.0.1)"
 files=$tmp/gh/published/v1.0.1
-expect "merges: its APKs, symbols and notes are all B's" "3 1 1" \
-  "$(cat "$files"/*.apk | grep -c 'from B$') $(unzip -p "$files/ludorank-v1.0.1-symbols.zip" | grep -c 'from B$') $(grep -c 'from B$' "$files/notes")"
+expect "merges: its APKs, symbols and notes are all A's" "3 1 1" \
+  "$(cat "$files"/*.apk | grep -c 'from A$') $(unzip -p "$files/ludorank-v1.0.1-symbols.zip" | grep -c 'from A$') $(grep -c 'from A$' "$files/notes")"
 expect "merges: the checksums match the files" yes "$(cd "$files" && sha256sum --quiet -c SHA256SUMS.txt >/dev/null 2>&1 && echo yes || echo no)"
 
 scenario
-expect "two versions in order: the first" released "$(release A 1.0.1)"
-expect "two versions in order: the second" released "$(release C 1.0.2)"
+expect "A never built: its version is not released by B" nothing "$(release B 1.0.1 1.0.1)"
+expect "A never built: raising it again releases" released "$(release C 1.0.2 1.0.1)"
+expect "A never built: notes since the last release" v1.0.0 "$(cat "$tmp/gh/published/v1.0.2/previous")"
+
+scenario
+expect "two versions in order: the first" released "$(release A 1.0.1 1.0.0)"
+expect "two versions in order: the second" released "$(release C 1.0.2 1.0.1)"
 expect "two versions in order: notes since the first" v1.0.1 "$(cat "$tmp/gh/published/v1.0.2/previous")"
 
 scenario
-expect "two versions, the higher built first" released "$(release C 1.0.2)"
-expect "two versions: the lower is skipped" nothing "$(release A 1.0.1)"
+expect "two versions, the higher built first" released "$(release C 1.0.2 1.0.1)"
+expect "two versions: the lower is skipped" nothing "$(release A 1.0.1 1.0.0)"
 expect "two versions: and never published" none "$(published v1.0.1)"
 
 scenario
 touch "$tmp/gh/upload-fails"
-expect "an upload that fails is red" red "$(release A 1.0.1)"
+expect "an upload that fails is red" red "$(release A 1.0.1 1.0.0)"
 rm "$tmp/gh/upload-fails"
-expect "and a re-run releases it" released "$(release A 1.0.1)"
+expect "and a re-run releases it" released "$(release A 1.0.1 1.0.0)"
 
 scenario
 echo refs/tags/v1.0.1 >>"$tmp/gh/tags"
-expect "a tag without a release is red" red "$(release A 1.0.1)"
-expect "and stays red for the next version" red "$(release C 1.0.2)"
+expect "a tag without a release is red" red "$(release A 1.0.1 1.0.0)"
+expect "and stays red for the next version" red "$(release C 1.0.2 1.0.1)"
 
 expect "notes" "$(printf -- '- fix one\n- fix two')" "$(CHANGELOG=$tmp/changelog.md "$script" notes 1.0.1)"
 
