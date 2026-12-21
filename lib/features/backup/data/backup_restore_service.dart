@@ -326,10 +326,13 @@ class BackupRestoreService {
 
   /// Refuses an export whose lists do not hold what it says it holds: a
   /// list that is missing or cut short would lose results without a word.
-  /// Every export writes these counts; a list without one is not checked.
+  /// Every version of the app wrote these counts; a list added later has
+  /// none in an older export and is not checked.
   void _checkListsComplete(Map<String, Object?> data) {
     final counts = data['counts'];
-    if (counts is! Map<String, Object?>) return;
+    if (counts is! Map<String, Object?>) {
+      throw const RestoreFailure(RestoreFailureReason.damaged, 'no counts');
+    }
     for (final MapEntry(:key, value: expected) in counts.entries) {
       final list = data[key];
       final actual = list is List ? list.length : 0;
@@ -792,10 +795,15 @@ class BackupRestoreService {
     return pending.rename(file.path);
   }
 
-  /// Keeps only the newest [keep] copies.
+  /// Keeps only the newest [keep] copies. Never throws: the new copy, or
+  /// the restore, already worked, and the next one deletes what is left.
   Future<void> _deleteOldCopies(String prefix, {required int keep}) async {
-    for (final extra in (await _copies(prefix)).skip(keep)) {
-      await _deleteQuietly(extra);
+    try {
+      for (final extra in (await _copies(prefix)).skip(keep)) {
+        await _deleteQuietly(extra);
+      }
+    } catch (e) {
+      debugPrint('Old copies were not deleted: $e');
     }
   }
 

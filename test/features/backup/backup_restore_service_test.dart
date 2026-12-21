@@ -499,6 +499,32 @@ void main() {
     expect(await _dump(live), await _dump(source));
   });
 
+  test('a restore that worked says so even when the old copies cannot be '
+      'listed', () async {
+    // The folder can be read until the data is replaced.
+    var reads = 0;
+    final broken = BackupRestoreService(
+      database: live,
+      waitForPendingSaves: () async {},
+      stagingDirectory: () async => Directory('${dir.path}/staging'),
+      safetyDirectory: () async {
+        final replaced = (await live.select(live.players).get()).length == 2;
+        if (replaced) {
+          reads++;
+          throw const FileSystemException('unreadable');
+        }
+        return Directory('${dir.path}/safety');
+      },
+      now: () => _now,
+    );
+    final preview = await broken.inspect(export.databaseFile);
+    final safety = await broken.apply(preview);
+    expect(reads, 1);
+    expect(await safety.exists(), isTrue);
+    expect(await _dump(live), await _dump(source));
+    expect(await preview.stagingFile.exists(), isFalse);
+  });
+
   test('a JSON export with a list missing or cut short is refused', () async {
     final before = await _dump(live);
     final text = await export.jsonFile.readAsString();
@@ -507,6 +533,12 @@ void main() {
         ('missing', (data) => data.remove(key)),
         ('null', (data) => data[key] = null),
         ('cut short', (data) => (data[key] as List).removeLast()),
+        (
+          'missing, no counts',
+          (data) => data
+            ..remove(key)
+            ..remove('counts'),
+        ),
       ]) {
         final data = jsonDecode(text) as Map<String, dynamic>;
         change(data);
