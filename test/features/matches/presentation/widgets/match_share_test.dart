@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -35,11 +36,20 @@ void main() {
   });
 
   testWidgets('shares the picture of the match', (tester) async {
+    final directory = Directory.systemTemp.createTempSync('match_share');
     final sent = <(String, File?)>[];
-    shareResultsImpl = ({required text, image}) async =>
-        sent.add((text, image));
-    shareImageDirectory = () async => Directory.systemTemp.createTemp();
-    addTearDown(() => shareResultsImpl = null);
+    void Function()? onShared;
+    shareResultsImpl = ({required text, image}) async {
+      sent.add((text, image));
+      onShared?.call();
+    };
+    final realDirectory = shareImageDirectory;
+    shareImageDirectory = () async => directory;
+    addTearDown(() {
+      shareResultsImpl = null;
+      shareImageDirectory = realDirectory;
+      directory.deleteSync(recursive: true);
+    });
 
     await tester.pumpWidget(
       MaterialApp(
@@ -57,13 +67,22 @@ void main() {
     expect(find.text('الكسبان: علي'), findsOneWidget);
 
     await tester.runAsync(() async {
+      // Made in here: a Completer from outside belongs to the test's fake
+      // clock, and would never wake this real wait.
+      final shared = Completer<void>();
+      onShared = shared.complete;
       await tester.tap(find.byKey(const ValueKey('share-results-image')));
       await tester.pump();
-      await Future<void>.delayed(const Duration(milliseconds: 300));
+      // Drawing the picture and writing the file are real work, as slow as
+      // the machine: wait for the share itself, not for a fixed time.
+      await shared.future.timeout(const Duration(seconds: 30));
     });
     await tester.pumpAndSettle();
     expect(sent, hasLength(1));
     expect(sent.single.$1, contains('مباراة رقم 4'));
     expect(sent.single.$2, isNotNull);
+    expect(sent.single.$2!.lengthSync(), greaterThan(0));
+    // Sent: the dialog closed itself.
+    expect(find.byKey(const ValueKey('match-share-card')), findsNothing);
   });
 }
