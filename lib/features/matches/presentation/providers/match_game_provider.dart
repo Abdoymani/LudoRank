@@ -1431,7 +1431,7 @@ class MatchGameProvider extends ChangeNotifier {
     } catch (e) {
       _error = userMessage(
         e,
-        'حصلت مشكلة في حفظ نتيجة المباراة. دوس زرار إعادة الحفظ فوق '
+        'حصلت مشكلة في حفظ نتيجة المباراة. دوس «إعادة حفظ النتيجة» '
         'قبل ما تخرج، عشان آخر حركة ما تضيعش.',
       );
     } finally {

@@ -1052,6 +1052,47 @@ void main() {
     expect(h.provider!.availableRolls.rolls.single.value, 3);
   });
 
+  testWidgets('no token walks while a failed save waits for its retry', (
+    tester,
+  ) async {
+    final h = await open(
+      tester,
+      players: [
+        ludoPlayer('a', 1, LudoPlayerColor.green, onLoop: {0: 5}),
+        ludoPlayer('b', 2, LudoPlayerColor.red, onLoop: {0: 5}),
+      ],
+      dice: const [6, 3],
+      limit: const MatchLimit(minutes: 15),
+      animations: true,
+    );
+    for (var i = 0; i < 2; i++) {
+      await h.roll(tester);
+      await run(tester, const Duration(milliseconds: 400));
+    }
+    // Only the 6 takes a token out: with the 3 chosen first, the tap
+    // selects the token and its only move starts walking.
+    await h.provider!.handleAvailableRollTap(2);
+    await h.tapToken(tester, 'a-token-1');
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(h.provider!.isBoardAnimating, isTrue);
+    h.gameStates.throwExceptionOnSave = true;
+    hideApp(tester);
+    await tester.idle();
+    showApp(tester);
+    await run(tester, const Duration(seconds: 2));
+    expect(h.provider!.hasSnapshotSaveError, isTrue);
+
+    for (var i = 0; i < 60; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(h.provider!.isBoardAnimating, isFalse);
+    }
+
+    h.gameStates.throwExceptionOnSave = false;
+    await tester.tap(retryButton);
+    await run(tester, const Duration(seconds: 2));
+    expect(h.token('a-token-1').isInitial, isFalse);
+  });
+
   for (final ends in [true, false]) {
     testWidgets('withdrawing a player who finished behind the dialog '
         '(match over: $ends) never says to wait', (tester) async {

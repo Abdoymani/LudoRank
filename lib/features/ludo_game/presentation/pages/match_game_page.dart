@@ -1119,7 +1119,7 @@ class _BoardSlot extends StatelessWidget {
             : p.pendingAutoMove,
         destinations: p.selectedMoveDestinations,
         selectableRolls: p.selectableRolls,
-        inputLocked: p.isDiceRolling || p.isLeaving,
+        inputLocked: p.isDiceRolling || p.isLeaving || p.hasSnapshotSaveError,
       ),
     );
 
