@@ -25,8 +25,8 @@ class MatchController {
   String? get selectedTokenId => _selectedTokenId;
   int? get selectedRollSequence => _selectedRollSequence;
 
-  /// The move the board plays next by itself: the only legal one, the one
-  /// a person picked, or the computer's.
+  /// The move the board plays next by itself: the engine's automatic move,
+  /// the one a person picked, or the computer's.
   MoveOption? pendingMove;
 
   bool get isPlaying => session?.state.turnState.isPlaying ?? false;
@@ -93,7 +93,7 @@ class MatchController {
     );
   }
 
-  /// The single legal move of this turn, if the engine plays it by itself.
+  /// The move the engine plays without asking the player, if any.
   MoveOption? automaticMove() =>
       isPlaying ? session!.engine.automaticMove() : null;
 

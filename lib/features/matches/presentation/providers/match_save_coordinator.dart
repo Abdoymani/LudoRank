@@ -99,8 +99,8 @@ class MatchSaveCoordinator {
 
   /// Starts [save] once the save before it (if still running) ended, so
   /// saves land in the order they were asked for, and [waitForPending]
-  /// ends only after all of them. Every write of the match goes through
-  /// here, the final result too.
+  /// ends only after all of them. Every write of the open match goes
+  /// through here, the final result too.
   Future<T> track<T>(Future<T> Function() save) {
     final previous = _pending;
     final Future<T> next;

@@ -36,7 +36,7 @@ import '../../domain/services/match_game_session.dart';
 import 'package:ludo_rank/features/ludo_game/domain/entities/ludo_token.dart';
 import 'package:ludo_rank/features/ludo_game/domain/entities/position.dart';
 
-/// The match screen's only notifier. It decides when something may happen
+/// The match screen listens to this (and to [playSeconds]). It decides when something may happen
 /// (a save, an animation, leaving) and in what order; the parts do the
 /// work: [MatchController] choices and plays, [MatchSaveCoordinator]
 /// saves, [BotTurnDriver], [MatchLengthClock], [MatchDicePresenter] and
@@ -141,9 +141,6 @@ class MatchGameProvider extends ChangeNotifier {
   Duration get _autoMoveDelayAfterRoll => diceAnimationDuration > autoMoveDelay
       ? diceAnimationDuration
       : autoMoveDelay;
-
-  /// Display time for [rollNotice].
-  static const Duration rollNoticeDuration = MatchDicePresenter.noticeDuration;
 
   /// Waits for an in-flight snapshot save (used before leaving the match).
   Future<void> waitForPendingSave() => _saves.waitForPending();
@@ -649,6 +646,7 @@ class MatchGameProvider extends ChangeNotifier {
     try {
       await _saves.savePlayTime(currentSession);
     } catch (e) {
+      if (_disposed) return;
       _error = userMessage(
         e,
         'وقت اللعب الأخير ما اتحفظش. دوس "إعادة المحاولة".',
