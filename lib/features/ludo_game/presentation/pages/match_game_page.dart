@@ -1354,28 +1354,31 @@ class _RollNoticeBanner extends StatelessWidget {
           children: <Widget>[
             MatchDieFace(value: notice.value, size: 40),
             const SizedBox(width: 12),
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  notice.playerName,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15,
+            // A long name or a big font wraps instead of overflowing.
+            Flexible(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    notice.playerName,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                    ),
+                    textDirection: textDirectionOf(notice.playerName),
+                    textAlign: TextAlign.left,
                   ),
-                  textDirection: textDirectionOf(notice.playerName),
-                  textAlign: TextAlign.left,
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  message,
-                  style: const TextStyle(color: Colors.white70, fontSize: 13),
-                  textDirection: textDirectionOf(message),
-                  textAlign: TextAlign.left,
-                ),
-              ],
+                  const SizedBox(height: 2),
+                  Text(
+                    message,
+                    style: const TextStyle(color: Colors.white70, fontSize: 13),
+                    textDirection: textDirectionOf(message),
+                    textAlign: TextAlign.left,
+                  ),
+                ],
+              ),
             ),
           ],
         ),
