@@ -824,6 +824,8 @@ void main() {
 
         // الخطأ ظاهر، والتحميل انتهى، ولا توجد نتيجة محفوظة في المزود.
         expect(provider.error, contains('مشكلة في حفظ نتيجة المباراة'));
+        // Leaving may lose the last move: retry first.
+        expect(provider.error, contains('قبل ما تخرج'));
         expect(provider.isLoading, isFalse);
         expect(provider.completedPlayers, isEmpty);
 

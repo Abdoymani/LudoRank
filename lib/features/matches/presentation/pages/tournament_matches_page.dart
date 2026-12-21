@@ -385,6 +385,10 @@ class _TournamentMatchesPageState extends State<TournamentMatchesPage> {
         for (final entry in playerEntries) entry.key: entry.value,
       };
 
+      // A second quick tap: the first one already opened the match, and two
+      // pages playing it would overwrite each other's saves.
+      if (ModalRoute.of(context)?.isCurrent == false) return;
+
       final closed = await Navigator.push<Object?>(
         context,
         MaterialPageRoute<Object?>(

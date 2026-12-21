@@ -33,17 +33,18 @@ void main() {
     ludoPlayer('b', 2, LudoPlayerColor.red, onLoop: {0: 5}),
   ];
 
-  /// A player one square from home, with the home lane open.
-  LudoPlayer oneFromHome(String id) {
+  /// A player one square from home (or on [step] of the way), with the home
+  /// lane open.
+  LudoPlayer oneFromHome(String id, {int step = 55}) {
     final player = ludoPlayer(id, 1, LudoPlayerColor.green, onLoop: {0: 5});
     return player.copyWith(
       captureCount: 1,
       tokens: [
         player.tokens.first.copyWith(
-          positionInPath: 55,
+          positionInPath: step,
           position: pathFor(
             LudoPlayerColor.green,
-          ).positionAt(step: 55, useHomeLane: true),
+          ).positionAt(step: step, useHomeLane: true),
         ),
         ...player.tokens.skip(1),
       ],
@@ -894,7 +895,195 @@ void main() {
       await run(tester, second);
       expect(find.byType(MatchGamePage), findsNothing);
     });
+
+    for (final saved in [true, false]) {
+      testWidgets('reopening after a pause whose time save '
+          '${saved ? 'worked' : 'failed'} goes on from the same turn', (
+        tester,
+      ) async {
+        final h = await open(tester, limit: const MatchLimit(minutes: 15));
+        await run(tester, const Duration(seconds: 5));
+        final writes = h.gameStates.saveCallCount;
+        h.gameStates.throwExceptionOnSave = !saved;
+        final gate = Completer<void>();
+        h.gameStates.saveCompleter = gate;
+        await pause(tester);
+        await run(tester, tick);
+        await tester.tap(h.rollButton, warnIfMissed: false);
+        await h.tapToken(tester, 'a-token-0');
+        gate.complete();
+        await run(tester, second);
+        expect(find.byType(MatchGamePage), findsNothing);
+        expect(h.gameStates.saveCallCount, writes + 1);
+        expect(
+          find.textContaining('وقت اللعب الأخير ما اتحفظش'),
+          saved ? findsNothing : findsOneWidget,
+        );
+        if (saved) {
+          final last = h.gameStates.snapshots['match-1']!;
+          expect(last.record.playSeconds, 5);
+          expect(last.turnState.isRolling, isTrue);
+        }
+
+        h.gameStates.throwExceptionOnSave = false;
+        await tester.tap(find.text('open'));
+        await run(tester, tick);
+        await h.roll(tester);
+        await run(tester, second);
+        expect(h.engine.state.players.first.tokens.first.positionInPath, 8);
+      });
+    }
+
+    testWidgets('a cancel that fails plays the walking move of the computer '
+        'once', (tester) async {
+      final h = await open(
+        tester,
+        players: computerFirst(),
+        dice: const [5, 2],
+        animations: true,
+      );
+      while (!h.provider!.isBoardAnimating) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      final saves = h.gameStates.saveCallCount;
+      final gate = Completer<void>();
+      h.matchRepository.updateCompleter = gate;
+      h.matchRepository.throwOnUpdate = true;
+      await cancel(tester);
+      await run(tester, const Duration(seconds: 2));
+      expect(h.engine.state.players.first.tokens.first.positionInPath, 5);
+
+      gate.complete();
+      await run(tester, const Duration(seconds: 5));
+      expect(find.text('المباراة اتلغت.'), findsNothing);
+      expect(h.engine.state.players.first.tokens.first.positionInPath, 10);
+      expect(h.gameStates.saveCallCount, saves + 1);
+      expect(h.provider!.canRollDice, isTrue);
+    });
+
+    for (final works in [true, false]) {
+      testWidgets('a winning move still walking when the cancel '
+          '${works ? 'works is not a win' : 'fails wins once'}', (
+        tester,
+      ) async {
+        final h = await open(
+          tester,
+          players: [oneFromHome('a', step: 51), people().last],
+          dice: const [5],
+          animations: true,
+        );
+        await h.roll(tester);
+        final gate = Completer<void>();
+        h.matchRepository.updateCompleter = gate;
+        h.matchRepository.throwOnUpdate = !works;
+        await cancel(tester);
+        await run(tester, const Duration(seconds: 2));
+        expect(h.provider!.isGameFinished, isFalse);
+
+        gate.complete();
+        await run(tester, const Duration(seconds: 3));
+        expect(h.service.completeMatchCallCount, works ? 0 : 1);
+        expect(
+          find.text('المباراة اتلغت.'),
+          works ? findsOneWidget : findsNothing,
+        );
+        expect(
+          find.byType(LudoGameResultOverlay),
+          works ? findsNothing : findsOneWidget,
+        );
+      });
+    }
+
+    testWidgets('a cancel that fails with the app hidden saves the play '
+        'time', (tester) async {
+      final h = await open(tester, limit: const MatchLimit(minutes: 15));
+      await run(tester, const Duration(seconds: 5));
+      final gate = Completer<void>();
+      h.matchRepository.updateCompleter = gate;
+      h.matchRepository.throwOnUpdate = true;
+      await cancel(tester);
+      hideApp(tester);
+      gate.complete();
+      await tester.idle();
+      // The app may be closed now.
+      expect(h.gameStates.snapshots['match-1']?.record.playSeconds, 5);
+      showApp(tester);
+      await run(tester, tick);
+      expect(find.byType(MatchGamePage), findsOneWidget);
+    });
   });
+
+  testWidgets('a move picked by hand that lands after the time save failed '
+      'is played by the retry', (tester) async {
+    final h = await open(
+      tester,
+      players: [
+        ludoPlayer('a', 1, LudoPlayerColor.green, onLoop: {0: 5, 1: 20}),
+        ludoPlayer('b', 2, LudoPlayerColor.red, onLoop: {0: 5}),
+      ],
+      dice: const [6, 3],
+      limit: const MatchLimit(minutes: 15),
+      animations: true,
+    );
+    for (var i = 0; i < 2; i++) {
+      await h.roll(tester);
+      await run(tester, const Duration(milliseconds: 400));
+    }
+    await h.tapToken(tester, 'a-token-1');
+    final sixAway = h.provider!.selectedMoveDestinations.entries.firstWhere(
+      (entry) => h.provider!.rollValueForMove(entry.value.first) == 6,
+    );
+    await tester.tapAt(h.cellCenter(tester, sixAway.key));
+    await tester.pump();
+    expect(h.provider!.isBoardAnimating, isTrue);
+    h.gameStates.throwExceptionOnSave = true;
+    hideApp(tester);
+    await tester.idle();
+    showApp(tester);
+    await run(tester, const Duration(seconds: 2));
+    expect(h.provider!.hasSnapshotSaveError, isTrue);
+    expect(h.engine.state.players.first.tokens[1].positionInPath, 20);
+
+    h.gameStates.throwExceptionOnSave = false;
+    await tester.tap(retryButton);
+    await run(tester, const Duration(seconds: 2));
+    expect(h.engine.state.players.first.tokens[1].positionInPath, 26);
+    // The 3 is left to play.
+    expect(h.provider!.availableRolls.rolls.single.value, 3);
+  });
+
+  for (final ends in [true, false]) {
+    testWidgets('withdrawing a player who finished behind the dialog '
+        '(match over: $ends) never says to wait', (tester) async {
+      final h = await open(
+        tester,
+        players: [
+          oneFromHome('a', step: 51),
+          ludoPlayer('b', 2, LudoPlayerColor.red, onLoop: {0: 5}),
+          if (!ends) ludoPlayer('c', 3, LudoPlayerColor.blue, onLoop: {0: 5}),
+        ],
+        dice: const [5],
+        animations: true,
+      );
+      await h.roll(tester);
+      await tester.tap(find.byTooltip('رجوع'));
+      await run(tester, const Duration(milliseconds: 300));
+      await tester.tap(find.textContaining('انسحاب').first);
+      await run(tester, const Duration(milliseconds: 300));
+      await tester.tap(find.byKey(const ValueKey('withdraw-a')));
+      await run(tester, const Duration(seconds: 3));
+      expect(h.provider!.isGameFinished, ends);
+      await tester.tap(find.byKey(const ValueKey('confirm-withdraw')));
+      await run(tester, const Duration(seconds: 1));
+
+      expect(find.textContaining('استنى الحركة'), findsNothing);
+      expect(h.engine.state.withdrawnPlayerIds, isEmpty);
+      expect(
+        find.text('اللاعب ده خلّص خلاص، مينفعش ينسحب.'),
+        ends ? findsNothing : findsOneWidget,
+      );
+    });
+  }
 
   // Decision 08, 2026-12-21: a move already walking when a sheet opens is
   // finished behind it; nothing new starts until the match is back.

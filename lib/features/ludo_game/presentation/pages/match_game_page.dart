@@ -280,6 +280,14 @@ class _MatchGamePageState extends State<MatchGamePage> {
     );
     if (confirmed != true || !mounted) return;
 
+    // Their last move landed behind the dialogs. If it ended the match, the
+    // result is on screen.
+    if (provider.isGameFinished) return;
+    if (!provider.withdrawablePlayers.any((p) => p.playerId == playerId)) {
+      _showMessage('اللاعب ده خلّص خلاص، مينفعش ينسحب.');
+      return;
+    }
+
     final done = await provider.withdrawPlayer(playerId);
     if (!mounted || done) return;
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
@@ -352,6 +360,9 @@ class _MatchGamePageState extends State<MatchGamePage> {
     } catch (e) {
       if (!mounted) return;
       _setLeaving(false);
+      // The app went to the background during the cancel, when [onHide]
+      // left the play time to this.
+      if (!_appVisible) unawaited(provider.saveProgress());
       _showMessage(
         userMessage(
           e,
