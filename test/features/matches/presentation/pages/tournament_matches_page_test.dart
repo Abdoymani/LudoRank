@@ -106,6 +106,22 @@ void main() {
     );
   });
 
+  for (final label in ['كمّل', 'ابدأ']) {
+    testWidgets('two quick taps on "$label" open the match once', (
+      tester,
+    ) async {
+      final id = await seed();
+      await openMatches(tester, id);
+      final button = find.widgetWithText(FilledButton, label);
+      await tester.tap(button);
+      await tester.tap(button);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.byType(MatchGamePage, skipOffstage: false), findsOneWidget);
+    });
+  }
+
   testWidgets('a cancelled match says so and offers no play arrow', (
     tester,
   ) async {

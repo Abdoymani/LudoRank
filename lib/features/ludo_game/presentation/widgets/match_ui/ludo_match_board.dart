@@ -566,7 +566,7 @@ class _LudoMatchBoardState extends State<LudoMatchBoard>
 
     // لو اختار اللاعب قطعة ورمية نرد، وكانت هناك حركة قانونية واحدة
     // تطابق الاختيار، شغّل الأنيميشن بدل التنفيذ المباشر.
-    if (widget.selectedTokenId == null) return;
+    if (widget.selectedTokenId == null || widget.inputLocked) return;
 
     final candidates = _selectedCandidates(widget.availableMoves);
     if (candidates.length == 1) {
