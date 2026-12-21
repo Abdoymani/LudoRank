@@ -56,23 +56,39 @@ class TournamentDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// تعديل بطولة
-  Future<bool> updateTournament(TournamentsCompanion tournament) {
-    return update(tournaments).replace(tournament);
+  ///
+  /// Not replace(): that sets a column the companion leaves out back to its
+  /// default, and the entity does not carry team_mode.
+  Future<bool> updateTournament(TournamentsCompanion tournament) async {
+    final updated = await (update(
+      tournaments,
+    )..where((tbl) => tbl.id.equals(tournament.id.value))).write(tournament);
+    return updated > 0;
   }
 
   /// حذف بطولة مع كل ما يتبعها (مبارياتها ولاعبيها).
   Future<int> deleteTournament(String id) {
     return transaction(() async {
-      await customStatement(
-        'DELETE FROM match_players WHERE match_id IN '
-        '(SELECT id FROM matches WHERE tournament_id = ?)',
-        [id],
-      );
+      for (final table in [
+        'match_actions',
+        'match_player_stats',
+        'match_players',
+      ]) {
+        await customStatement(
+          'DELETE FROM $table WHERE match_id IN '
+          '(SELECT id FROM matches WHERE tournament_id = ?)',
+          [id],
+        );
+      }
       await customStatement('DELETE FROM matches WHERE tournament_id = ?', [
         id,
       ]);
       await customStatement(
         'DELETE FROM tournament_players WHERE tournament_id = ?',
+        [id],
+      );
+      await customStatement(
+        'DELETE FROM tournament_teams WHERE tournament_id = ?',
         [id],
       );
       return (delete(tournaments)..where((tbl) => tbl.id.equals(id))).go();

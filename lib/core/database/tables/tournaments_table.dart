@@ -19,6 +19,14 @@ class Tournaments extends Table {
   /// The organiser's free notes (schema 12). Null = none.
   TextColumn get notes => text().nullable()();
 
+  /// Played by fixed pairs (tournament_teams) instead of single players
+  /// (schema 14). Older tournaments are not.
+  BoolColumn get teamMode => boolean().withDefault(const Constant(false))();
+
+  /// Rules this tournament changes from its modes' own, as JSON
+  /// (schema 14). Null = none.
+  TextColumn get rulesJson => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }

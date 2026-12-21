@@ -46,9 +46,12 @@ class TournamentManagementServiceImpl implements TournamentManagementService {
     return row.read(count) ?? 0;
   }
 
-  /// Deletes the given matches with their players and stats.
+  /// Deletes the given matches with their players, stats and actions.
   Future<void> _deleteMatches(List<String> matchIds) async {
     if (matchIds.isEmpty) return;
+    await (_db.delete(
+      _db.matchActions,
+    )..where((t) => t.matchId.isIn(matchIds))).go();
     await (_db.delete(
       _db.matchPlayerStats,
     )..where((t) => t.matchId.isIn(matchIds))).go();
@@ -210,6 +213,9 @@ class TournamentManagementServiceImpl implements TournamentManagementService {
         _db.tournamentPlayers,
       )..where((t) => t.tournamentId.equals(tournamentId))).go();
       await (_db.delete(
+        _db.tournamentTeams,
+      )..where((t) => t.tournamentId.equals(tournamentId))).go();
+      await (_db.delete(
         _db.tournaments,
       )..where((t) => t.id.equals(tournamentId))).go();
     });
@@ -323,9 +329,20 @@ class TournamentManagementServiceImpl implements TournamentManagementService {
       )..where((t) => t.playerId.equals(playerId))).go();
       if (matchIds.isNotEmpty) {
         // No saved board that still names them (cancelling clears it
-        // already; this covers older data).
-        await (_db.update(_db.matches)..where((m) => m.id.isIn(matchIds)))
-            .write(const MatchesCompanion(gameStateJson: Value(null)));
+        // already; this covers older data), and no recording that starts
+        // from such a board.
+        await (_db.update(
+          _db.matches,
+        )..where((m) => m.id.isIn(matchIds))).write(
+          const MatchesCompanion(
+            gameStateJson: Value(null),
+            initialStateJson: Value(null),
+            engineVersion: Value(null),
+          ),
+        );
+        await (_db.delete(
+          _db.matchActions,
+        )..where((t) => t.matchId.isIn(matchIds))).go();
       }
       await _dropEmptyCancelledMatches();
       await (_db.delete(

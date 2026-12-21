@@ -101,7 +101,8 @@ class MatchDao extends DatabaseAccessor<AppDatabase> with _$MatchDaoMixin {
     return select(matches).get();
   }
 
-  /// حفظ JSON الخاص بحالة اللعبة دون تعديل بيانات المباراة الأخرى.
+  /// حفظ JSON الخاص بحالة اللعبة دون تعديل بيانات المباراة الأخرى
+  /// (غير `updated_at`: آخر لعب في المباراة).
   ///
   /// Only while the match is open (pending or playing): a save that arrives
   /// late never puts a board back on a cancelled or finished match.
@@ -120,7 +121,12 @@ class MatchDao extends DatabaseAccessor<AppDatabase> with _$MatchDaoMixin {
                 MatchStatus.playing.dbValue,
               ]),
         ))
-        .write(MatchesCompanion(gameStateJson: Value(gameStateJson)));
+        .write(
+          MatchesCompanion(
+            gameStateJson: Value(gameStateJson),
+            updatedAt: Value(DateTime.now()),
+          ),
+        );
   }
 
   /// قراءة JSON الخاص بحالة اللعبة.
@@ -131,12 +137,15 @@ class MatchDao extends DatabaseAccessor<AppDatabase> with _$MatchDaoMixin {
     return match?.gameStateJson;
   }
 
-  /// مسح الحالة المحفوظة فقط، مع الاحتفاظ بسجل المباراة.
+  /// مسح الحالة المحفوظة فقط (و`updated_at`)، مع الاحتفاظ بسجل المباراة.
   ///
   /// يرجع عدد الصفوف التي تم تحديثها.
   Future<int> clearGameStateJson(String matchId) {
     return (update(matches)..where((tbl) => tbl.id.equals(matchId))).write(
-      const MatchesCompanion(gameStateJson: Value(null)),
+      MatchesCompanion(
+        gameStateJson: const Value(null),
+        updatedAt: Value(DateTime.now()),
+      ),
     );
   }
 }

@@ -68,6 +68,13 @@ class Matches extends Table {
   /// green and blue; 3 or 4: green, yellow, blue, red). See SeatColors.
   TextColumn get seatColors => text().nullable()();
 
+  /// The board before the first roll, as LudoGameState JSON, and the
+  /// LudoGameEngine.engineVersion it was played with (schema 14). With
+  /// match_actions they replay the match. Null = it was not recorded.
+  TextColumn get initialStateJson => text().nullable()();
+
+  IntColumn get engineVersion => integer().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }

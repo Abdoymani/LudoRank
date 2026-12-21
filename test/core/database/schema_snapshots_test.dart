@@ -1,4 +1,4 @@
-// Every old schema the app ever shipped (2..13), as drift dumped it from
+// Every old schema the app ever shipped (2..14), as drift dumped it from
 // the commit that introduced it (drift_schemas/), upgraded to today's
 // schema and compared table by table, column by column and index by index
 // with a fresh install. Catches an upgrade that forgets a column, a
@@ -25,7 +25,7 @@ void main() {
     expect(GeneratedHelper.versions.last, db.schemaVersion);
   });
 
-  for (var from = 2; from < 13; from++) {
+  for (var from = 2; from < 14; from++) {
     test('schema $from upgrades to exactly the current schema', () async {
       final connection = await verifier.startAt(from);
       final db = AppDatabase.forTesting(connection);

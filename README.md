@@ -90,7 +90,7 @@ lib/
   core/
     audio/             الأصوات: GameSound + SoundController (الكتم والتشغيل)
     settings/          AppSettings: الثيم والصوت وآخر اختيارات (shared_preferences)
-    database/          Drift: الجداول، المايجريشن، database.dart (schema 13)
+    database/          Drift: الجداول، المايجريشن، database.dart (schema 14)
     theme/             الألوان والخلفيات والثيم
     dependency_injection/  تسجيل كل الخدمات (get_it)
   features/

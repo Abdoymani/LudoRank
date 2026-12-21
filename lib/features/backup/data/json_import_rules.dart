@@ -10,14 +10,13 @@ part of 'backup_restore_service.dart';
 /// (and [BackupRestoreService.maxAppCopyBytes] for the app's own copies)
 /// instead (SQLite reads it page by page).
 ///
-/// When a new list is added to the export (for example a per-match log of
-/// every move, planned for a later schema), add its limit here and
-/// revisit [maxBytes]: a log like that is much bigger than the lists
-/// today.
+/// When a new list is added to the export, add its limit here and check
+/// that [maxBytes] still fits years of play.
 abstract final class JsonImportLimits {
   /// The biggest JSON file accepted (the whole file is read into memory,
-  /// then decoded into maps several times its size). Revisit with the
-  /// per-match action log (schema 14).
+  /// then decoded into maps several times its size). An action takes 30 to
+  /// 60 bytes in the export ([MatchActionsJson]), so a long match of 1,000
+  /// actions is about 45 KB: this holds about 700 of those.
   static const int maxBytes = 32 * 1024 * 1024;
 
   /// The most items in each list of the export, by its key.
@@ -29,12 +28,20 @@ abstract final class JsonImportLimits {
     // Up to 4 players in each match.
     'matchPlayers': 800000,
     'matchPlayerStats': 800000,
+    'tournamentTeams': 100000,
+    // One item per recorded match; how many actions they hold together is
+    // limited by [maxBytes].
+    'matchActions': 200000,
   };
 }
 
 /// Values for tournament fields that older exports do not have.
 abstract final class TournamentJsonDefaults {
-  static const Map<String, Object?> values = {'gameModes': 'fast'};
+  static const Map<String, Object?> values = {
+    'gameModes': 'fast',
+    // Exports before schema 14 had no team tournaments.
+    'teamMode': false,
+  };
 }
 
 /// Values for match fields that older exports do not have.

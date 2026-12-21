@@ -5,14 +5,14 @@ import 'package:drift/drift.dart';
 import 'package:path/path.dart' as p;
 
 import 'package:ludo_rank/core/database/database.dart';
+import 'package:ludo_rank/features/backup/data/match_actions_json.dart';
 
 /// The two files of one export.
 class DataExport {
   /// A complete SQLite copy of the database (VACUUM INTO).
   final File databaseFile;
 
-  /// Every player, tournament, tournament player, match and match player
-  /// as JSON, with schemaVersion and exportedAt.
+  /// Every row of every table as JSON, with schemaVersion and exportedAt.
   final File jsonFile;
 
   const DataExport({required this.databaseFile, required this.jsonFile});
@@ -69,15 +69,13 @@ class DataExportService {
     await _database.customStatement('VACUUM INTO ?', [databaseFile.path]);
 
     final data = await buildJson(exportedAt: exportedAt);
-    await jsonFile.writeAsString(
-      const JsonEncoder.withIndent('  ').convert(data),
-      flush: true,
-    );
+    // Not indented: match_actions would grow several times over.
+    await jsonFile.writeAsString(jsonEncode(data), flush: true);
 
     return DataExport(databaseFile: databaseFile, jsonFile: jsonFile);
   }
 
-  /// The JSON content of an export, read in one transaction so the five
+  /// The JSON content of an export, read in one transaction so the
   /// lists agree with each other.
   Future<Map<String, Object?>> buildJson({required DateTime exportedAt}) {
     const serializer = _ExportValueSerializer();
@@ -97,6 +95,14 @@ class DataExportService {
       );
       final tournaments = json(
         await (db.select(db.tournaments)..orderBy([
+              (t) => OrderingTerm.asc(t.createdAt),
+              (t) => OrderingTerm.asc(t.id),
+            ]))
+            .get(),
+      );
+      final tournamentTeams = json(
+        await (db.select(db.tournamentTeams)..orderBy([
+              (t) => OrderingTerm.asc(t.tournamentId),
               (t) => OrderingTerm.asc(t.createdAt),
               (t) => OrderingTerm.asc(t.id),
             ]))
@@ -133,6 +139,13 @@ class DataExportService {
             .get(),
       );
 
+      final matchActions =
+          await (db.select(db.matchActions)..orderBy([
+                (t) => OrderingTerm.asc(t.matchId),
+                (t) => OrderingTerm.asc(t.seq),
+              ]))
+              .get();
+
       return <String, Object?>{
         'format': format,
         'schemaVersion': db.schemaVersion,
@@ -140,17 +153,21 @@ class DataExportService {
         'counts': {
           'players': players.length,
           'tournaments': tournaments.length,
+          'tournamentTeams': tournamentTeams.length,
           'tournamentPlayers': tournamentPlayers.length,
           'matches': matches.length,
           'matchPlayers': matchPlayers.length,
           'matchPlayerStats': matchPlayerStats.length,
+          'matchActions': matchActions.length,
         },
         'players': players,
         'tournaments': tournaments,
+        'tournamentTeams': tournamentTeams,
         'tournamentPlayers': tournamentPlayers,
         'matches': matches,
         'matchPlayers': matchPlayers,
         'matchPlayerStats': matchPlayerStats,
+        'matchActions': MatchActionsJson.encode(matchActions),
       };
     });
   }
