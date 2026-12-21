@@ -308,6 +308,7 @@ class BackupRestoreService {
     if (version > _database.schemaVersion) {
       throw const RestoreFailure(RestoreFailureReason.newerVersion);
     }
+    _checkListsComplete(data);
 
     await _writeJsonToFile(data, staging);
     await _upgradeAndCheck(staging);
@@ -324,6 +325,24 @@ class BackupRestoreService {
       sourceSchemaVersion: version,
       fromJson: true,
     );
+  }
+
+  /// Refuses an export whose lists do not hold what it says it holds: a
+  /// list that is missing or cut short would lose results without a word.
+  /// Every export writes these counts; a list without one is not checked.
+  void _checkListsComplete(Map<String, Object?> data) {
+    final counts = data['counts'];
+    if (counts is! Map<String, Object?>) return;
+    for (final MapEntry(:key, value: expected) in counts.entries) {
+      final list = data[key];
+      final actual = list is List ? list.length : 0;
+      if (expected is int && actual < expected) {
+        throw RestoreFailure(
+          RestoreFailureReason.damaged,
+          '$key: $actual, expected $expected',
+        );
+      }
+    }
   }
 
   /// Refuses [value] (the list under [key]) when it is longer than its
@@ -685,10 +704,11 @@ class BackupRestoreService {
 
     await _waitForPendingSaves();
 
-    // 1. Keep the current data first.
+    // 1. Keep the current data first. The older copies stay until the
+    // restore worked: one that fails must not cost an undo.
     final File safety;
     try {
-      safety = await _writeSafetyCopy();
+      safety = await _writeCopy(safetyPrefix);
     } on RestoreFailure {
       rethrow;
     } catch (e) {
@@ -723,6 +743,8 @@ class BackupRestoreService {
         }
       });
     } catch (e) {
+      // Nothing changed, so there is nothing to undo with it.
+      await _deleteQuietly(safety);
       throw RestoreFailure(RestoreFailureReason.applyFailed, e);
     } finally {
       if (attached) {
@@ -738,20 +760,17 @@ class BackupRestoreService {
       for (final table in _tablesOf(db)) TableUpdate.onTable(table),
     });
 
+    await _deleteOldCopies(safetyPrefix, keep: keepSafetyBackups);
     await _deleteQuietly(staging);
     await _checkpointQuietly();
 
     return safety;
   }
 
-  /// Writes the current data to a new file in the safety folder and
-  /// keeps only the newest [keepSafetyBackups] of them. Throws
+  /// Writes the current data to a new file in the safety folder. Throws
   /// [RestoreFailure] (currentTooLarge) when the copy is too big to be
-  /// restored ([_writeCopy]).
-  Future<File> _writeSafetyCopy() =>
-      _writeCopy(prefix: safetyPrefix, keep: keepSafetyBackups);
-
-  Future<File> _writeCopy({required String prefix, required int keep}) async {
+  /// restored. The caller deletes the older copies ([_deleteOldCopies]).
+  Future<File> _writeCopy(String prefix) async {
     await _database.checkpointWal();
     final dir = await _safetyDirectory();
     await dir.create(recursive: true);
@@ -771,8 +790,7 @@ class BackupRestoreService {
     );
 
     // Written under another name first (not listed by [_copies]), and
-    // only kept, and the older copies rotated, once it is known to be
-    // restorable: a copy over [maxAppCopyBytes] would be refused by
+    // only kept once it is known to be restorable: a copy over [maxAppCopyBytes] would be refused by
     // [inspect], so it must not push a good one out.
     final pending = File('${file.path}.part');
     await _deleteQuietly(pending);
@@ -790,14 +808,14 @@ class BackupRestoreService {
       rethrow;
     }
     if (await file.exists()) await file.delete();
-    final saved = await pending.rename(file.path);
+    return pending.rename(file.path);
+  }
 
-    final old = await _copies(prefix);
-    for (final extra in old.skip(keep)) {
+  /// Keeps only the newest [keep] copies.
+  Future<void> _deleteOldCopies(String prefix, {required int keep}) async {
+    for (final extra in (await _copies(prefix)).skip(keep)) {
       await _deleteQuietly(extra);
     }
-
-    return saved;
   }
 
   /// The copies made before earlier restores, newest first.
@@ -865,7 +883,9 @@ class BackupRestoreService {
     }
     if ((await currentCounts()).isEmpty) return null;
     await _waitForPendingSaves();
-    return _writeCopy(prefix: weeklyPrefix, keep: keepWeeklyBackups);
+    final saved = await _writeCopy(weeklyPrefix);
+    await _deleteOldCopies(weeklyPrefix, keep: keepWeeklyBackups);
+    return saved;
   }
 
   /// When a safety or weekly copy was written (from its name), local
