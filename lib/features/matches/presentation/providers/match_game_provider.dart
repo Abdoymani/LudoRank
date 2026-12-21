@@ -117,8 +117,24 @@ class MatchGameProvider extends ChangeNotifier {
 
   bool get isBoardAnimating => _boardAnimating;
 
-  /// True while an animation must finish before the next tap or roll.
-  bool get isInputLocked => _diceRoll != null || _boardAnimating;
+  /// True while an animation must finish before the next tap or roll, and
+  /// once the players chose to leave.
+  bool get isInputLocked => _diceRoll != null || _boardAnimating || _leaving;
+
+  bool _leaving = false;
+
+  /// The players chose to pause or cancel, and the last save (or the
+  /// cancel) is running: nothing more is played or retried, so nothing is
+  /// written after they left. See [setLeaving].
+  bool get isLeaving => _leaving;
+
+  /// The page sets it when leaving starts, and clears it if the match goes
+  /// on (the cancel failed, or the match had just finished).
+  void setLeaving(bool value) {
+    if (_leaving == value) return;
+    _leaving = value;
+    notifyListeners();
+  }
 
   /// Called by the board when a move (and a captured token going home)
   /// starts and when it has finished.
@@ -889,8 +905,8 @@ class MatchGameProvider extends ChangeNotifier {
   /// Saves the play time counted since the last roll or move, which is
   /// otherwise saved only with the next one: called when the match is
   /// paused and when the app goes to the background (it may be closed
-  /// there). Only for a time limit, and not while another save runs or
-  /// after one failed. Never throws: a failure is shown like any failed
+  /// there). Only for a time limit, and not while a roll or move is being
+  /// saved (it holds the same time) or after a save failed. Never throws: a failure is shown like any failed
   /// save.
   Future<void> saveProgress() async {
     final currentSession = _session;
@@ -925,7 +941,10 @@ class MatchGameProvider extends ChangeNotifier {
   Future<void> retrySnapshotSave() async {
     final currentSession = _session;
 
-    if (currentSession == null || _isSavingSnapshot || !_snapshotSaveFailed) {
+    if (currentSession == null ||
+        _leaving ||
+        _isSavingSnapshot ||
+        !_snapshotSaveFailed) {
       return;
     }
 
@@ -1124,7 +1143,10 @@ class MatchGameProvider extends ChangeNotifier {
   /// If the move finishes the complete Ludo game,
   /// the provider automatically persists the Match.
   Future<void> executeMove(MoveOption move) async {
-    if (isSnapshotSaveBlocked || isLoading || isGameFinished) {
+    // A token can land (its animation ends) after the players chose to
+    // leave. The move is not played: the board saved before it is what
+    // they come back to, and an automatic move is offered again.
+    if (_leaving || isSnapshotSaveBlocked || isLoading || isGameFinished) {
       return;
     }
 
@@ -1388,7 +1410,11 @@ class MatchGameProvider extends ChangeNotifier {
     _error = null;
 
     try {
-      final updatedPlayers = await service.completeMatch(currentSession);
+      // Tracked like every save, so leaving, a WAL checkpoint and an export
+      // wait for the result.
+      final updatedPlayers = await _trackSave(
+        () => service.completeMatch(currentSession),
+      );
 
       _completedPlayers
         ..clear()
@@ -1456,6 +1482,7 @@ class MatchGameProvider extends ChangeNotifier {
     _error = null;
 
     _isLoading = false;
+    _leaving = false;
     _pendingAutoMove = null;
     _isAutoMoveExecuting = false;
 
@@ -1550,9 +1577,9 @@ class MatchGameProvider extends ChangeNotifier {
   /// Starts [save] once the save before it (if still running) ended, so
   /// saves land in the order they were asked for, and [_pendingSave]
   /// (what leaving waits for) ends only after all of them.
-  Future<void> _trackSave(Future<void> Function() save) {
+  Future<T> _trackSave<T>(Future<T> Function() save) {
     final previous = _pendingSave;
-    final Future<void> next;
+    final Future<T> next;
     if (previous == null || _savesRunning == 0) {
       next = save();
     } else {

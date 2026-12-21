@@ -103,15 +103,24 @@ class MatchDao extends DatabaseAccessor<AppDatabase> with _$MatchDaoMixin {
 
   /// حفظ JSON الخاص بحالة اللعبة دون تعديل بيانات المباراة الأخرى.
   ///
+  /// Only while the match is open (pending or playing): a save that arrives
+  /// late never puts a board back on a cancelled or finished match.
+  ///
   /// يرجع عدد الصفوف التي تم تحديثها:
-  /// 1 إذا كانت المباراة موجودة، و0 إذا لم تكن موجودة.
+  /// 1 إذا كانت المباراة مفتوحة، و0 إذا لم تكن موجودة أو انتهت أو اتلغت.
   Future<int> saveGameStateJson({
     required String matchId,
     required String gameStateJson,
   }) {
-    return (update(matches)..where((tbl) => tbl.id.equals(matchId))).write(
-      MatchesCompanion(gameStateJson: Value(gameStateJson)),
-    );
+    return (update(matches)..where(
+          (tbl) =>
+              tbl.id.equals(matchId) &
+              tbl.status.isIn([
+                MatchStatus.pending.dbValue,
+                MatchStatus.playing.dbValue,
+              ]),
+        ))
+        .write(MatchesCompanion(gameStateJson: Value(gameStateJson)));
   }
 
   /// قراءة JSON الخاص بحالة اللعبة.

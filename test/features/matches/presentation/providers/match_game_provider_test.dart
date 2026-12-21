@@ -1203,6 +1203,9 @@ class FakeMatchGameService extends MatchGameService {
 
   List<MatchPlayer>? completeMatchResult;
 
+  /// Holds [completeMatch] until it completes.
+  Completer<void>? completeCompleter;
+
   int startMatchCallCount = 0;
 
   int completeMatchCallCount = 0;
@@ -1248,6 +1251,7 @@ class FakeMatchGameService extends MatchGameService {
   @override
   Future<List<MatchPlayer>> completeMatch(MatchGameSession session) async {
     completeMatchCallCount++;
+    await completeCompleter?.future;
 
     final result = completeMatchResult;
 

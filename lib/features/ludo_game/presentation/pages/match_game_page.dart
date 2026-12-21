@@ -80,7 +80,7 @@ class _MatchGamePageState extends State<MatchGamePage> {
         // The app may be closed in the background: keep the play time.
         // Not while leaving: [_leave] saves it itself, and a cancelled
         // match must get no snapshot written after the cancel.
-        if (!_leaving) unawaited(provider.saveProgress());
+        if (!provider.isLeaving) unawaited(provider.saveProgress());
       },
       onShow: () {
         _appVisible = true;
@@ -117,8 +117,6 @@ class _MatchGamePageState extends State<MatchGamePage> {
     await provider.executeMove(move);
   }
 
-  bool _leaving = false;
-
   // Whether the match runs is decided here only, from these three facts,
   // so no way of closing a sheet or dialog can leave it stopped (or
   // running behind a sheet when the app comes back).
@@ -126,7 +124,14 @@ class _MatchGamePageState extends State<MatchGamePage> {
   int _covers = 0;
 
   void _updateRunning() {
-    provider.setClockRunning(_appVisible && _covers == 0 && !_leaving);
+    provider.setClockRunning(
+      _appVisible && _covers == 0 && !provider.isLeaving,
+    );
+  }
+
+  void _setLeaving(bool leaving) {
+    provider.setLeaving(leaving);
+    _updateRunning();
   }
 
   /// A sheet or dialog of this page opens ([covered] true) or closes.
@@ -152,7 +157,9 @@ class _MatchGamePageState extends State<MatchGamePage> {
   /// playing, pause (the match is saved after every roll and move and can be
   /// resumed from the tournament's match list), or cancel the match.
   Future<void> _handleBack() async {
-    if (_leaving) return;
+    if (provider.isLeaving) return;
+    // The match just finished and its result is being saved: it shows next.
+    if (provider.isGameFinished && provider.isLoading) return;
 
     if (_canPopFreely) {
       if (mounted) Navigator.pop(context, true);
@@ -291,14 +298,26 @@ class _MatchGamePageState extends State<MatchGamePage> {
   }
 
   Future<void> _leave({required bool cancel}) async {
-    setState(() => _leaving = true);
+    // From here nothing more is played: a roll or a move during the waits
+    // below would be written after the player left.
+    _setLeaving(true);
     try {
-      // Let the last roll/move finish saving so nothing is written after
-      // the player left (or after the match was cancelled).
+      // Let the last roll, move or result finish saving.
       await provider.waitForPendingSave();
-      // Keeps the play time counted since the last roll or move.
-      if (!cancel) await provider.saveProgress();
-      if (cancel) await sl<CancelMatch>()(widget.matchId);
+      if (!mounted) return;
+      // The last move landed behind the sheet and ended the match: there is
+      // nothing to pause or cancel, the result is on screen.
+      if (provider.isGameFinished) {
+        _setLeaving(false);
+        if (cancel) _showMessage('المباراة خلصت قبل ما تتلغي.');
+        return;
+      }
+      if (cancel) {
+        await sl<CancelMatch>()(widget.matchId);
+      } else {
+        // Keeps the play time counted since the last roll or move.
+        await provider.saveProgress();
+      }
       if (!mounted) return;
       // Never claim a save that did not happen: the match goes on later
       // from the last board that was saved.
@@ -332,28 +351,30 @@ class _MatchGamePageState extends State<MatchGamePage> {
         );
     } catch (e) {
       if (!mounted) return;
-      setState(() => _leaving = false);
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              cancel
-                  ? userMessage(e, cancelMatchFailedMessage)
-                  : userMessage(e, 'حصلت مشكلة في إيقاف المباراة، جرّب تاني.'),
-              textDirection: textDirectionOf(
-                cancel
-                    ? userMessage(e, cancelMatchFailedMessage)
-                    : userMessage(
-                        e,
-                        'حصلت مشكلة في إيقاف المباراة، جرّب تاني.',
-                      ),
-              ),
-              textAlign: TextAlign.left,
-            ),
-          ),
-        );
+      _setLeaving(false);
+      _showMessage(
+        userMessage(
+          e,
+          cancel
+              ? cancelMatchFailedMessage
+              : 'حصلت مشكلة في إيقاف المباراة، جرّب تاني.',
+        ),
+      );
     }
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            message,
+            textDirection: textDirectionOf(message),
+            textAlign: TextAlign.left,
+          ),
+        ),
+      );
   }
 
   @override
@@ -377,14 +398,8 @@ class _MatchGamePageState extends State<MatchGamePage> {
                 toolbarHeight: 48,
                 centerTitle: true,
                 title: const _MatchTitle(),
-                leading: _BackButton(leaving: _leaving, onBack: _handleBack),
-                // Nothing opens over the match once it is being left.
-                actions: <Widget>[
-                  IgnorePointer(
-                    ignoring: _leaving,
-                    child: _AppBarAction(onSheetOpen: _setCovered),
-                  ),
-                ],
+                leading: _BackButton(onBack: _handleBack),
+                actions: <Widget>[_AppBarAction(onSheetOpen: _setCovered)],
                 bottom: const PreferredSize(
                   preferredSize: Size.fromHeight(1),
                   child: Divider(
@@ -447,16 +462,17 @@ class _MatchPopGuard extends StatelessWidget {
 }
 
 class _BackButton extends StatelessWidget {
-  final bool leaving;
   final VoidCallback onBack;
 
-  const _BackButton({required this.leaving, required this.onBack});
+  const _BackButton({required this.onBack});
 
   @override
   Widget build(BuildContext context) {
-    final loading = context.select<MatchGameProvider, bool>((p) => p.isLoading);
+    final blocked = context.select<MatchGameProvider, bool>(
+      (p) => p.isLoading || p.isLeaving,
+    );
     return IconButton(
-      onPressed: loading || leaving ? null : onBack,
+      onPressed: blocked ? null : onBack,
       tooltip: 'رجوع',
       icon: const Icon(Icons.arrow_back_rounded),
     );
@@ -621,9 +637,9 @@ class _AppBarAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (needsRetry, loading) = context
-        .select<MatchGameProvider, (bool, bool)>(
-          (p) => (p.isGameFinished && !p.isFinished, p.isLoading),
+    final (needsRetry, loading, leaving) = context
+        .select<MatchGameProvider, (bool, bool, bool)>(
+          (p) => (p.isGameFinished && !p.isFinished, p.isLoading, p.isLeaving),
         );
     if (!needsRetry) {
       return Row(
@@ -632,7 +648,11 @@ class _AppBarAction extends StatelessWidget {
           const SoundToggleButton(),
           // Same look sheet as every other page. The match waits while it
           // is open, like with the leave sheet.
-          ThemeModeButton(onSheetOpen: onSheetOpen),
+          // Nothing opens over the match once it is being left.
+          IgnorePointer(
+            ignoring: leaving,
+            child: ThemeModeButton(onSheetOpen: onSheetOpen),
+          ),
         ],
       );
     }
@@ -1088,7 +1108,7 @@ class _BoardSlot extends StatelessWidget {
             : p.pendingAutoMove,
         destinations: p.selectedMoveDestinations,
         selectableRolls: p.selectableRolls,
-        diceRolling: p.isDiceRolling,
+        inputLocked: p.isDiceRolling || p.isLeaving,
       ),
     );
 
@@ -1108,7 +1128,7 @@ class _BoardSlot extends StatelessWidget {
       selectableRolls: board.selectableRolls,
       onAvailableRollTap: provider.handleAvailableRollTap,
       sounds: provider.sounds,
-      inputLocked: board.diceRolling,
+      inputLocked: board.inputLocked,
       onAnimatingChanged: provider.setBoardAnimating,
     );
   }
@@ -1126,7 +1146,7 @@ typedef _BoardData = ({
   MoveOption? pending,
   Map<Position, List<MoveOption>> destinations,
   AvailableRolls selectableRolls,
-  bool diceRolling,
+  bool inputLocked,
 });
 
 class _ErrorBanner extends StatelessWidget {

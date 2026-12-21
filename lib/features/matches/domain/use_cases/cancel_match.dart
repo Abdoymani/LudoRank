@@ -28,7 +28,14 @@ class CancelMatch {
     return status == MatchStatus.pending || status == MatchStatus.playing;
   }
 
-  Future<Match> call(String matchId) async {
+  Future<Match> call(String matchId) {
+    // The status is read in the same transaction that changes it, so a
+    // result being saved at the same moment is either seen here (the cancel
+    // is refused) or refused by [MatchGameService], never half of each.
+    return transactionRunner.run(() => _cancel(matchId));
+  }
+
+  Future<Match> _cancel(String matchId) async {
     final match = await matchRepository.getById(matchId);
 
     if (match == null) {
@@ -48,10 +55,8 @@ class CancelMatch {
       updatedAt: DateTime.now(),
     );
 
-    await transactionRunner.run(() async {
-      await matchRepository.update(cancelled);
-      await gameStateRepository.clearGameState(matchId);
-    });
+    await matchRepository.update(cancelled);
+    await gameStateRepository.clearGameState(matchId);
 
     return cancelled;
   }

@@ -15,6 +15,7 @@ import 'package:ludo_rank/features/match_players/domain/entities/match_player.da
 import 'package:ludo_rank/features/matches/data/repositories/match_game_state_repository_impl.dart';
 import 'package:ludo_rank/features/matches/data/repositories/match_record_repository_impl.dart';
 import 'package:ludo_rank/features/matches/data/repositories/match_repository_impl.dart';
+import 'package:ludo_rank/features/matches/domain/use_cases/cancel_match.dart';
 import 'package:ludo_rank/features/matches/domain/use_cases/create_match.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
@@ -273,6 +274,57 @@ void main() {
       'm1',
     )).map((p) => p.points).toList()..sort();
     expect(points, [1, 2, 3]);
+  });
+
+  // The two transactions can start in either order, at any point of each
+  // other: one wins, and the match is never half of each.
+  for (var delay = 0; delay <= 12; delay++) {
+    test('a cancel $delay steps after a result starts saving: exactly one '
+        'of them happens', () async {
+      matches.crash = false;
+      final session = await finishedSession();
+      final cancelMatch = CancelMatch(
+        matchRepository: matches,
+        gameStateRepository: gameStates,
+        transactionRunner: DriftTransactionRunner(database),
+      );
+
+      Future<bool> worked(Future<Object?> work) =>
+          work.then((_) => true, onError: (_) => false);
+      final completing = worked(service.completeMatch(session));
+      for (var i = 0; i < delay; i++) {
+        await Future<void>.value();
+      }
+      final cancelling = worked(cancelMatch('m1'));
+      final completed = await completing;
+      final cancelled = await cancelling;
+
+      expect(completed, isNot(cancelled));
+      expect(
+        (await matches.getById('m1'))!.status,
+        completed ? MatchStatus.finished : MatchStatus.cancelled,
+      );
+      final rows = await matchPlayers.getMatchPlayers('m1');
+      expect(rows.every((row) => (row.points > 0) == completed), isTrue);
+      expect(await database.matchDao.getGameStateJson('m1'), isNull);
+    });
+  }
+
+  test('a board saved late never lands on a cancelled match', () async {
+    final session = await service.startMatch(
+      matchId: 'm1',
+      playerNames: names,
+      random: Random(7),
+    );
+    await CancelMatch(
+      matchRepository: matches,
+      gameStateRepository: gameStates,
+      transactionRunner: DriftTransactionRunner(database),
+    )('m1');
+
+    await expectLater(service.saveSnapshot(session: session), throwsStateError);
+    expect(await database.matchDao.getGameStateJson('m1'), isNull);
+    expect((await matches.getById('m1'))!.status, MatchStatus.cancelled);
   });
 
   test('completion stores the match log and the counts per player', () async {

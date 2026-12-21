@@ -11,6 +11,7 @@ import 'package:ludo_rank/features/ludo_game/domain/entities/ludo_player.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/ludo_game_state.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/match_record.dart';
 import 'package:ludo_rank/features/ludo_game/presentation/pages/match_game_page.dart';
+import 'package:ludo_rank/features/ludo_game/presentation/widgets/ludo_game_result_overlay.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
 import 'package:ludo_rank/shared/widgets/theme_mode_button.dart';
 
@@ -32,10 +33,35 @@ void main() {
     ludoPlayer('b', 2, LudoPlayerColor.red, onLoop: {0: 5}),
   ];
 
+  /// A player one square from home, with the home lane open.
+  LudoPlayer oneFromHome(String id) {
+    final player = ludoPlayer(id, 1, LudoPlayerColor.green, onLoop: {0: 5});
+    return player.copyWith(
+      captureCount: 1,
+      tokens: [
+        player.tokens.first.copyWith(
+          positionInPath: 55,
+          position: pathFor(
+            LudoPlayerColor.green,
+          ).positionAt(step: 55, useHomeLane: true),
+        ),
+        ...player.tokens.skip(1),
+      ],
+    );
+  }
+
   List<LudoPlayer> computerFirst() => [
     ludoPlayer('bot-1', 1, LudoPlayerColor.green, onLoop: {0: 5}),
     ludoPlayer('a', 2, LudoPlayerColor.red, onLoop: {0: 5}),
   ];
+
+  /// Pumps frame by frame for [time], so animations really run.
+  Future<void> run(WidgetTester tester, Duration time) async {
+    const frame = Duration(milliseconds: 50);
+    for (var t = Duration.zero; t < time; t += frame) {
+      await tester.pump(frame);
+    }
+  }
 
   /// Opens the match screen on a pushed route (so leaving it really pops,
   /// and the leave message shows on the screen under it).
@@ -46,6 +72,9 @@ void main() {
     List<int> dice = const [3, 2, 4, 1, 3, 2, 4, 1],
     Duration autoMoveDelay = Duration.zero,
     Duration diceAnimationDuration = Duration.zero,
+    // Real animation speed: a move walks 210ms a square. (With "remove
+    // animations" on, Flutter runs animations 20x faster.)
+    bool animations = false,
   }) async {
     final harness = MatchScreenHarness(
       autoMoveDelay: autoMoveDelay,
@@ -64,7 +93,7 @@ void main() {
     tester.view.devicePixelRatio = 2.75;
     addTearDown(tester.view.reset);
     tester.platformDispatcher.accessibilityFeaturesTestValue =
-        const FakeAccessibilityFeatures(disableAnimations: true);
+        FakeAccessibilityFeatures(disableAnimations: !animations);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await tester.pumpWidget(
       MultiProvider(
@@ -95,8 +124,11 @@ void main() {
         ),
       ),
     );
+    harness.service.completeMatchResult =
+        harness.service.resumeSession!.matchPlayers;
     await tester.tap(find.text('open'));
-    await tester.pumpAndSettle();
+    // Not pumpAndSettle: the glow around a token that can move never ends.
+    await run(tester, const Duration(milliseconds: 500));
     expect(find.byType(MatchGamePage), findsOneWidget);
     return harness;
   }
@@ -624,5 +656,236 @@ void main() {
       expect(find.textContaining('وقت اللعب الأخير ما اتحفظش'), findsWidgets);
       expect(h.engine.state.withdrawnPlayerIds, isEmpty);
     });
+  });
+
+  // Review 2026-12-21: once the players chose to leave, nothing more is
+  // played or saved, whatever was already on its way.
+  group('while leaving', () {
+    const second = Duration(seconds: 1);
+    const tick = Duration(milliseconds: 400);
+
+    /// Opens the leave sheet and chooses to pause.
+    Future<void> pause(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('رجوع'));
+      await run(tester, tick);
+      await tester.tap(find.text(pauseLabel));
+      await tester.pump();
+    }
+
+    /// Opens the leave sheet and confirms cancelling the match.
+    Future<void> cancel(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('رجوع'));
+      await run(tester, tick);
+      await tester.tap(find.text(cancelLabel));
+      await run(tester, tick);
+      await tester.tap(find.text('إلغاء المباراة').last);
+      await tester.pump();
+    }
+
+    testWidgets('a roll is refused, and the pause saves what it says', (
+      tester,
+    ) async {
+      final h = await open(tester, limit: const MatchLimit(minutes: 15));
+      await run(tester, const Duration(seconds: 5));
+      final gate = Completer<void>();
+      h.gameStates.saveCompleter = gate;
+      await pause(tester);
+      await run(tester, tick);
+
+      // The play time is still being saved: tap the die, again and again.
+      final before = h.engine.state;
+      for (var i = 0; i < 5; i++) {
+        await tester.tap(h.rollButton, warnIfMissed: false);
+        await tester.pump();
+      }
+      expect(h.engine.state.turnState, before.turnState);
+      expect(h.provider!.canRollDice, isFalse);
+
+      gate.complete();
+      await run(tester, second);
+      expect(find.byType(MatchGamePage), findsNothing);
+      expect(find.textContaining('المباراة اتحفظت'), findsOneWidget);
+      expect(h.gameStates.snapshots['match-1'], h.engine.state);
+    });
+
+    testWidgets('a tap on a square of the chosen token is refused', (
+      tester,
+    ) async {
+      final h = await open(
+        tester,
+        players: [
+          ludoPlayer('a', 1, LudoPlayerColor.green, onLoop: {0: 5, 1: 20}),
+          ludoPlayer('b', 2, LudoPlayerColor.red, onLoop: {0: 5}),
+        ],
+        dice: const [6, 3],
+        limit: const MatchLimit(minutes: 15),
+      );
+      for (var i = 0; i < 2; i++) {
+        await h.roll(tester);
+        await run(tester, tick);
+      }
+      // 6 or 3: the token is chosen, its two squares are shown.
+      await h.tapToken(tester, 'a-token-1');
+      expect(h.provider!.selectedMoveDestinations, hasLength(2));
+      final gate = Completer<void>();
+      h.gameStates.saveCompleter = gate;
+      await pause(tester);
+      await run(tester, tick);
+
+      await tester.tapAt(
+        h.cellCenter(tester, h.provider!.selectedMoveDestinations.keys.first),
+      );
+      await run(tester, second);
+      expect(h.engine.state.players.first.tokens[1].positionInPath, 20);
+
+      gate.complete();
+      await run(tester, second);
+      expect(find.byType(MatchGamePage), findsNothing);
+      expect(h.gameStates.snapshots['match-1'], h.engine.state);
+    });
+
+    testWidgets('a move still walking is not played after the cancel', (
+      tester,
+    ) async {
+      final h = await open(tester, dice: const [5], animations: true);
+      await h.roll(tester); // One legal move: 5 squares, 1050ms.
+      final saves = h.gameStates.saveCallCount;
+      await cancel(tester);
+      await run(tester, const Duration(seconds: 2));
+
+      expect(find.text('المباراة اتلغت.'), findsOneWidget);
+      expect(h.gameStates.saveCallCount, saves);
+      expect(h.gameStates.snapshots['match-1'], isNull);
+      expect(h.engine.state.players.first.tokens.first.positionInPath, 5);
+    });
+
+    testWidgets('a cancel that fails plays the walking move once', (
+      tester,
+    ) async {
+      final h = await open(tester, dice: const [5, 1], animations: true);
+      final gate = Completer<void>();
+      await h.roll(tester); // One legal move: 5 squares, 1050ms.
+      h.matchRepository.updateCompleter = gate;
+      h.matchRepository.throwOnUpdate = true;
+      await cancel(tester);
+      // The token lands while the cancel is running: not played yet.
+      await run(tester, const Duration(seconds: 2));
+      expect(h.engine.state.players.first.tokens.first.positionInPath, 5);
+
+      gate.complete();
+      await run(tester, const Duration(seconds: 3));
+      expect(find.byType(MatchGamePage), findsOneWidget);
+      expect(h.engine.state.players.first.tokens.first.positionInPath, 10);
+      expect(h.engine.state.currentPlayer.playerId, 'b');
+      expect(h.provider!.canRollDice, isTrue);
+      expect(h.gameStates.snapshots['match-1'], h.engine.state);
+    });
+
+    testWidgets('a retry of a failed save cannot write after the cancel', (
+      tester,
+    ) async {
+      final h = await open(tester);
+      h.gameStates.throwExceptionOnSave = true;
+      await h.roll(tester);
+      await run(tester, tick);
+      h.gameStates.throwExceptionOnSave = false;
+      final saves = h.gameStates.saveCallCount;
+      final gate = Completer<void>();
+      h.matchRepository.updateCompleter = gate;
+      await cancel(tester);
+      await run(tester, tick);
+      await tester.tap(retryButton, warnIfMissed: false);
+      await run(tester, tick);
+      expect(h.gameStates.saveCallCount, saves);
+
+      gate.complete();
+      await run(tester, second);
+      expect(find.byType(MatchGamePage), findsNothing);
+      expect(h.gameStates.snapshots['match-1'], isNull);
+    });
+
+    for (final how in ['pause', 'cancel']) {
+      testWidgets('a winning move that lands behind the sheet shows the '
+          'result instead of leaving ($how)', (tester) async {
+        final h = await open(
+          tester,
+          players: [oneFromHome('a'), people().last],
+          dice: const [1],
+          animations: true,
+        );
+        await h.roll(tester);
+        await tester.tap(find.byTooltip('رجوع'));
+        await run(tester, second);
+        expect(h.provider!.isGameFinished, isTrue);
+        if (how == 'pause') {
+          await tester.tap(find.text(pauseLabel));
+        } else {
+          await tester.tap(find.text(cancelLabel));
+          await run(tester, tick);
+          await tester.tap(find.text('إلغاء المباراة').last);
+        }
+        await run(tester, second);
+
+        expect(find.byType(MatchGamePage), findsOneWidget);
+        expect(find.byType(LudoGameResultOverlay), findsOneWidget);
+        expect(find.textContaining('تقدر تكملها'), findsNothing);
+        expect(find.text('المباراة اتلغت.'), findsNothing);
+      });
+    }
+
+    testWidgets('android back while the result is being saved waits for '
+        'it', (tester) async {
+      final h = await open(
+        tester,
+        players: [oneFromHome('a'), people().last],
+        dice: const [1],
+      );
+      final gate = Completer<void>();
+      h.service.completeCompleter = gate;
+      await h.roll(tester);
+      await run(tester, second);
+      expect(h.provider!.isGameFinished, isTrue);
+      expect(h.provider!.isLoading, isTrue);
+      await tester.binding.handlePopRoute();
+      await run(tester, tick);
+      expect(find.byType(MatchGamePage), findsOneWidget);
+
+      gate.complete();
+      await run(tester, second);
+      expect(find.byType(LudoGameResultOverlay), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await run(tester, second);
+      expect(find.byType(MatchGamePage), findsNothing);
+    });
+  });
+
+  // Decision 08, 2026-12-21: a move already walking when a sheet opens is
+  // finished behind it; nothing new starts until the match is back.
+  testWidgets('a computer move already walking finishes once behind the '
+      'leave sheet, and nothing new starts', (tester) async {
+    final h = await open(
+      tester,
+      players: computerFirst(),
+      dice: const [3, 2],
+      animations: true,
+    );
+    // 750ms to think, then it rolls and the only move starts walking.
+    while (!h.provider!.isBoardAnimating) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    final saves = h.gameStates.saveCallCount;
+    await tester.tap(find.byTooltip('رجوع'));
+    await run(tester, const Duration(seconds: 6));
+    expect(find.text('كمّل اللعب'), findsOneWidget);
+    expect(h.engine.state.players.first.tokens.first.positionInPath, 8);
+    expect(h.engine.state.currentPlayer.playerId, 'a');
+    expect(h.engine.state.turnState.isRolling, isTrue);
+    expect(h.gameStates.saveCallCount, saves + 1);
+    expect(h.gameStates.snapshots['match-1'], h.engine.state);
+
+    await tester.tap(find.text('كمّل اللعب'));
+    await run(tester, const Duration(seconds: 1));
+    expect(h.gameStates.saveCallCount, saves + 1);
+    expect(h.provider!.canRollDice, isTrue);
   });
 }

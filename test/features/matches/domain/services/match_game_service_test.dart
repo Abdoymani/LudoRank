@@ -796,6 +796,10 @@ void main() {
 class FakeMatchRepository implements MatchRepository {
   final Map<String, Match> _matches = {};
 
+  /// Holds every [update] until it completes.
+  Completer<void>? updateCompleter;
+  bool throwOnUpdate = false;
+
   @override
   Future<Map<String, CancelledMatchRoster>> deletedPlayers(
     String tournamentId,
@@ -829,6 +833,8 @@ class FakeMatchRepository implements MatchRepository {
 
   @override
   Future<void> update(Match match) async {
+    await updateCompleter?.future;
+    if (throwOnUpdate) throw StateError('Match update failed');
     _matches[match.id] = match;
   }
 }

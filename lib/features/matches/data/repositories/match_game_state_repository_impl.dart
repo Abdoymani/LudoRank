@@ -22,7 +22,8 @@ class MatchGameStateRepositoryImpl implements MatchGameStateRepository {
 
     if (updatedRows == 0) {
       throw StateError(
-        'لا يمكن حفظ حالة اللعبة: المباراة غير موجودة ($matchId).',
+        'لا يمكن حفظ حالة اللعبة: المباراة غير موجودة أو مش مفتوحة '
+        '($matchId).',
       );
     }
   }
