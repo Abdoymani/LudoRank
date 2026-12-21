@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Tests tool/ci/release_version.sh with sample pubspecs, tags and changelogs
-# (no git, network or Flutter needed).
+# (no git, network or Flutter needed), and the release step of ci.yml with a
+# fake `gh`.
 #
 # Usage: tool/ci/release_version_test.sh
 set -euo pipefail
@@ -84,7 +85,7 @@ printf 'refs/tags/v1.0.1\nrefs/tags/v1.0.0\n' >"$tmp/tags-101"
 printf 'refs/tags/v1.1.0\n' >"$tmp/tags-110"
 : >"$tmp/tags-none"
 printf 'v1.1.0\nv1.0.1\nv1.0.0\n1\n' >"$tmp/releases"
-printf 'v1.0.10\nv1.0.0\n' >"$tmp/releases-without-101"
+printf 'v1.0.0\n' >"$tmp/releases-without-101"
 printf '# Changelog\n\n## 2026-12-20: x\n\n- y\n' >"$tmp/no-section.md"
 
 run() {
@@ -122,6 +123,7 @@ expect "plan: no section fails" fail "$(run "$tmp/pubspec.yaml" "$tmp/no-section
 
 expect "plan: tag without a release fails" fail "$(run "$tmp/pubspec.yaml" "$tmp/changelog.md" plan "$tmp/tags-101" "$tmp/releases-without-101")"
 expect "plan: that error names the tag" yes "$(grep -q "tag v1.0.1 exists" "$tmp/err" && echo yes || echo no)"
+expect "plan: a higher tag without a release fails" fail "$(run "$tmp/pubspec.yaml" "$tmp/changelog.md" plan "$tmp/tags-110" "$tmp/releases-without-101")"
 expect "plan: a bump needs no release yet" pass "$(run "$tmp/pubspec.yaml" "$tmp/changelog.md" plan "$tmp/tags-100" "$tmp/releases-without-101")"
 expect "plan: needs a releases file" fail "$(run "$tmp/pubspec.yaml" "$tmp/changelog.md" plan "$tmp/tags-100")"
 

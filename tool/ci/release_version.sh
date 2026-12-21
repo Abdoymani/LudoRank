@@ -14,8 +14,8 @@
 #       a changelog section.
 #   tool/ci/release_version.sh plan <tags-file> <releases-file>
 #       Release job. Prints release=true|false, version=, tag=,
-#       previous_tag= (lines for $GITHUB_OUTPUT). Fails if this version has a
-#       tag but no published release (<releases-file>: the tag name of every
+#       previous_tag= (lines for $GITHUB_OUTPUT). Fails if the highest tag
+#       has no published release (<releases-file>: the tag name of every
 #       published release, one per line).
 #   tool/ci/release_version.sh notes <version>
 #       Prints the changelog section of that version.
@@ -126,8 +126,9 @@ cmd_plan() {
   latest=$(latest_tag <"$tags_file")
 
   # Made by hand, or left by a release that failed half way. Never "already
-  # released": that would skip this version for good, with a green run.
-  if [ "v$version" = "$latest" ] && ! grep -qxF "$latest" "$releases_file"; then
+  # released": that would skip this version (and any lower one) for good,
+  # with a green run.
+  if [ -n "$latest" ] && ! grep -qxF "$latest" "$releases_file"; then
     echo "::error::tag $latest exists but has no published release. Delete the tag, then re-run all the jobs of this run" >&2
     return 1
   fi

@@ -71,7 +71,8 @@ jobs:
       - name: Test the release APK check
         run: tool/ci/check_release_apk_test.sh
 
-      # The release script, with sample pubspecs, tags and changelogs.
+      # The release script with sample pubspecs, tags and changelogs, and the
+      # release job's plan step below with a fake `gh`.
       - name: Test the release version script
         run: tool/ci/release_version_test.sh
 
