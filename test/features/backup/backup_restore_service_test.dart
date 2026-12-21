@@ -119,6 +119,14 @@ void main() {
   late BackupRestoreService service;
   late DataExport export;
 
+  BackupRestoreService serviceFor(AppDatabase db) => BackupRestoreService(
+    database: db,
+    waitForPendingSaves: () async {},
+    stagingDirectory: () async => Directory('${dir.path}/staging'),
+    safetyDirectory: () async => Directory('${dir.path}/safety'),
+    now: () => _now,
+  );
+
   setUp(() async {
     dir = await Directory.systemTemp.createTemp('ludorank_restore_');
 
@@ -144,13 +152,7 @@ void main() {
     );
     await _addPlayer(live, 'other', 'Mona');
 
-    service = BackupRestoreService(
-      database: live,
-      waitForPendingSaves: () async {},
-      stagingDirectory: () async => Directory('${dir.path}/staging'),
-      safetyDirectory: () async => Directory('${dir.path}/safety'),
-      now: () => _now,
-    );
+    service = serviceFor(live);
   });
 
   tearDown(() async {
@@ -448,6 +450,82 @@ void main() {
     // The app can still use its database (the backup was detached).
     await _addPlayer(live, 'new', 'Sara');
     expect(await live.select(live.players).get(), hasLength(2));
+  });
+
+  test('restores that fail keep every older safety copy, and the data after '
+      'the database is opened again', () async {
+    // Three undo copies, each with other data.
+    for (final name in ['one', 'two', 'three']) {
+      await _addPlayer(live, name, name);
+      await service.apply(await service.inspect(export.databaseFile));
+    }
+    Future<List<String>> copies() async => [
+      for (final file in await service.safetyBackups()) file.path,
+    ];
+    final kept = await copies();
+    expect(kept, hasLength(BackupRestoreService.keepSafetyBackups));
+    final before = await _dump(live);
+
+    // The last table refuses its rows, after the others were replaced.
+    await live.customStatement(
+      'CREATE TRIGGER fail BEFORE INSERT ON match_player_stats '
+      "BEGIN SELECT RAISE(ABORT, 'fail'); END",
+    );
+    await source.customStatement(
+      "INSERT INTO match_player_stats (match_id, player_id) VALUES ('m1', 'p1')",
+    );
+    final withStats = File('${dir.path}/with-stats.db');
+    await source.customStatement('VACUUM INTO ?', [withStats.path]);
+    final preview = await service.inspect(withStats);
+    for (var i = 0; i < 3; i++) {
+      await expectLater(service.apply(preview), throwsA(isA<RestoreFailure>()));
+    }
+    expect(await copies(), kept);
+
+    await live.customStatement('DROP TRIGGER fail');
+    await live.close();
+    live = AppDatabase.forTesting(
+      NativeDatabase(
+        File('${dir.path}/live.db'),
+        setup: AppDatabase.setUpConnection,
+      ),
+    );
+    expect(await _dump(live), before);
+    expect(await live.customSelect('PRAGMA foreign_key_check').get(), isEmpty);
+
+    // The same restore works once the cause is gone.
+    final retry = serviceFor(live);
+    await retry.apply(await retry.inspect(withStats));
+    expect(await _dump(live), await _dump(source));
+  });
+
+  test('a JSON export with a list missing or cut short is refused', () async {
+    final before = await _dump(live);
+    final text = await export.jsonFile.readAsString();
+    for (final key in ['tournamentPlayers', 'matches', 'matchPlayers']) {
+      for (final (how, change) in <(String, void Function(Map))>[
+        ('missing', (data) => data.remove(key)),
+        ('null', (data) => data[key] = null),
+        ('cut short', (data) => (data[key] as List).removeLast()),
+      ]) {
+        final data = jsonDecode(text) as Map<String, dynamic>;
+        change(data);
+        final file = File('${dir.path}/incomplete.json')
+          ..writeAsStringSync(jsonEncode(data));
+        await expectLater(
+          service.inspect(file),
+          throwsA(
+            isA<RestoreFailure>().having(
+              (e) => e.reason,
+              'reason',
+              RestoreFailureReason.damaged,
+            ),
+          ),
+          reason: '$key $how',
+        );
+      }
+    }
+    expect(await _dump(live), before);
   });
 
   test('only the newest safety copies are kept', () async {
