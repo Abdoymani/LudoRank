@@ -20,8 +20,9 @@ concurrency:
   group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# The GITHUB_TOKEN can only read the code. No job writes anything back to the
-# repo (artifacts don't need a token permission).
+# The GITHUB_TOKEN can only read the code. Only the `release` job (below)
+# gets more: it may create the release tag and the GitHub Release. No job
+# pushes code (artifacts don't need a token permission).
 permissions:
   contents: read
 
@@ -62,6 +63,24 @@ jobs:
       # only after a release build.
       - name: Test the release APK check
         run: tool/ci/check_release_apk_test.sh
+
+      # The release script, with sample pubspecs, tags and changelogs.
+      - name: Test the release version script
+        run: tool/ci/release_version_test.sh
+
+      # A pull request that raises `version:` in pubspec.yaml releases that
+      # version when it is merged (see the release job). It must not lower
+      # the version, and the changelog must already have the release's
+      # section (its notes). Not a release? Leave the version alone.
+      - name: Check the version and changelog
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v" --jq '.[].ref' > "$RUNNER_TEMP/tags"
+          gh api "repos/$GITHUB_REPOSITORY/contents/pubspec.yaml?ref=$BASE_REF" -H 'Accept: application/vnd.github.raw' > "$RUNNER_TEMP/base-pubspec.yaml"
+          tool/ci/release_version.sh check "$RUNNER_TEMP/tags" "$RUNNER_TEMP/base-pubspec.yaml"
 
   # Looks up every package in pubspec.lock in the OSV database
   # (https://osv.dev) and fails if one has a known vulnerability. A plain scan:
@@ -243,3 +262,79 @@ jobs:
           path: build/symbols/
           if-no-files-found: error
           retention-days: 90
+
+  # Makes the GitHub Release when the version in pubspec.yaml is higher than
+  # the last vX.Y.Z tag: tag vX.Y.Z on this commit, the three signed APKs
+  # (renamed ludorank-vX.Y.Z-<cpu>.apk), their SHA-256 sums, the symbols
+  # (to read crash reports from that version after the 90-day artifact is
+  # gone) and notes from the version's section in docs/09_Changelog.md plus
+  # the pull requests merged since the last release. Any other main build:
+  # nothing. How to release: docs/11_Team_Workflow.md.
+  # Only main in iso-abdo/LudoRank (the release-signed APKs), and the only
+  # job with write access (contents: write, to create the tag and release).
+  release:
+    name: GitHub Release
+    needs: build-android
+    if: github.repository == 'iso-abdo/LudoRank' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      contents: write
+    # One release job at a time, so two quick merges can't both try to
+    # create the same tag. Never cancelled.
+    concurrency:
+      group: github-release
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Is this a new version?
+        id: plan
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v" --jq '.[].ref' > "$RUNNER_TEMP/tags"
+          tool/ci/release_version.sh plan "$RUNNER_TEMP/tags" | tee -a "$GITHUB_OUTPUT"
+
+      - if: steps.plan.outputs.release == 'true'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: ludorank-release-apk
+          path: dist/apk
+
+      - if: steps.plan.outputs.release == 'true'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: ludorank-release-symbols
+          path: dist/symbols
+
+      - name: Create the release
+        if: steps.plan.outputs.release == 'true'
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+          TAG: ${{ steps.plan.outputs.tag }}
+          PREVIOUS_TAG: ${{ steps.plan.outputs.previous_tag }}
+          BUILD: ${{ github.run_number }}
+        run: |
+          mkdir -p dist/release
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            cp "dist/apk/app-$abi-release.apk" "dist/release/ludorank-$TAG-$abi.apk"
+          done
+          (cd dist/symbols && zip -qr "../release/ludorank-$TAG-symbols.zip" .)
+          (cd dist/release && sha256sum ludorank-*.apk ludorank-*.zip > SHA256SUMS.txt)
+          {
+            tool/ci/release_version.sh notes "$VERSION"
+            echo
+            echo '---'
+            echo
+            echo "**التحميل:** \`ludorank-$TAG-arm64-v8a.apk\` لأغلب الموبايلات (\`armeabi-v7a\` للموبايلات القديمة جدًا). بيتسطب فوق أي نسخة قبله من هنا."
+            echo
+            echo "Build $BUILD. الـ symbols لقراية أي crash من النسخة دي: \`flutter symbolize -i <trace> -d app.android-arm64.symbols\`."
+          } > "$RUNNER_TEMP/notes.md"
+          args=(--repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "LudoRank $TAG (build $BUILD)" --notes-file "$RUNNER_TEMP/notes.md" --generate-notes)
+          if [ -n "$PREVIOUS_TAG" ]; then args+=(--notes-start-tag "$PREVIOUS_TAG"); fi
+          gh release create "$TAG" "${args[@]}" dist/release/*
+          echo "Released [$TAG]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG)" >> "$GITHUB_STEP_SUMMARY"
