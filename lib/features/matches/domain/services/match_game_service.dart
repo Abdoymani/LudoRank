@@ -90,6 +90,22 @@ class MatchGameService {
     required String matchId,
     required Map<String, String> playerNames,
     Random? random,
+  }) {
+    // One transaction, like the result and [CancelMatch]: a match cancelled
+    // while it loads is never put back to Playing.
+    return transactionRunner.run(
+      () => _startMatch(
+        matchId: matchId,
+        playerNames: playerNames,
+        random: random,
+      ),
+    );
+  }
+
+  Future<MatchGameSession> _startMatch({
+    required String matchId,
+    required Map<String, String> playerNames,
+    Random? random,
   }) async {
     final match = await matchRepository.getById(matchId);
 

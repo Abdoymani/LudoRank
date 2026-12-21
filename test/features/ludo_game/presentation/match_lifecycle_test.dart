@@ -781,6 +781,43 @@ void main() {
       expect(h.gameStates.snapshots['match-1'], h.engine.state);
     });
 
+    testWidgets('a cancel that fails also plays a move picked by hand', (
+      tester,
+    ) async {
+      final h = await open(
+        tester,
+        players: [
+          ludoPlayer('a', 1, LudoPlayerColor.green, onLoop: {0: 5, 1: 20}),
+          ludoPlayer('b', 2, LudoPlayerColor.red, onLoop: {0: 5}),
+        ],
+        dice: const [6, 3],
+        animations: true,
+      );
+      for (var i = 0; i < 2; i++) {
+        await h.roll(tester);
+        await run(tester, tick);
+      }
+      await h.tapToken(tester, 'a-token-1');
+      final sixAway = h.provider!.selectedMoveDestinations.entries.firstWhere(
+        (entry) => h.provider!.rollValueForMove(entry.value.first) == 6,
+      );
+      await tester.tapAt(h.cellCenter(tester, sixAway.key));
+      await tester.pump();
+      expect(h.provider!.isBoardAnimating, isTrue);
+      final gate = Completer<void>();
+      h.matchRepository.updateCompleter = gate;
+      h.matchRepository.throwOnUpdate = true;
+      await cancel(tester);
+      await run(tester, const Duration(seconds: 2));
+      expect(h.engine.state.players.first.tokens[1].positionInPath, 20);
+
+      gate.complete();
+      // 6 squares; the 3 is then left to play.
+      await run(tester, const Duration(milliseconds: 1600));
+      expect(h.engine.state.players.first.tokens[1].positionInPath, 26);
+      expect(h.provider!.availableRolls.rolls.single.value, 3);
+    });
+
     testWidgets('a retry of a failed save cannot write after the cancel', (
       tester,
     ) async {

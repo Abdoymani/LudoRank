@@ -310,6 +310,27 @@ void main() {
     });
   }
 
+  for (var delay = 0; delay <= 12; delay++) {
+    test('a cancel $delay steps after a match starts loading never leaves '
+        'it playing', () async {
+      final starting = service
+          .startMatch(matchId: 'm1', playerNames: names, random: Random(7))
+          .then((_) => true, onError: (_) => false);
+      for (var i = 0; i < delay; i++) {
+        await Future<void>.value();
+      }
+      await CancelMatch(
+        matchRepository: matches,
+        gameStateRepository: gameStates,
+        transactionRunner: DriftTransactionRunner(database),
+      )('m1');
+      await starting;
+
+      expect((await matches.getById('m1'))!.status, MatchStatus.cancelled);
+      expect(await database.matchDao.getGameStateJson('m1'), isNull);
+    });
+  }
+
   test('a board saved late never lands on a cancelled match', () async {
     final session = await service.startMatch(
       matchId: 'm1',

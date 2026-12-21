@@ -906,8 +906,8 @@ class MatchGameProvider extends ChangeNotifier {
   /// otherwise saved only with the next one: called when the match is
   /// paused and when the app goes to the background (it may be closed
   /// there). Only for a time limit, and not while a roll or move is being
-  /// saved (it holds the same time) or after a save failed. Never throws: a failure is shown like any failed
-  /// save.
+  /// saved (it holds the same time) or after a save failed. Never throws:
+  /// a failure is shown like any failed save.
   Future<void> saveProgress() async {
     final currentSession = _session;
     if (_disposed ||
@@ -1145,8 +1145,13 @@ class MatchGameProvider extends ChangeNotifier {
   Future<void> executeMove(MoveOption move) async {
     // A token can land (its animation ends) after the players chose to
     // leave. The move is not played: the board saved before it is what
-    // they come back to, and an automatic move is offered again.
-    if (_leaving || isSnapshotSaveBlocked || isLoading || isGameFinished) {
+    // they come back to. It is kept, held like an offered move, and played
+    // if the match goes on (the cancel failed).
+    if (_leaving) {
+      _pendingAutoMove ??= move;
+      return;
+    }
+    if (isSnapshotSaveBlocked || isLoading || isGameFinished) {
       return;
     }
 
