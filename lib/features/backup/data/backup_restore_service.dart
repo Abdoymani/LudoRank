@@ -457,9 +457,6 @@ class BackupRestoreService {
     } on TypeError catch (e) {
       // A missing or wrongly typed field.
       throw RestoreFailure(RestoreFailureReason.damaged, e);
-    } on FormatException catch (e) {
-      // An unreadable date, or an action of another shape.
-      throw RestoreFailure(RestoreFailureReason.damaged, e);
     } finally {
       await db.close();
     }

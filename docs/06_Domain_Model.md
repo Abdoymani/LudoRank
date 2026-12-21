@@ -13,13 +13,13 @@
 | الجدول | أهم الأعمدة |
 | --- | --- |
 | `players` | `id`، `name`، `normalized_name` (للتكرار)، `is_active` (false = مؤرشف)، `nickname`/`avatar`/`notes` (مش مستخدمين في الشاشات) |
-| `tournaments` | `id`، `name`، `status`، `game_modes` (مفصولة بفاصلة)، `notes`، `team_mode` و`rules_json` (لسه فاضيين، للمرحلتين 7 و6) |
-| `tournament_teams` | الأزواج الثابتة في بطولة الفرق: `tournament_id`، `name` (فاضي لحد المرحلة 7) |
+| `tournaments` | `id`، `name`، `status`، `game_modes` (مفصولة بفاصلة)، `notes`، `team_mode` و`rules_json` (لسه مش مستخدمين: لبطولات الفرق وقواعد البطولة) |
+| `tournament_teams` | الأزواج الثابتة في بطولة الفرق: `tournament_id`، `name` (فاضي لحد بطولات الفرق) |
 | `tournament_players` | `tournament_id` + `player_id` (فريد)، `team_id` |
-| `matches` | `tournament_id`، `match_number` (1، 2... في البطولة)، `status`، `players_count`، `game_mode`، `limit_rounds`/`limit_minutes`، `starting_seat`، `is_final`، `seat_colors` (ألوان المقاعد، فاضي = العادي)، `game_state_json` (اللقطة وقت اللعب)، `summary_json` (سجل المباراة بعد ما تخلص، ومن 2026-12-09 فيه قواعد المباراة `rules`)، `initial_state_json` + `engine_version` (بداية المباراة المتسجلة، للإعادة في 4ب) |
+| `matches` | `tournament_id`، `match_number` (1، 2... في البطولة)، `status`، `players_count`، `game_mode`، `limit_rounds`/`limit_minutes`، `starting_seat`، `is_final`، `seat_colors` (ألوان المقاعد، فاضي = العادي)، `game_state_json` (اللقطة وقت اللعب)، `summary_json` (سجل المباراة بعد ما تخلص، ومن 2026-12-09 فيه قواعد المباراة `rules`)، `initial_state_json` + `engine_version` (بداية المباراة المتسجلة، لإعادة المباريات) |
 | `match_players` | `match_id`، `player_id`، `seat`، `rank`، `points`، `finished`، `withdrawn`، `team_id` (فريد: مقعد واحد ولاعب واحد لكل مباراة) |
 | `match_player_stats` | لكل لاعب في مباراة منتهية: أكل، اتاكل، ستات، رميات، قطع وصلت |
-| `match_actions` | كل اللي حصل في المباراة بالترتيب (`seq`): `kind` (`roll`، `move`، `withdraw`، `limit_end`)، `seat`، `dice`، `move`، `automatic`، `play_seconds` (فاضي لحد 4ب) |
+| `match_actions` | كل اللي حصل في المباراة بالترتيب (`seq`): `kind` (`roll`، `move`، `withdraw`، `limit_end`)، `seat`، `dice`، `move`، `automatic`، `play_seconds` (فاضي لحد تسجيل المباريات) |
 
 القيم المتخزنة للحالات من `MatchStatus.x.dbValue` و`TournamentStatus.x.dbValue` (`core/database/status_values.dart`). الكمبيوتر صفوف حقيقية في `players` بـ id بيبدأ بـ `bot-`.
 

@@ -7,6 +7,7 @@ import 'package:drift/native.dart';
 import 'package:drift_dev/api/migrations_native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ludo_rank/core/database/database.dart';
+import 'package:ludo_rank/features/match_players/data/repositories/match_player_repository_impl.dart';
 import 'package:ludo_rank/features/tournaments/data/repositories/tournament_repository_impl.dart';
 import 'package:ludo_rank/features/tournaments/data/services/tournament_management_service_impl.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
@@ -179,6 +180,11 @@ Future<void> _seedNewData(AppDatabase db) async {
           );
     }
     await db
+        .into(db.matchPlayerStats)
+        .insert(
+          MatchPlayerStatsCompanion.insert(matchId: '$t-m', playerId: 'p1'),
+        );
+    await db
         .into(db.matchActions)
         .insert(
           MatchActionsCompanion.insert(
@@ -278,8 +284,7 @@ void main() {
     });
     tearDown(() => db.close());
 
-    test('starting, renaming or finishing a tournament keeps its team mode '
-        'and rules', () async {
+    test('saving a tournament keeps its team mode and rules', () async {
       final repository = TournamentRepositoryImpl(db.tournamentDao);
       final loaded = (await repository.getTournamentById('t1'))!;
       await repository.updateTournament(loaded.copyWith(name: 'New name'));
@@ -288,6 +293,19 @@ void main() {
       expect(row!.name, 'New name');
       expect(row.teamMode, isTrue);
       expect(row.rulesJson, isNotNull);
+    });
+
+    test('saving a match player keeps their team', () async {
+      // Drift documents that replace() resets columns the companion leaves
+      // out; today it does so only when they have a default. This fails if
+      // an update changes that.
+      final repository = MatchPlayerRepositoryImpl(db.matchPlayerDao);
+      final player = (await repository.getMatchPlayer('t1-m-p1'))!;
+      await repository.updateMatchPlayer(player.copyWith(points: 2));
+
+      final row = await db.matchPlayerDao.getMatchPlayer('t1-m-p1');
+      expect(row!.points, 2);
+      expect(row.teamId, 't1-team');
     });
 
     test('deleting a tournament takes its teams and actions', () async {

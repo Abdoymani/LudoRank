@@ -4,9 +4,9 @@ part of 'backup_restore_service.dart';
 
 /// The limits for a JSON export being restored, all in one place.
 ///
-/// Far above what a club ever plays (a few hundred matches a year), so a
-/// real export never comes close; they only stop a file that would fill
-/// the phone's memory. The .db path has [BackupRestoreService.maxFileBytes]
+/// The row limits are far above what a club ever plays (a few hundred
+/// matches a year), so a real export never comes close; they only stop a
+/// file that would fill the phone's memory. The .db path has [BackupRestoreService.maxFileBytes]
 /// (and [BackupRestoreService.maxAppCopyBytes] for the app's own copies)
 /// instead (SQLite reads it page by page).
 ///
@@ -15,8 +15,9 @@ part of 'backup_restore_service.dart';
 abstract final class JsonImportLimits {
   /// The biggest JSON file accepted (the whole file is read into memory,
   /// then decoded into maps several times its size). An action takes 30 to
-  /// 60 bytes in the export ([MatchActionsJson]), so a long match of 1,000
-  /// actions is about 45 KB: this holds about 700 of those.
+  /// 90 bytes in the export ([MatchActionsJson]), so a long match of 1,000
+  /// actions is about 65 KB: this holds about 500 of those. Settle it
+  /// before matches are recorded (nothing writes actions yet).
   static const int maxBytes = 32 * 1024 * 1024;
 
   /// The most items in each list of the export, by its key.

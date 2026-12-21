@@ -158,6 +158,7 @@ class DataExportService {
           'matches': matches.length,
           'matchPlayers': matchPlayers.length,
           'matchPlayerStats': matchPlayerStats.length,
+          // Actions, though the list below has one item per match.
           'matchActions': matchActions.length,
         },
         'players': players,

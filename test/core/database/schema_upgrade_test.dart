@@ -1,5 +1,6 @@
-// Upgrades of real-shaped schema 6-13 databases to the current schema. Schemas 6 and 7 still have tournaments.rounds and no tournaments.notes: the 7 -> 8
-// rebuild must not try to copy the new column.
+// Upgrades of real-shaped schema 6-13 databases to the current schema.
+// Schemas 6 and 7 still have tournaments.rounds and no tournaments.notes:
+// the 7 -> 8 rebuild must not try to copy the new column.
 import 'dart:io';
 
 import 'package:drift/native.dart';

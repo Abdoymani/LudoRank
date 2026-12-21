@@ -17,7 +17,7 @@ class MatchActions extends Table {
   /// roll
   /// move
   /// withdraw
-  /// limit_end
+  /// limit_end (a mark only: the engine ends the match by itself)
   TextColumn get kind => text()();
 
   /// The seat that acted, not the player id. Null for limit_end: nobody
@@ -33,8 +33,8 @@ class MatchActions extends Table {
   /// Done by the computer or by auto-move, not by the player's tap.
   BoolColumn get automatic => boolean().withDefault(const Constant(false))();
 
-  /// Seconds of play counted since the action before this one, for
-  /// matches with a time limit.
+  /// Seconds of play counted since the action before this one and before
+  /// this one happened, for matches with a time limit.
   IntColumn get playSeconds => integer().withDefault(const Constant(0))();
 
   @override
