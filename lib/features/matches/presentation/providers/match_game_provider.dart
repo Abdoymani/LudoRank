@@ -765,9 +765,10 @@ class MatchGameProvider extends ChangeNotifier {
     // A token can land (its animation ends) after the players chose to
     // leave. The move is not played: the board saved before it is what
     // they come back to. It is kept, held like an offered move, and played
-    // if the match goes on (the cancel failed).
-    if (_leaving) {
-      _controller.pendingMove ??= move;
+    // if the match goes on (the cancel failed). The same when the play
+    // time failed to save while the token was walking: the retry plays it.
+    if (_leaving || (hasSnapshotSaveError && !isGameFinished)) {
+      _controller.pendingMove = move;
       return;
     }
     if (isSnapshotSaveBlocked || isLoading || isGameFinished) {
@@ -950,8 +951,8 @@ class MatchGameProvider extends ChangeNotifier {
     } catch (e) {
       _error = userMessage(
         e,
-        'حصلت مشكلة في حفظ نتيجة المباراة. اخرج وادخل تاني من «كمّل» '
-        'والنتيجة هتتحفظ.',
+        'حصلت مشكلة في حفظ نتيجة المباراة. دوس «إعادة حفظ النتيجة» '
+        'قبل ما تخرج، عشان آخر حركة ما تضيعش.',
       );
     } finally {
       _setLoading(false);
