@@ -114,6 +114,22 @@ void main() {
     expect(game.playerNames, {mona: 'منى', ali: 'علي'});
   });
 
+  testWidgets('two resumes before the first has loaded open the match once', (
+    tester,
+  ) async {
+    await seed();
+    await app.pump(tester);
+    await tester.pumpAndSettle();
+    final resume = find.widgetWithText(FilledButton, 'كمّل');
+    final onPressed = tester.widget<FilledButton>(resume).onPressed!;
+    onPressed();
+    onPressed();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.byType(MatchGamePage, skipOffstage: false), findsOneWidget);
+  });
+
   testWidgets('no shortcut when no match is paused', (tester) async {
     await seed(withPausedMatch: false);
     await app.pump(tester);
