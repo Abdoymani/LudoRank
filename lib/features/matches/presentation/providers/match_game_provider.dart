@@ -49,7 +49,7 @@ class MatchGameProvider extends ChangeNotifier {
 
   /// Plays game sound effects. Null in tests (silent).
   final GameSoundPlayer? sounds;
-  final MatchSoundDirector _sounds;
+  final MatchSoundDirector _soundDirector;
 
   MatchGameSession? _session;
 
@@ -98,7 +98,7 @@ class MatchGameProvider extends ChangeNotifier {
     this.autoMoveDelay = Duration.zero,
     this.diceAnimationDuration = Duration.zero,
     this.checkpointer,
-  }) : _sounds = MatchSoundDirector(sounds) {
+  }) : _soundDirector = MatchSoundDirector(sounds) {
     checkpointer?.addPendingSaveWaiter(waitForPendingSave);
   }
 
@@ -281,7 +281,7 @@ class MatchGameProvider extends ChangeNotifier {
     checkpointer?.removePendingSaveWaiter(waitForPendingSave);
     _rollNoticeTimer?.cancel();
     _diceTimer?.cancel();
-    _sounds.dispose();
+    _soundDirector.dispose();
     super.dispose();
   }
 
@@ -786,7 +786,7 @@ class MatchGameProvider extends ChangeNotifier {
       // المحرك وحده مسؤول عن قواعد رمي النرد.
       final stateBeforeRoll = currentSession.engine.state;
       currentSession.engine.rollDice();
-      _sounds.rolled(stateBeforeRoll, currentSession.engine.state);
+      _soundDirector.rolled(stateBeforeRoll, currentSession.engine.state);
       _startDiceAnimation(stateBeforeRoll, currentSession);
 
       // The turn passed without a move and the length limit was reached:
@@ -896,6 +896,7 @@ class MatchGameProvider extends ChangeNotifier {
         _pendingAutoMove = currentSession.engine.automaticMove();
       }
     } catch (e) {
+      _unsaved ??= _Unsaved.board;
       _error = userMessage(e, 'لسه مقدرناش نحفظ. جرّب تاني.');
     } finally {
       _isSavingSnapshot = false;
@@ -1101,7 +1102,7 @@ class MatchGameProvider extends ChangeNotifier {
       // 1. تنفيذ الحركة من خلال المحرك فقط.
       final stateBeforeMove = currentSession.engine.state;
       currentSession.engine.executeMove(move);
-      _sounds.moved(stateBeforeMove, currentSession.engine.state, move);
+      _soundDirector.moved(stateBeforeMove, currentSession.engine.state, move);
 
       // 2. مسح اختيارات اللاعب والحركة المعلقة.
       _selectedTokenId = null;
@@ -1448,6 +1449,7 @@ class MatchGameProvider extends ChangeNotifier {
 
     try {
       await _trackSave(() => service.saveSnapshot(session: session));
+      _unsaved = null;
       _error = null;
     } catch (e) {
       _unsaved = _Unsaved.board;

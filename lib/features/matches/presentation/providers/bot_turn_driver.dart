@@ -8,8 +8,9 @@ import 'package:ludo_rank/features/matches/domain/services/match_game_session.da
 import 'package:ludo_rank/features/matches/presentation/providers/match_position.dart';
 
 /// Plays the computer players' turns: waits as if thinking, then rolls or
-/// picks a move. It never touches the engine; [onRoll] and [onMove] go
-/// through the same path as a person's roll and move.
+/// picks a move. It never touches the engine: [onRoll] rolls like a
+/// person, and [onMove] offers the move to the board like any automatic
+/// move.
 class BotTurnDriver {
   BotTurnDriver({
     required this.session,
@@ -32,7 +33,7 @@ class BotTurnDriver {
 
   /// How long the computer "thinks" before each roll and each move, so
   /// people can follow it.
-  Duration delay = const Duration(milliseconds: 750);
+  static const Duration delay = Duration(milliseconds: 750);
 
   Timer? _timer;
 
