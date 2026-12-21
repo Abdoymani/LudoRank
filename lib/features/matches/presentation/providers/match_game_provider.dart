@@ -7,10 +7,12 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
-import 'package:ludo_rank/core/audio/game_sound.dart';
 import 'package:ludo_rank/core/audio/sound_controller.dart';
 import 'package:ludo_rank/core/database/database_checkpointer.dart';
-import 'package:ludo_rank/features/matches/presentation/providers/game_sound_events.dart';
+import 'package:ludo_rank/features/matches/presentation/providers/bot_turn_driver.dart';
+import 'package:ludo_rank/features/matches/presentation/providers/match_length_clock.dart';
+import 'package:ludo_rank/features/matches/presentation/providers/match_position.dart';
+import 'package:ludo_rank/features/matches/presentation/providers/match_sound_director.dart';
 
 import 'package:ludo_rank/features/ludo_game/domain/entities/ludo_player.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/available_rolls.dart';
@@ -32,11 +34,22 @@ import '../../domain/services/match_game_session.dart';
 import 'package:ludo_rank/features/ludo_game/domain/entities/ludo_token.dart';
 import 'package:ludo_rank/features/ludo_game/domain/entities/position.dart';
 
+/// What the last failed save left unsaved.
+enum _Unsaved {
+  /// The board of the last roll, move or withdrawal.
+  board,
+
+  /// Only the play time of [MatchGameProvider.saveProgress]: the board of
+  /// the last roll or move is saved.
+  playTime,
+}
+
 class MatchGameProvider extends ChangeNotifier {
   final MatchGameService service;
 
   /// Plays game sound effects. Null in tests (silent).
   final GameSoundPlayer? sounds;
+  final MatchSoundDirector _sounds;
 
   MatchGameSession? _session;
 
@@ -56,7 +69,8 @@ class MatchGameProvider extends ChangeNotifier {
 
   String? _error;
   bool _isSavingSnapshot = false;
-  bool _snapshotSaveFailed = false;
+  // Null when the last save worked. Kept while it is being retried.
+  _Unsaved? _unsaved;
 
   /// Pause between showing a roll and auto-moving the only legal token,
   /// so players can see the die before the piece starts walking.
@@ -84,7 +98,7 @@ class MatchGameProvider extends ChangeNotifier {
     this.autoMoveDelay = Duration.zero,
     this.diceAnimationDuration = Duration.zero,
     this.checkpointer,
-  }) {
+  }) : _sounds = MatchSoundDirector(sounds) {
     checkpointer?.addPendingSaveWaiter(waitForPendingSave);
   }
 
@@ -94,7 +108,6 @@ class MatchGameProvider extends ChangeNotifier {
   // third six), which the engine otherwise skips in the same frame.
   RollNotice? _rollNotice;
   Timer? _rollNoticeTimer;
-  final List<Timer> _soundTimers = <Timer>[];
 
   // The save started by the last roll or move; leaving the page waits for it.
   Future<void>? _pendingSave;
@@ -170,21 +183,25 @@ class MatchGameProvider extends ChangeNotifier {
     // notifier.
     if (_disposed) return;
     super.notifyListeners();
-    _scheduleBot();
+    _botDriver.schedule();
   }
 
   // ============================================================
   // COMPUTER PLAYERS
   // ============================================================
 
-  /// The computer player's brain (tests can pass a weaker or faster one).
-  LudoBot bot = const LudoBot();
+  late final BotTurnDriver _botDriver = BotTurnDriver(
+    session: () => _session,
+    mayAct: () => _botMayAct,
+    onRoll: () => unawaited(rollDice(byBot: true)),
+    onMove: (move) {
+      _pendingAutoMove = move;
+      notifyListeners();
+    },
+  );
 
-  /// How long the computer "thinks" before each roll and each move, so
-  /// people can follow it.
-  Duration botDelay = const Duration(milliseconds: 750);
-
-  Timer? _botTimer;
+  /// See [BotTurnDriver.bot].
+  set bot(LudoBot value) => _botDriver.bot = value;
 
   /// It is a computer player's turn (it rolls and moves on its own).
   bool get isBotTurn {
@@ -192,39 +209,9 @@ class MatchGameProvider extends ChangeNotifier {
     return player != null && player.isBot && !isGameFinished;
   }
 
-  void _scheduleBot() {
-    if (_botTimer != null || !_botMayAct) return;
-    final session = _session;
-    final expected = session?.state;
-    _botTimer = Timer(botDelay, () {
-      _botTimer = null;
-      if (!_botMayAct ||
-          !identical(_session, session) ||
-          !_samePosition(session!.state, expected!)) {
-        _scheduleBot();
-        return;
-      }
-      if (turnState?.isRolling == true) {
-        unawaited(rollDice(byBot: true));
-      } else if (turnState?.isPlaying == true && availableMoves.isNotEmpty) {
-        MoveOption move;
-        try {
-          move = bot.chooseMove(session.state);
-        } catch (e) {
-          // Never leave the match stuck on the computer's turn: play the
-          // first legal move instead.
-          debugPrint('Bot move failed, playing the first legal move: $e');
-          move = availableMoves.first;
-        }
-        _pendingAutoMove = move;
-        notifyListeners();
-      }
-    });
-  }
-
   bool get _botMayAct =>
       !_disposed &&
-      _clockWanted &&
+      _running &&
       isBotTurn &&
       _session != null &&
       !isLoading &&
@@ -237,12 +224,18 @@ class MatchGameProvider extends ChangeNotifier {
   // LENGTH LIMIT CLOCK
   // ============================================================
 
-  Timer? _clock;
-  bool _clockWanted = false;
+  // A failed save blocks play until it is retried: that time is nobody's
+  // turn, so it does not count (decision 08, 2026-12-17).
+  late final MatchLengthClock _clock = MatchLengthClock(
+    session: () => _session,
+    isPaused: () => _unsaved != null,
+    onLastTurn: notifyListeners,
+  );
 
-  /// Seconds of play counted toward a time limit, for the limit chip
-  /// (updated every second without rebuilding the whole screen).
-  final ValueNotifier<int> playSeconds = ValueNotifier<int>(0);
+  bool _running = false;
+
+  /// Seconds of play counted toward a time limit, for the limit chip.
+  ValueListenable<int> get playSeconds => _clock.playSeconds;
 
   /// The match length limit, if any.
   MatchLimit get limit => _session?.state.limit ?? MatchLimit.none;
@@ -260,10 +253,11 @@ class MatchGameProvider extends ChangeNotifier {
   bool get endedByLimit => _session?.state.endedByLimit ?? false;
 
   /// The page calls this when it is shown or hidden (app in the
-  /// background, pause sheet open). Time counts only while it runs.
-  void setClockRunning(bool running) {
-    final changed = _clockWanted != running;
-    _clockWanted = running;
+  /// background, pause sheet open). Time counts, and the computer plays,
+  /// only while it runs.
+  void setRunning(bool running) {
+    final changed = _running != running;
+    _running = running;
     // The board holds an offered automatic move while the match does not
     // run, and plays it when it runs again.
     if (changed && _pendingAutoMove != null) notifyListeners();
@@ -271,60 +265,23 @@ class MatchGameProvider extends ChangeNotifier {
     // The computer waits while the match is hidden (leave sheet, app in
     // the background) and goes on when it is back.
     if (!running) {
-      _botTimer?.cancel();
-      _botTimer = null;
+      _botDriver.cancel();
     } else {
-      _scheduleBot();
+      _botDriver.schedule();
     }
   }
 
-  void _syncClock() {
-    final session = _session;
-    final shouldRun =
-        _clockWanted &&
-        !_disposed &&
-        session != null &&
-        session.state.limit.minutes != null &&
-        !session.isFinished;
-    if (shouldRun && _clock == null) {
-      _clock = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
-    } else if (!shouldRun && _clock != null) {
-      _clock!.cancel();
-      _clock = null;
-    }
-  }
-
-  void _tick() {
-    final session = _session;
-    if (session == null || session.isFinished) {
-      _syncClock();
-      return;
-    }
-    // A failed save blocks play until it is retried: that time is nobody's
-    // turn, so it does not count (decision 08, 2026-12-17).
-    if (_snapshotSaveFailed) return;
-    final wasReached = session.state.limitReached;
-    session.engine.addPlayTime(1);
-    playSeconds.value = session.state.record.playSeconds;
-    // The last turn starts: show it once.
-    if (!wasReached && session.state.limitReached) notifyListeners();
-  }
+  void _syncClock() => _clock.sync(running: _running && !_disposed);
 
   @override
   void dispose() {
-    _botTimer?.cancel();
-    _botTimer = null;
-    _clock?.cancel();
-    _clock = null;
-    playSeconds.dispose();
+    _botDriver.cancel();
+    _clock.dispose();
     _disposed = true;
     checkpointer?.removePendingSaveWaiter(waitForPendingSave);
     _rollNoticeTimer?.cancel();
     _diceTimer?.cancel();
-    for (final timer in _soundTimers) {
-      timer.cancel();
-    }
-    _soundTimers.clear();
+    _sounds.dispose();
     super.dispose();
   }
 
@@ -522,20 +479,16 @@ class MatchGameProvider extends ChangeNotifier {
   // ===========================================================
   bool get isSavingSnapshot => _isSavingSnapshot;
 
-  bool get hasSnapshotSaveError => _snapshotSaveFailed;
+  bool get hasSnapshotSaveError => _unsaved != null;
 
-  /// The match is on screen with nothing over it (see [setClockRunning]).
+  /// The match is on screen with nothing over it (see [setRunning]).
   /// The page holds an offered automatic move while it is not.
-  bool get isRunning => _clockWanted;
-
-  // The failed save was only the play time of [saveProgress]: the board of
-  // the last roll or move is saved.
-  bool _onlyPlayTimeUnsaved = false;
+  bool get isRunning => _running;
 
   /// True when the failed save held only the play time, not a new board.
-  bool get onlyPlayTimeUnsaved => _snapshotSaveFailed && _onlyPlayTimeUnsaved;
+  bool get onlyPlayTimeUnsaved => _unsaved == _Unsaved.playTime;
 
-  bool get isSnapshotSaveBlocked => _isSavingSnapshot || _snapshotSaveFailed;
+  bool get isSnapshotSaveBlocked => _isSavingSnapshot || _unsaved != null;
 
   // ============================================================
   // RESULT
@@ -696,7 +649,7 @@ class MatchGameProvider extends ChangeNotifier {
     _selectedTokenId = null;
     _selectedRollSequence = null;
     _isSavingSnapshot = false;
-    _snapshotSaveFailed = false;
+    _unsaved = null;
 
     _completedPlayers.clear();
 
@@ -710,7 +663,7 @@ class MatchGameProvider extends ChangeNotifier {
       _session = createdSession;
 
       _matchStatus = createdSession.match.status;
-      playSeconds.value = createdSession.state.record.playSeconds;
+      _clock.showSaved();
       _syncClock();
     } catch (e) {
       _error = userMessage(e, 'حصلت مشكلة في بدء المباراة، جرّب تاني.');
@@ -742,7 +695,7 @@ class MatchGameProvider extends ChangeNotifier {
     _isAutoMoveExecuting = false;
 
     _isSavingSnapshot = false;
-    _snapshotSaveFailed = false;
+    _unsaved = null;
 
     _completedPlayers.clear();
 
@@ -756,7 +709,7 @@ class MatchGameProvider extends ChangeNotifier {
 
       _session = restoredSession;
       _matchStatus = restoredSession.match.status;
-      playSeconds.value = restoredSession.state.record.playSeconds;
+      _clock.showSaved();
       _syncClock();
 
       // The match may have been left right after a roll with only one legal
@@ -833,9 +786,7 @@ class MatchGameProvider extends ChangeNotifier {
       // المحرك وحده مسؤول عن قواعد رمي النرد.
       final stateBeforeRoll = currentSession.engine.state;
       currentSession.engine.rollDice();
-      _playSounds(
-        GameSoundEvents.forRoll(stateBeforeRoll, currentSession.engine.state),
-      );
+      _sounds.rolled(stateBeforeRoll, currentSession.engine.state);
       _startDiceAnimation(stateBeforeRoll, currentSession);
 
       // The turn passed without a move and the length limit was reached:
@@ -860,39 +811,17 @@ class MatchGameProvider extends ChangeNotifier {
         _pendingAutoMove = autoMove;
       }
 
-      // قفل اللعب قبل بدء الحفظ.
-      _isSavingSnapshot = true;
-      _snapshotSaveFailed = false;
-
-      notifyListeners();
-
-      try {
-        await _trackSave(() => service.saveSnapshot(session: currentSession));
-
-        _isSavingSnapshot = false;
-        _snapshotSaveFailed = false;
-
-        notifyListeners();
-
-        if (autoMove != null && autoDelay > Duration.zero) {
-          await _offerAutoMoveAfterDelay(
-            currentSession,
-            stateAfterRoll,
-            autoMove,
-            autoDelay,
-          );
-        }
-      } catch (e) {
-        _isSavingSnapshot = false;
-        _snapshotSaveFailed = true;
-        _onlyPlayTimeUnsaved = false;
-
-        _error = userMessage(
-          e,
-          'حصلت مشكلة في حفظ الرمية. دوس "إعادة المحاولة".',
+      final saved = await _saveBoard(
+        currentSession,
+        'حصلت مشكلة في حفظ الرمية. دوس "إعادة المحاولة".',
+      );
+      if (saved && autoMove != null && autoDelay > Duration.zero) {
+        await _offerAutoMoveAfterDelay(
+          currentSession,
+          stateAfterRoll,
+          autoMove,
+          autoDelay,
         );
-
-        notifyListeners();
       }
     } catch (e) {
       _error = userMessage(e, 'حصلت مشكلة في الرمية، جرّب تاني.');
@@ -915,7 +844,7 @@ class MatchGameProvider extends ChangeNotifier {
         currentSession.isFinished ||
         currentSession.state.limit.minutes == null ||
         _isSavingSnapshot ||
-        _snapshotSaveFailed ||
+        _unsaved != null ||
         _matchStatus != MatchStatus.playing) {
       return;
     }
@@ -928,8 +857,7 @@ class MatchGameProvider extends ChangeNotifier {
       // A roll or move saved after this one holds the same play time and a
       // newer board: its result counts, not this older failure.
       if (_disposed || !identical(_pendingSave, save)) return;
-      _snapshotSaveFailed = true;
-      _onlyPlayTimeUnsaved = true;
+      _unsaved = _Unsaved.playTime;
       _error = userMessage(
         e,
         'وقت اللعب الأخير ما اتحفظش. دوس "إعادة المحاولة".',
@@ -944,7 +872,7 @@ class MatchGameProvider extends ChangeNotifier {
     if (currentSession == null ||
         _leaving ||
         _isSavingSnapshot ||
-        !_snapshotSaveFailed) {
+        _unsaved == null) {
       return;
     }
 
@@ -957,7 +885,7 @@ class MatchGameProvider extends ChangeNotifier {
       // an export wait for it.
       await _trackSave(() => service.saveSnapshot(session: currentSession));
 
-      _snapshotSaveFailed = false;
+      _unsaved = null;
       _error = null;
       // The roll or move whose save failed may have left a single legal
       // move: offer it again, as after a save that worked. The computer
@@ -968,7 +896,6 @@ class MatchGameProvider extends ChangeNotifier {
         _pendingAutoMove = currentSession.engine.automaticMove();
       }
     } catch (e) {
-      _snapshotSaveFailed = true;
       _error = userMessage(e, 'لسه مقدرناش نحفظ. جرّب تاني.');
     } finally {
       _isSavingSnapshot = false;
@@ -1174,14 +1101,7 @@ class MatchGameProvider extends ChangeNotifier {
       // 1. تنفيذ الحركة من خلال المحرك فقط.
       final stateBeforeMove = currentSession.engine.state;
       currentSession.engine.executeMove(move);
-      final moveSound = GameSoundEvents.forMove(
-        stateBeforeMove,
-        currentSession.engine.state,
-        move,
-      );
-      if (moveSound != null) sounds?.play(moveSound);
-      final haptic = GameSoundEvents.hapticFor(moveSound);
-      if (haptic != null) sounds?.haptic(haptic);
+      _sounds.moved(stateBeforeMove, currentSession.engine.state, move);
 
       // 2. مسح اختيارات اللاعب والحركة المعلقة.
       _selectedTokenId = null;
@@ -1211,32 +1131,11 @@ class MatchGameProvider extends ChangeNotifier {
         _pendingAutoMove = autoMove;
       }
 
-      // 4. قفل اللعب أثناء حفظ Snapshot.
-      _isSavingSnapshot = true;
-      _snapshotSaveFailed = false;
-
-      notifyListeners();
-
-      // 5. حفظ الحالة الجديدة بعد الحركة.
-      var saved = false;
-      try {
-        await _trackSave(() => service.saveSnapshot(session: currentSession));
-
-        _isSavingSnapshot = false;
-        _snapshotSaveFailed = false;
-        _error = null;
-        saved = true;
-      } catch (e) {
-        _isSavingSnapshot = false;
-        _snapshotSaveFailed = true;
-        _onlyPlayTimeUnsaved = false;
-        _error = userMessage(
-          e,
-          'حصلت مشكلة في حفظ الحركة. دوس "إعادة المحاولة".',
-        );
-      }
-
-      notifyListeners();
+      // 4. حفظ الحالة الجديدة بعد الحركة (اللعب مقفول أثناء الحفظ).
+      final saved = await _saveBoard(
+        currentSession,
+        'حصلت مشكلة في حفظ الحركة. دوس "إعادة المحاولة".',
+      );
 
       // Not awaited: the board waits for executeMove to finish its
       // animation bookkeeping before it can start the next move.
@@ -1314,25 +1213,10 @@ class MatchGameProvider extends ChangeNotifier {
         return true;
       }
 
-      _isSavingSnapshot = true;
-      _snapshotSaveFailed = false;
-      notifyListeners();
-
-      try {
-        await _trackSave(() => service.saveSnapshot(session: currentSession));
-        _isSavingSnapshot = false;
-        _snapshotSaveFailed = false;
-      } catch (e) {
-        _isSavingSnapshot = false;
-        _snapshotSaveFailed = true;
-        _onlyPlayTimeUnsaved = false;
-        _error = userMessage(
-          e,
-          'حصلت مشكلة في حفظ الانسحاب. دوس "إعادة المحاولة".',
-        );
-      }
-
-      notifyListeners();
+      await _saveBoard(
+        currentSession,
+        'حصلت مشكلة في حفظ الانسحاب. دوس "إعادة المحاولة".',
+      );
       return true;
     } catch (e) {
       _error = userMessage(e, 'اللاعب ده ما ينفعش ينسحب دلوقتي.');
@@ -1492,7 +1376,7 @@ class MatchGameProvider extends ChangeNotifier {
     _isAutoMoveExecuting = false;
 
     _isSavingSnapshot = false;
-    _snapshotSaveFailed = false;
+    _unsaved = null;
 
     _diceTimer?.cancel();
     _diceRoll = null;
@@ -1531,25 +1415,6 @@ class MatchGameProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _playSounds(List<GameSound> list) {
-    final player = sounds;
-    if (player == null) return;
-    // Follow-up sounds (six, cancelled) wait for the dice rattle to end.
-    for (var i = 0; i < list.length; i++) {
-      final sound = list[i];
-      if (i == 0) {
-        player.play(sound);
-      } else {
-        late final Timer timer;
-        timer = Timer(Duration(milliseconds: 420 * i), () {
-          _soundTimers.remove(timer);
-          if (!_disposed) player.play(sound);
-        });
-        _soundTimers.add(timer);
-      }
-    }
-  }
-
   /// Offers [move] as the automatic move after [autoMoveDelay], so the
   /// players see the dice/board first. Skipped if the page closed, the
   /// state changed, or the player already moved by hand.
@@ -1562,7 +1427,7 @@ class MatchGameProvider extends ChangeNotifier {
     await Future<void>.delayed(delay);
     if (!_disposed &&
         identical(_session, session) &&
-        _samePosition(session.engine.state, expectedState) &&
+        samePosition(session.engine.state, expectedState) &&
         _pendingAutoMove == null &&
         !isSnapshotSaveBlocked) {
       _pendingAutoMove = move;
@@ -1570,14 +1435,30 @@ class MatchGameProvider extends ChangeNotifier {
     }
   }
 
-  /// Same board and turn. The play clock of a time limit changes the
-  /// state every second, and that alone must not cancel the automatic move.
-  static bool _samePosition(LudoGameState a, LudoGameState b) =>
-      identical(a, b) ||
-      (a.turnState == b.turnState &&
-          listEquals(a.players, b.players) &&
-          a.currentPlayerIndex == b.currentPlayerIndex &&
-          a.isFinished == b.isFinished);
+  /// Saves the board after a roll, move or withdrawal, with play locked
+  /// meanwhile. True when it was saved; a failure shows [failedMessage]
+  /// and play stays locked until [retrySnapshotSave] works.
+  Future<bool> _saveBoard(
+    MatchGameSession session,
+    String failedMessage,
+  ) async {
+    _isSavingSnapshot = true;
+    _unsaved = null;
+    notifyListeners();
+
+    try {
+      await _trackSave(() => service.saveSnapshot(session: session));
+      _error = null;
+    } catch (e) {
+      _unsaved = _Unsaved.board;
+      _error = userMessage(e, failedMessage);
+    }
+
+    final saved = _unsaved == null;
+    _isSavingSnapshot = false;
+    notifyListeners();
+    return saved;
+  }
 
   /// Starts [save] once the save before it (if still running) ended, so
   /// saves land in the order they were asked for, and [_pendingSave]
