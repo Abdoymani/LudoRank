@@ -404,6 +404,34 @@ void main() {
       expect(await dumpAll(live), await dumpAll(source));
     });
 
+    test('an export that lost an action or a team is refused', () async {
+      final files = await exportWithNewData();
+      for (final change in <void Function(Map<String, dynamic>)>[
+        (data) =>
+            (((data['matchActions'] as List).first as Map)['actions'] as List)
+                .removeLast(),
+        (data) => data.remove('matchActions'),
+        (data) => data.remove('tournamentTeams'),
+      ]) {
+        final data =
+            jsonDecode(await files.jsonFile.readAsString())
+                as Map<String, dynamic>;
+        change(data);
+        final file = File('${dir.path}/incomplete.json')
+          ..writeAsStringSync(jsonEncode(data));
+        await expectLater(
+          service.inspect(file),
+          throwsA(
+            isA<RestoreFailure>().having(
+              (e) => e.reason,
+              'reason',
+              RestoreFailureReason.damaged,
+            ),
+          ),
+        );
+      }
+    });
+
     test('an action of another shape is refused as damaged', () async {
       final files = await exportWithNewData();
       for (final broken in [
@@ -414,7 +442,8 @@ void main() {
         final data =
             jsonDecode(await files.jsonFile.readAsString())
                 as Map<String, dynamic>;
-        ((data['matchActions'] as List).first as Map)['actions'] = [broken];
+        (((data['matchActions'] as List).first as Map)['actions'] as List)[0] =
+            broken;
         final file = File('${dir.path}/broken.json')
           ..writeAsStringSync(jsonEncode(data));
         await expectLater(

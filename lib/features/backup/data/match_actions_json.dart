@@ -31,6 +31,17 @@ abstract final class MatchActionsJson {
     return matches;
   }
 
+  /// How many actions [matches] hold together (what the export counts).
+  static int count(List<Object?> matches) {
+    var total = 0;
+    for (final match in matches) {
+      if (match case {'actions': final List<Object?> actions}) {
+        total += actions.length;
+      }
+    }
+    return total;
+  }
+
   /// The rows of one item. Throws [FormatException] or [TypeError] when
   /// it is not shaped as [encode] writes it.
   static Iterable<MatchActionData> decode(Map<String, dynamic> match) sync* {

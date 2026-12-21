@@ -335,7 +335,13 @@ class BackupRestoreService {
     if (counts is! Map<String, Object?>) return;
     for (final MapEntry(:key, value: expected) in counts.entries) {
       final list = data[key];
-      final actual = list is List ? list.length : 0;
+      final actual = switch (list) {
+        final List items when key == 'matchActions' => MatchActionsJson.count(
+          items,
+        ),
+        final List items => items.length,
+        _ => 0,
+      };
       if (expected is int && actual < expected) {
         throw RestoreFailure(
           RestoreFailureReason.damaged,
