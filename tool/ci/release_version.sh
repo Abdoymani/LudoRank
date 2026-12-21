@@ -12,9 +12,11 @@
 #       Pull requests. Fails if the version is not X.Y.Z, is lower than the
 #       base branch's or the highest tag's, or is about to be released without
 #       a changelog section.
-#   tool/ci/release_version.sh plan <tags-file>
+#   tool/ci/release_version.sh plan <tags-file> <releases-file>
 #       Release job. Prints release=true|false, version=, tag=,
-#       previous_tag= (lines for $GITHUB_OUTPUT).
+#       previous_tag= (lines for $GITHUB_OUTPUT). Fails if this version has a
+#       tag but no published release (<releases-file>: the tag name of every
+#       published release, one per line).
 #   tool/ci/release_version.sh notes <version>
 #       Prints the changelog section of that version.
 #
@@ -119,10 +121,16 @@ cmd_check() {
 }
 
 cmd_plan() {
-  local tags_file=$1 version latest
+  local tags_file=$1 releases_file=$2 version latest
   version=$(current_version)
   latest=$(latest_tag <"$tags_file")
 
+  # Made by hand, or left by a release that failed half way. Never "already
+  # released": that would skip this version for good, with a green run.
+  if [ "v$version" = "$latest" ] && ! grep -qxF "$latest" "$releases_file"; then
+    echo "::error::tag $latest exists but has no published release. Delete the tag, then re-run all the jobs of this run" >&2
+    return 1
+  fi
   if [ -n "$latest" ] && ! version_gt "$version" "${latest#v}"; then
     if [ "v$version" != "$latest" ]; then
       echo "::warning::version $version is lower than the last release $latest: no release" >&2
@@ -140,7 +148,7 @@ cmd_plan() {
 main() {
   case "${1:-}" in
     check) [ $# -ge 2 ] || { echo "usage: $0 check <tags-file> [<base-pubspec>]" >&2; return 2; }; cmd_check "$2" "${3:-}" ;;
-    plan) [ $# -eq 2 ] || { echo "usage: $0 plan <tags-file>" >&2; return 2; }; cmd_plan "$2" ;;
+    plan) [ $# -eq 3 ] || { echo "usage: $0 plan <tags-file> <releases-file>" >&2; return 2; }; cmd_plan "$2" "$3" ;;
     notes) [ $# -eq 2 ] || { echo "usage: $0 notes <version>" >&2; return 2; }; changelog_section "$2" ;;
     *) echo "usage: $0 check|plan|notes ..." >&2; return 2 ;;
   esac

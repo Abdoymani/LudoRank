@@ -83,6 +83,8 @@ printf 'refs/tags/1\nrefs/tags/v1.0.0\n' >"$tmp/tags-100"
 printf 'refs/tags/v1.0.1\nrefs/tags/v1.0.0\n' >"$tmp/tags-101"
 printf 'refs/tags/v1.1.0\n' >"$tmp/tags-110"
 : >"$tmp/tags-none"
+printf 'v1.1.0\nv1.0.1\nv1.0.0\n1\n' >"$tmp/releases"
+printf 'v1.0.10\nv1.0.0\n' >"$tmp/releases-without-101"
 printf '# Changelog\n\n## 2026-12-20: x\n\n- y\n' >"$tmp/no-section.md"
 
 run() {
@@ -107,16 +109,78 @@ printf 'name: ludo\nversion: 1.0\n' >"$tmp/bad.yaml"
 expect "check: bad version" fail "$(run "$tmp/bad.yaml" "$tmp/changelog.md" check "$tmp/tags-none")"
 expect "check: needs a tags file" fail "$(run "$tmp/pubspec.yaml" "$tmp/changelog.md" check)"
 
-expect "plan: bump" pass "$(run "$tmp/pubspec.yaml" "$tmp/changelog.md" plan "$tmp/tags-100")"
+expect "plan: bump" pass "$(run "$tmp/pubspec.yaml" "$tmp/changelog.md" plan "$tmp/tags-100" "$tmp/releases")"
 expect "plan: bump output" "$(printf 'release=true\nversion=1.0.1\ntag=v1.0.1\nprevious_tag=v1.0.0')" "$(cat "$tmp/out")"
-run "$tmp/pubspec.yaml" "$tmp/changelog.md" plan "$tmp/tags-101" >/dev/null
+run "$tmp/pubspec.yaml" "$tmp/changelog.md" plan "$tmp/tags-101" "$tmp/releases" >/dev/null
 expect "plan: already released" "$(printf 'release=false\nversion=1.0.1\ntag=v1.0.1\nprevious_tag=v1.0.1')" "$(cat "$tmp/out")"
-run "$tmp/pubspec.yaml" "$tmp/changelog.md" plan "$tmp/tags-110" >/dev/null
+run "$tmp/pubspec.yaml" "$tmp/changelog.md" plan "$tmp/tags-110" "$tmp/releases" >/dev/null
 expect "plan: lower than last release" "release=false" "$(head -n 1 "$tmp/out")"
 expect "plan: lower warns" yes "$(grep -q '::warning::' "$tmp/err" && echo yes || echo no)"
-run "$tmp/base.yaml" "$tmp/changelog.md" plan "$tmp/tags-none" >/dev/null
+run "$tmp/base.yaml" "$tmp/changelog.md" plan "$tmp/tags-none" "$tmp/releases" >/dev/null
 expect "plan: first release" "$(printf 'release=true\nversion=1.0.0\ntag=v1.0.0\nprevious_tag=')" "$(cat "$tmp/out")"
-expect "plan: no section fails" fail "$(run "$tmp/pubspec.yaml" "$tmp/no-section.md" plan "$tmp/tags-100")"
+expect "plan: no section fails" fail "$(run "$tmp/pubspec.yaml" "$tmp/no-section.md" plan "$tmp/tags-100" "$tmp/releases")"
+
+expect "plan: tag without a release fails" fail "$(run "$tmp/pubspec.yaml" "$tmp/changelog.md" plan "$tmp/tags-101" "$tmp/releases-without-101")"
+expect "plan: that error names the tag" yes "$(grep -q "tag v1.0.1 exists" "$tmp/err" && echo yes || echo no)"
+expect "plan: a bump needs no release yet" pass "$(run "$tmp/pubspec.yaml" "$tmp/changelog.md" plan "$tmp/tags-100" "$tmp/releases-without-101")"
+expect "plan: needs a releases file" fail "$(run "$tmp/pubspec.yaml" "$tmp/changelog.md" plan "$tmp/tags-100")"
+
+# --- The "Is this a new version?" step of ci.yml, run with the shell the
+# workflow gives it and a fake `gh`: a failure must turn the step red.
+# (GitHub's default shell is `bash -e`, without pipefail; `shell: bash` is
+# `bash --noprofile --norc -eo pipefail`.)
+root="$(cd "$(dirname "$script")/../.." && pwd)"
+workflow="$root/.github/workflows/ci.yml"
+awk '
+  /^      - / { in_step = 0; in_run = 0 }
+  /^        id: plan$/ { in_step = 1 }
+  in_run { sub(/^          /, ""); print }
+  in_step && /^        run: \|$/ { in_run = 1 }
+' "$workflow" >"$tmp/step.sh"
+expect "ci: the plan step was found" yes "$(grep -q 'release_version.sh plan' "$tmp/step.sh" && echo yes || echo no)"
+step_shell=(bash -e)
+if awk '/^[^ #]/ { top = $0 } top == "defaults:" && /^    shell: bash$/ { found = 1 } END { exit !found }' "$workflow"; then
+  step_shell=(bash --noprofile --norc -eo pipefail)
+fi
+
+mkdir -p "$tmp/bin" "$tmp/repo/docs" "$tmp/runner"
+ln -s "$root/tool" "$tmp/repo/tool"
+cat >"$tmp/bin/gh" <<'EOF'
+#!/usr/bin/env bash
+# Any `gh api .../<name> ...`: prints $FAKE_GH/tags or $FAKE_GH/releases.
+case "$*" in
+  *matching-refs/tags*) cat "$FAKE_GH/tags" ;;
+  *releases*) cat "$FAKE_GH/releases" ;;
+  *) exit 1 ;;
+esac
+EOF
+chmod +x "$tmp/bin/gh"
+
+# step <pubspec> <changelog> <tags> <releases>
+step() {
+  mkdir -p "$tmp/gh"
+  rm -f "$tmp/gh/"*
+  cp "$1" "$tmp/repo/pubspec.yaml"
+  cp "$2" "$tmp/repo/docs/09_Changelog.md"
+  if [ -n "$3" ]; then cp "$3" "$tmp/gh/tags"; fi
+  if [ -n "$4" ]; then cp "$4" "$tmp/gh/releases"; fi
+  : >"$tmp/github_output"
+  if (
+    cd "$tmp/repo"
+    PATH="$tmp/bin:$PATH" FAKE_GH="$tmp/gh" GITHUB_REPOSITORY=o/r \
+      RUNNER_TEMP="$tmp/runner" GITHUB_OUTPUT="$tmp/github_output" \
+      "${step_shell[@]}" "$tmp/step.sh"
+  ) >/dev/null 2>&1; then echo green; else echo red; fi
+}
+expect "ci: a new version is green" green "$(step "$tmp/pubspec.yaml" "$tmp/changelog.md" "$tmp/tags-100" "$tmp/releases")"
+expect "ci: and asks for a release" "release=true" "$(head -n 1 "$tmp/github_output")"
+expect "ci: nothing new is green" green "$(step "$tmp/pubspec.yaml" "$tmp/changelog.md" "$tmp/tags-101" "$tmp/releases")"
+expect "ci: and asks for no release" "release=false" "$(head -n 1 "$tmp/github_output")"
+expect "ci: no changelog section is red" red "$(step "$tmp/pubspec.yaml" "$tmp/no-section.md" "$tmp/tags-100" "$tmp/releases")"
+expect "ci: a bad pubspec is red" red "$(step "$tmp/bad.yaml" "$tmp/changelog.md" "$tmp/tags-100" "$tmp/releases")"
+expect "ci: tags that cannot be read are red" red "$(step "$tmp/pubspec.yaml" "$tmp/changelog.md" "" "$tmp/releases")"
+expect "ci: releases that cannot be read are red" red "$(step "$tmp/pubspec.yaml" "$tmp/changelog.md" "$tmp/tags-100" "")"
+expect "ci: a tag without a release is red" red "$(step "$tmp/pubspec.yaml" "$tmp/changelog.md" "$tmp/tags-101" "$tmp/releases-without-101")"
 
 expect "notes" "$(printf -- '- fix one\n- fix two')" "$(CHANGELOG=$tmp/changelog.md "$script" notes 1.0.1)"
 
