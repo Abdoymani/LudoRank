@@ -10,13 +10,14 @@ import 'package:flutter/foundation.dart';
 import 'package:ludo_rank/core/audio/sound_controller.dart';
 import 'package:ludo_rank/core/database/database_checkpointer.dart';
 import 'package:ludo_rank/features/matches/presentation/providers/bot_turn_driver.dart';
+import 'package:ludo_rank/features/matches/presentation/providers/match_dice_presenter.dart';
 import 'package:ludo_rank/features/matches/presentation/providers/match_length_clock.dart';
 import 'package:ludo_rank/features/matches/presentation/providers/match_position.dart';
+import 'package:ludo_rank/features/matches/presentation/providers/match_save_coordinator.dart';
 import 'package:ludo_rank/features/matches/presentation/providers/match_sound_director.dart';
 
 import 'package:ludo_rank/features/ludo_game/domain/entities/ludo_player.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/available_rolls.dart';
-import 'package:ludo_rank/features/ludo_game/domain/models/dice_roll.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/game_result.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/ludo_game_state.dart';
 import 'package:ludo_rank/features/ludo_game/domain/rules/game_rules.dart';
@@ -27,6 +28,7 @@ import 'package:ludo_rank/features/match_players/domain/entities/match_player.da
 
 import '../../domain/entities/match.dart';
 import '../../domain/entities/match_status.dart';
+import '../../domain/services/match_controller.dart';
 import '../../domain/services/match_game_service.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/match_record.dart';
 import 'package:ludo_rank/features/ludo_game/domain/services/ludo_bot.dart';
@@ -34,16 +36,11 @@ import '../../domain/services/match_game_session.dart';
 import 'package:ludo_rank/features/ludo_game/domain/entities/ludo_token.dart';
 import 'package:ludo_rank/features/ludo_game/domain/entities/position.dart';
 
-/// What the last failed save left unsaved.
-enum _Unsaved {
-  /// The board of the last roll, move or withdrawal.
-  board,
-
-  /// Only the play time of [MatchGameProvider.saveProgress]: the board of
-  /// the last roll or move is saved.
-  playTime,
-}
-
+/// The match screen's only notifier. It decides when something may happen
+/// (a save, an animation, leaving) and in what order; the parts do the
+/// work: [MatchController] choices and plays, [MatchSaveCoordinator]
+/// saves, [BotTurnDriver], [MatchLengthClock], [MatchDicePresenter] and
+/// [MatchSoundDirector].
 class MatchGameProvider extends ChangeNotifier {
   final MatchGameService service;
 
@@ -51,26 +48,26 @@ class MatchGameProvider extends ChangeNotifier {
   final GameSoundPlayer? sounds;
   final MatchSoundDirector _soundDirector;
 
-  MatchGameSession? _session;
+  final MatchController _controller = MatchController();
+
+  late final MatchSaveCoordinator _saves;
+
+  late final MatchDicePresenter _dice = MatchDicePresenter(
+    animationDuration: diceAnimationDuration,
+    onChanged: notifyListeners,
+  );
+
+  MatchGameSession? get _session => _controller.session;
 
   MatchStatus? _matchStatus;
 
   final List<MatchPlayer> _completedPlayers = [];
-
-  String? _selectedTokenId;
-  int? _selectedRollSequence;
-
-  // الحركة الوحيدة المنتظرة للتنفيذ التلقائي.
-  MoveOption? _pendingAutoMove;
 
   // حماية من استدعاء التنفيذ التلقائي أكثر من مرة.
   bool _isAutoMoveExecuting = false;
   bool _isLoading = false;
 
   String? _error;
-  bool _isSavingSnapshot = false;
-  // Null when the last save worked. Kept while it is being retried.
-  _Unsaved? _unsaved;
 
   /// Pause between showing a roll and auto-moving the only legal token,
   /// so players can see the die before the piece starts walking.
@@ -84,46 +81,28 @@ class MatchGameProvider extends ChangeNotifier {
 
   bool _disposed = false;
 
-  // Cache of engine.getValidMoves() for the current engine state. The engine
-  // replaces its state object on every change, so identity is a safe key.
-  LudoGameState? _movesCacheState;
-  List<MoveOption> _movesCache = const <MoveOption>[];
-
-  /// Waits for this match's in-flight save before a WAL checkpoint.
-  final DatabaseCheckpointer? checkpointer;
-
   MatchGameProvider({
     required this.service,
     this.sounds,
     this.autoMoveDelay = Duration.zero,
     this.diceAnimationDuration = Duration.zero,
-    this.checkpointer,
+    DatabaseCheckpointer? checkpointer,
   }) : _soundDirector = MatchSoundDirector(sounds) {
-    checkpointer?.addPendingSaveWaiter(waitForPendingSave);
+    _saves = MatchSaveCoordinator(
+      write: (session) => service.saveSnapshot(session: session),
+      onStarted: notifyListeners,
+      checkpointer: checkpointer,
+    );
   }
 
   bool get isDisposed => _disposed;
 
-  // Shows a roll whose turn passed without a move (no legal move or a
-  // third six), which the engine otherwise skips in the same frame.
-  RollNotice? _rollNotice;
-  Timer? _rollNoticeTimer;
-
-  // The save started by the last roll or move; leaving the page waits for it.
-  Future<void>? _pendingSave;
-
-  RollNotice? get rollNotice => _rollNotice;
-
-  // The roll whose die is still tumbling, shown on the roller's card even
-  // when the turn already passed to the next player.
-  DiceRollAnimation? _diceRoll;
-  Timer? _diceTimer;
-  int _diceRollCount = 0;
+  RollNotice? get rollNotice => _dice.notice;
 
   /// The roll being animated, or null.
-  DiceRollAnimation? get diceRoll => _diceRoll;
+  DiceRollAnimation? get diceRoll => _dice.roll;
 
-  bool get isDiceRolling => _diceRoll != null;
+  bool get isDiceRolling => diceRoll != null;
 
   // The board is animating a move or a captured token going home.
   bool _boardAnimating = false;
@@ -132,7 +111,7 @@ class MatchGameProvider extends ChangeNotifier {
 
   /// True while an animation must finish before the next tap or roll, and
   /// once the players chose to leave.
-  bool get isInputLocked => _diceRoll != null || _boardAnimating || _leaving;
+  bool get isInputLocked => isDiceRolling || _boardAnimating || _leaving;
 
   bool _leaving = false;
 
@@ -164,18 +143,10 @@ class MatchGameProvider extends ChangeNotifier {
       : autoMoveDelay;
 
   /// Display time for [rollNotice].
-  static const Duration rollNoticeDuration = Duration(milliseconds: 1400);
+  static const Duration rollNoticeDuration = MatchDicePresenter.noticeDuration;
 
   /// Waits for an in-flight snapshot save (used before leaving the match).
-  Future<void> waitForPendingSave() async {
-    final save = _pendingSave;
-    if (save == null) return;
-    try {
-      await save;
-    } catch (_) {
-      // The save error is already shown through [error].
-    }
-  }
+  Future<void> waitForPendingSave() => _saves.waitForPending();
 
   @override
   void notifyListeners() {
@@ -195,7 +166,7 @@ class MatchGameProvider extends ChangeNotifier {
     mayAct: () => _botMayAct,
     onRoll: () => unawaited(rollDice(byBot: true)),
     onMove: (move) {
-      _pendingAutoMove = move;
+      _controller.pendingMove = move;
       notifyListeners();
     },
   );
@@ -217,7 +188,7 @@ class MatchGameProvider extends ChangeNotifier {
       !isLoading &&
       !isInputLocked &&
       !isSnapshotSaveBlocked &&
-      _pendingAutoMove == null &&
+      _controller.pendingMove == null &&
       !_isAutoMoveExecuting;
 
   // ============================================================
@@ -228,7 +199,7 @@ class MatchGameProvider extends ChangeNotifier {
   // turn, so it does not count (decision 08, 2026-12-17).
   late final MatchLengthClock _clock = MatchLengthClock(
     session: () => _session,
-    isPaused: () => _unsaved != null,
+    isPaused: () => hasSnapshotSaveError,
     onLastTurn: notifyListeners,
   );
 
@@ -260,7 +231,7 @@ class MatchGameProvider extends ChangeNotifier {
     _running = running;
     // The board holds an offered automatic move while the match does not
     // run, and plays it when it runs again.
-    if (changed && _pendingAutoMove != null) notifyListeners();
+    if (changed && _controller.pendingMove != null) notifyListeners();
     _syncClock();
     // The computer waits while the match is hidden (leave sheet, app in
     // the background) and goes on when it is back.
@@ -278,9 +249,8 @@ class MatchGameProvider extends ChangeNotifier {
     _botDriver.cancel();
     _clock.dispose();
     _disposed = true;
-    checkpointer?.removePendingSaveWaiter(waitForPendingSave);
-    _rollNoticeTimer?.cancel();
-    _diceTimer?.cancel();
+    _saves.dispose();
+    _dice.dispose();
     _soundDirector.dispose();
     super.dispose();
   }
@@ -288,7 +258,7 @@ class MatchGameProvider extends ChangeNotifier {
   // ============================================================
   // CONSTRUCTOR AND DESTRUCTOR isAutoMove
   // ======================================
-  MoveOption? get pendingAutoMove => _pendingAutoMove;
+  MoveOption? get pendingAutoMove => _controller.pendingMove;
 
   bool get isAutoMoveExecuting => _isAutoMoveExecuting;
 
@@ -361,134 +331,34 @@ class MatchGameProvider extends ChangeNotifier {
     return _session?.engine.state.turnState;
   }
 
-  AvailableRolls get availableRolls {
-    return _session?.engine.state.turnState.availableRolls ??
-        const AvailableRolls();
-  }
+  AvailableRolls get availableRolls => _controller.availableRolls;
 
-  List<MoveOption> get availableMoves {
-    final session = _session;
-    if (session == null) return const <MoveOption>[];
+  List<MoveOption> get availableMoves => _controller.availableMoves;
 
-    final engineState = session.engine.state;
-    final cached = _movesCacheState;
-    // The play clock replaces the state every second without touching the
-    // board or the turn: keep the same list then.
-    final sameBoard =
-        cached != null &&
-        identical(cached.players, engineState.players) &&
-        identical(cached.turnState, engineState.turnState) &&
-        cached.currentPlayerIndex == engineState.currentPlayerIndex &&
-        cached.isFinished == engineState.isFinished;
-    if (sameBoard) {
-      _movesCacheState = engineState;
-    } else if (!identical(engineState, cached)) {
-      _movesCacheState = engineState;
-      _movesCache = List<MoveOption>.unmodifiable(
-        session.engine.getValidMoves(),
-      );
-    }
-    return _movesCache;
-  }
+  /// See [MatchController.selectedMoveDestinations].
+  Map<Position, List<MoveOption>> get selectedMoveDestinations =>
+      _controller.selectedMoveDestinations;
 
-  // ===========================
-  /// Legal destinations for the currently selected token.
-  /// Each destination keeps the original MoveOption objects.
-  /// =============================
-  Map<Position, List<MoveOption>> get selectedMoveDestinations {
-    final session = _session;
-    final tokenId = _selectedTokenId;
-
-    if (session == null || tokenId == null) {
-      return const <Position, List<MoveOption>>{};
-    }
-
-    // Same engine state and same selection: the same map, so the board's
-    // selector sees no change.
-    final moves = availableMoves;
-    if (identical(_destinationsCacheMoves, moves) &&
-        _destinationsCacheTokenId == tokenId) {
-      return _destinationsCache;
-    }
-    _destinationsCacheMoves = moves;
-    _destinationsCacheTokenId = tokenId;
-    return _destinationsCache = _computeDestinations(session, tokenId);
-  }
-
-  List<MoveOption>? _destinationsCacheMoves;
-  String? _destinationsCacheTokenId;
-  Map<Position, List<MoveOption>> _destinationsCache =
-      const <Position, List<MoveOption>>{};
-
-  Map<Position, List<MoveOption>> _computeDestinations(
-    MatchGameSession session,
-    String tokenId,
-  ) {
-    final result = <Position, List<MoveOption>>{};
-
-    for (final move in availableMoves) {
-      final moveTokenId = switch (move) {
-        MoveToken(:final tokenId) => tokenId,
-        ExitToken(:final tokenId) => tokenId,
-      };
-
-      if (moveTokenId != tokenId) continue;
-
-      final destination = session.engine.getMoveDestination(move);
-      if (destination == null) continue;
-
-      result.putIfAbsent(destination, () => <MoveOption>[]).add(move);
-    }
-
-    return Map.unmodifiable({
-      for (final entry in result.entries)
-        entry.key: List<MoveOption>.unmodifiable(entry.value),
-    });
-  }
-
-  /// Gets the visible dice value for a legal move without exposing its sequence.
-  int? rollValueForMove(MoveOption move) {
-    return availableRolls.getBySequence(move.rollSequence)?.value;
-  }
+  int? rollValueForMove(MoveOption move) => _controller.rollValueForMove(move);
 
   /// Executes the exact legal option selected on the board.
   Future<void> handleBoardMoveTap(MoveOption move) async {
-    if (isBotTurn) return;
-    if (!availableMoves.any((candidate) {
-      if (candidate is MoveToken && move is MoveToken) {
-        return candidate.tokenId == move.tokenId &&
-            candidate.steps == move.steps &&
-            candidate.rollSequence == move.rollSequence;
-      }
-
-      if (candidate is ExitToken && move is ExitToken) {
-        return candidate.tokenId == move.tokenId &&
-            candidate.rollSequence == move.rollSequence;
-      }
-
-      return false;
-    })) {
-      return;
-    }
-
+    if (isBotTurn || !_controller.isLegal(move)) return;
     await executeMove(move);
   }
 
-  // ===========================================================
-  // وأضف Getters في قسم UI STATE:
-  // ===========================================================
-  bool get isSavingSnapshot => _isSavingSnapshot;
+  bool get isSavingSnapshot => _saves.isSaving;
 
-  bool get hasSnapshotSaveError => _unsaved != null;
+  bool get hasSnapshotSaveError => _saves.unsaved != null;
 
   /// The match is on screen with nothing over it (see [setRunning]).
   /// The page holds an offered automatic move while it is not.
   bool get isRunning => _running;
 
   /// True when the failed save held only the play time, not a new board.
-  bool get onlyPlayTimeUnsaved => _unsaved == _Unsaved.playTime;
+  bool get onlyPlayTimeUnsaved => _saves.unsaved == UnsavedPart.playTime;
 
-  bool get isSnapshotSaveBlocked => _isSavingSnapshot || _unsaved != null;
+  bool get isSnapshotSaveBlocked => _saves.isBlocked;
 
   // ============================================================
   // RESULT
@@ -521,8 +391,8 @@ class MatchGameProvider extends ChangeNotifier {
 
   MatchStatus? get matchStatus => _matchStatus;
 
-  String? get selectedTokenId => _selectedTokenId;
-  int? get selectedRollSequence => _selectedRollSequence;
+  String? get selectedTokenId => _controller.selectedTokenId;
+  int? get selectedRollSequence => _controller.selectedRollSequence;
 
   bool get isLoading => _isLoading;
 
@@ -574,60 +444,7 @@ class MatchGameProvider extends ChangeNotifier {
   // ============================================================
   // ROLL DICE HELPERS
   // ============================================================
-  AvailableRolls get selectableRolls {
-    final legalSequences = availableMoves
-        .where((move) {
-          if (_selectedTokenId == null) return true;
-
-          if (move is MoveToken) {
-            return move.tokenId == _selectedTokenId;
-          }
-
-          if (move is ExitToken) {
-            return move.tokenId == _selectedTokenId;
-          }
-
-          return false;
-        })
-        .map((move) => move.rollSequence)
-        .toSet();
-
-    final legal = availableRolls.rolls
-        .where((roll) => legalSequences.contains(roll.sequence))
-        .toList(growable: false);
-    if (_selectedTokenId == null) return AvailableRolls(rolls: legal);
-
-    // For a selected token two dice of the same value are the same move:
-    // one chip per value (6, 6, 4 -> 6, 4). The chip is the die already
-    // chosen on the card if it has that value, else the first one.
-    final selected = _selectedRollSequence;
-    final keep = <int, DiceRoll>{};
-    for (final roll in legal) {
-      final current = keep[roll.value];
-      if (current == null || roll.sequence == selected) {
-        keep[roll.value] = roll;
-      }
-    }
-    return AvailableRolls(
-      rolls: legal
-          .where((roll) => identical(keep[roll.value], roll))
-          .toList(growable: false),
-    );
-  }
-
-  /// True when every move in [moves] uses a die of the same value. For one
-  /// token such moves are identical (same path, same square, same
-  /// captures), whichever of the equal dice is used.
-  bool _allSameValue(List<MoveOption> moves) {
-    if (moves.isEmpty) return false;
-    final values = moves.map(rollValueForMove).toSet();
-    return values.length == 1 && values.single != null;
-  }
-
-  /// The move that uses the earliest die (lowest roll sequence).
-  MoveOption _lowestSequence(List<MoveOption> moves) {
-    return moves.reduce((a, b) => a.rollSequence <= b.rollSequence ? a : b);
-  }
+  AvailableRolls get selectableRolls => _controller.selectableRolls;
 
   // ============================================================
   // START MATCH
@@ -646,10 +463,8 @@ class MatchGameProvider extends ChangeNotifier {
     _setLoading(true);
     _error = null;
 
-    _selectedTokenId = null;
-    _selectedRollSequence = null;
-    _isSavingSnapshot = false;
-    _unsaved = null;
+    _controller.clearSelection();
+    _saves.reset();
 
     _completedPlayers.clear();
 
@@ -660,7 +475,7 @@ class MatchGameProvider extends ChangeNotifier {
         random: random,
       );
 
-      _session = createdSession;
+      _controller.session = createdSession;
 
       _matchStatus = createdSession.match.status;
       _clock.showSaved();
@@ -685,17 +500,11 @@ class MatchGameProvider extends ChangeNotifier {
   /// the restored LudoGameEngine state.
   Future<void> resumeMatch({required String matchId}) async {
     // منع الاحتفاظ بأي اختيارات أو حركة معلقة من جلسة سابقة.
-    _session = null;
+    _controller.session = null;
+    _controller.clearChoices();
     _matchStatus = null;
-
-    _selectedTokenId = null;
-    _selectedRollSequence = null;
-
-    _pendingAutoMove = null;
     _isAutoMoveExecuting = false;
-
-    _isSavingSnapshot = false;
-    _unsaved = null;
+    _saves.reset();
 
     _completedPlayers.clear();
 
@@ -707,18 +516,16 @@ class MatchGameProvider extends ChangeNotifier {
       // الاستعادة تتم من الخدمة مباشرة، وليس من startMatch.
       final restoredSession = await service.resumeMatch(matchId: matchId);
 
-      _session = restoredSession;
+      _controller.session = restoredSession;
       _matchStatus = restoredSession.match.status;
       _clock.showSaved();
       _syncClock();
 
       // The match may have been left right after a roll with only one legal
       // move; restore the automatic move so the board doesn't look frozen.
-      if (turnState?.isPlaying == true) {
-        _pendingAutoMove = restoredSession.engine.automaticMove();
-      }
+      _controller.pendingMove = _controller.automaticMove();
     } catch (e) {
-      _session = null;
+      _controller.session = null;
       _matchStatus = null;
       if (e is StateError &&
           e.toString().contains('لا توجد Snapshot محفوظة للمباراة')) {
@@ -775,19 +582,13 @@ class MatchGameProvider extends ChangeNotifier {
     try {
       _error = null;
 
-      _selectedTokenId = null;
-      _selectedRollSequence = null;
-      _pendingAutoMove = null;
       _isAutoMoveExecuting = false;
-
-      _rollNotice = null;
-      _rollNoticeTimer?.cancel();
+      _dice.clearNotice();
 
       // المحرك وحده مسؤول عن قواعد رمي النرد.
-      final stateBeforeRoll = currentSession.engine.state;
-      currentSession.engine.rollDice();
+      final stateBeforeRoll = _controller.roll(currentSession);
       _soundDirector.rolled(stateBeforeRoll, currentSession.engine.state);
-      _startDiceAnimation(stateBeforeRoll, currentSession);
+      _dice.show(stateBeforeRoll, currentSession);
 
       // The turn passed without a move and the length limit was reached:
       // the match ends here.
@@ -802,13 +603,11 @@ class MatchGameProvider extends ChangeNotifier {
 
       // الحركة الوحيدة تتنفذ تلقائيًا، لكن بعد ما اللاعب يشوف النرد.
       final stateAfterRoll = currentSession.engine.state;
-      final autoMove = turnState?.isPlaying == true
-          ? currentSession.engine.automaticMove()
-          : null;
+      final autoMove = _controller.automaticMove();
       final autoDelay = _autoMoveDelayAfterRoll;
 
       if (autoMove != null && autoDelay == Duration.zero) {
-        _pendingAutoMove = autoMove;
+        _controller.pendingMove = autoMove;
       }
 
       final saved = await _saveBoard(
@@ -825,7 +624,7 @@ class MatchGameProvider extends ChangeNotifier {
       }
     } catch (e) {
       _error = userMessage(e, 'حصلت مشكلة في الرمية، جرّب تاني.');
-      _pendingAutoMove = null;
+      _controller.pendingMove = null;
 
       notifyListeners();
     }
@@ -843,21 +642,13 @@ class MatchGameProvider extends ChangeNotifier {
         currentSession == null ||
         currentSession.isFinished ||
         currentSession.state.limit.minutes == null ||
-        _isSavingSnapshot ||
-        _unsaved != null ||
+        isSnapshotSaveBlocked ||
         _matchStatus != MatchStatus.playing) {
       return;
     }
-    final save = _trackSave(
-      () => service.saveSnapshot(session: currentSession),
-    );
     try {
-      await save;
+      await _saves.savePlayTime(currentSession);
     } catch (e) {
-      // A roll or move saved after this one holds the same play time and a
-      // newer board: its result counts, not this older failure.
-      if (_disposed || !identical(_pendingSave, save)) return;
-      _unsaved = _Unsaved.playTime;
       _error = userMessage(
         e,
         'وقت اللعب الأخير ما اتحفظش. دوس "إعادة المحاولة".',
@@ -871,35 +662,23 @@ class MatchGameProvider extends ChangeNotifier {
 
     if (currentSession == null ||
         _leaving ||
-        _isSavingSnapshot ||
-        _unsaved == null) {
+        isSavingSnapshot ||
+        !hasSnapshotSaveError) {
       return;
     }
 
-    _isSavingSnapshot = true;
-
-    notifyListeners();
-
     try {
-      // Tracked like every save, so leaving the match, a WAL checkpoint and
-      // an export wait for it.
-      await _trackSave(() => service.saveSnapshot(session: currentSession));
-
-      _unsaved = null;
+      await _saves.retry(currentSession);
       _error = null;
       // The roll or move whose save failed may have left a single legal
       // move: offer it again, as after a save that worked. The computer
       // picks its own move.
-      if (turnState?.isPlaying == true &&
-          _pendingAutoMove == null &&
-          !isBotTurn) {
-        _pendingAutoMove = currentSession.engine.automaticMove();
+      if (_controller.pendingMove == null && !isBotTurn) {
+        _controller.pendingMove = _controller.automaticMove();
       }
     } catch (e) {
-      _unsaved ??= _Unsaved.board;
       _error = userMessage(e, 'لسه مقدرناش نحفظ. جرّب تاني.');
     } finally {
-      _isSavingSnapshot = false;
       notifyListeners();
     }
   }
@@ -915,7 +694,7 @@ class MatchGameProvider extends ChangeNotifier {
       return;
     }
 
-    final move = _pendingAutoMove;
+    final move = _controller.pendingMove;
     final currentSession = _session;
 
     if (move == null ||
@@ -925,30 +704,15 @@ class MatchGameProvider extends ChangeNotifier {
     }
 
     // نتحقق أن الحركة ما زالت قانونية قبل تنفيذها.
-    final isStillLegal = availableMoves.any((candidate) {
-      if (candidate is MoveToken && move is MoveToken) {
-        return candidate.tokenId == move.tokenId &&
-            candidate.steps == move.steps &&
-            candidate.rollSequence == move.rollSequence;
-      }
-
-      if (candidate is ExitToken && move is ExitToken) {
-        return candidate.tokenId == move.tokenId &&
-            candidate.rollSequence == move.rollSequence;
-      }
-
-      return false;
-    });
-
-    if (!isStillLegal) {
-      _pendingAutoMove = null;
+    if (!_controller.isLegal(move)) {
+      _controller.pendingMove = null;
       notifyListeners();
       return;
     }
 
     // قفل التنفيذ قبل أي عملية غير متزامنة.
     _isAutoMoveExecuting = true;
-    _pendingAutoMove = null;
+    _controller.pendingMove = null;
 
     notifyListeners();
 
@@ -969,95 +733,24 @@ class MatchGameProvider extends ChangeNotifier {
   /// Multiple moves  -> select the token and show its move options.
   /// No legal moves  -> do not move the token.
   Future<void> handleTokenTap(LudoToken token) async {
-    if (isSnapshotSaveBlocked || isInputLocked || isBotTurn) {
+    if (isSnapshotSaveBlocked || isInputLocked || isBotTurn || isLoading) {
       return;
     }
-    final currentSession = _session;
-    final activePlayer = currentPlayer;
-
-    if (currentSession == null ||
-        activePlayer == null ||
-        token.playerId != activePlayer.playerId ||
-        turnState?.isPlaying != true ||
-        isLoading ||
-        currentSession.isFinished) {
-      return;
-    }
-
-    final tokenMoves = availableMoves
-        .where((move) {
-          if (move is MoveToken) return move.tokenId == token.id;
-          if (move is ExitToken) return move.tokenId == token.id;
-          return false;
-        })
-        .toList(growable: false);
-
-    if (tokenMoves.isEmpty) return;
-
-    // إذا اختير النرد أولًا، نحاول تنفيذ الحركة المطابقة له فقط.
-    if (_selectedRollSequence != null) {
-      final matchingMoves = tokenMoves
-          .where((move) => move.rollSequence == _selectedRollSequence)
-          .toList(growable: false);
-
-      if (matchingMoves.length == 1) {
-        _pendingAutoMove = matchingMoves.single;
-        notifyListeners();
-        return;
-      }
-
-      if (matchingMoves.isNotEmpty) {
-        _selectedTokenId = token.id;
-        notifyListeners();
-        return;
-      }
-
-      // الرمية المختارة لا تناسب هذا التوكن.
-      // نحدد التوكن ونترك الواجهة تعرض رمياته القانونية.
-      _selectedTokenId = token.id;
-      _selectedRollSequence = null;
-      notifyListeners();
-      return;
-    }
-
-    // لمسة واحدة تكفي عندما توجد حركة قانونية واحدة فقط، أو عندما كل
-    // حركات الحجر بنفس قيمة النرد (6 و6 مثلًا): هي نفس الحركة بالظبط،
-    // فمفيش داعي نسأل اللاعب يختار بين 6 و6.
-    if (tokenMoves.length == 1 || _allSameValue(tokenMoves)) {
-      _pendingAutoMove = _lowestSequence(tokenMoves);
-      notifyListeners();
-      return;
-    }
-
-    // تعدد الحركات: نحدد التوكن ليختار اللاعب النرد المناسب.
-    _selectedTokenId = token.id;
-    notifyListeners();
+    if (_controller.tapToken(token)) notifyListeners();
   }
 
-  //
   /// UI-only token selection
   ///
   /// This method NEVER moves a token
   /// and NEVER changes the LudoGameEngine.
   void selectToken(String tokenId) {
-    if (_selectedTokenId == tokenId) {
-      _selectedTokenId = null;
-      _selectedRollSequence = null;
-    } else {
-      _selectedTokenId = tokenId;
-    }
-
+    _controller.toggleToken(tokenId);
     notifyListeners();
   }
 
   void clearSelection() {
-    if (_selectedTokenId == null && _selectedRollSequence == null) {
-      return;
-    }
-
-    _selectedTokenId = null;
-    _selectedRollSequence = null;
-
+    if (selectedTokenId == null && selectedRollSequence == null) return;
+    _controller.clearSelection();
     notifyListeners();
   }
 
@@ -1076,7 +769,7 @@ class MatchGameProvider extends ChangeNotifier {
     // they come back to. It is kept, held like an offered move, and played
     // if the match goes on (the cancel failed).
     if (_leaving) {
-      _pendingAutoMove ??= move;
+      _controller.pendingMove ??= move;
       return;
     }
     if (isSnapshotSaveBlocked || isLoading || isGameFinished) {
@@ -1086,8 +779,8 @@ class MatchGameProvider extends ChangeNotifier {
     final currentSession = _session;
 
     if (_isAutoMoveExecuting &&
-        _pendingAutoMove != null &&
-        move != _pendingAutoMove) {
+        _controller.pendingMove != null &&
+        move != _controller.pendingMove) {
       return;
     }
 
@@ -1099,17 +792,11 @@ class MatchGameProvider extends ChangeNotifier {
     try {
       _error = null;
 
-      // 1. تنفيذ الحركة من خلال المحرك فقط.
-      final stateBeforeMove = currentSession.engine.state;
-      currentSession.engine.executeMove(move);
+      // تنفيذ الحركة من خلال المحرك فقط.
+      final stateBeforeMove = _controller.play(currentSession, move);
       _soundDirector.moved(stateBeforeMove, currentSession.engine.state, move);
 
-      // 2. مسح اختيارات اللاعب والحركة المعلقة.
-      _selectedTokenId = null;
-      _selectedRollSequence = null;
-      _pendingAutoMove = null;
-
-      // 3. لو المباراة انتهت، نحفظ النتيجة النهائية.
+      // لو المباراة انتهت، نحفظ النتيجة النهائية.
       // لا نحفظ Snapshot عادية لحالة منتهية.
       if (currentSession.isFinished) {
         notifyListeners();
@@ -1124,15 +811,13 @@ class MatchGameProvider extends ChangeNotifier {
       // The turn goes on (e.g. 6 then 3, the 6 was played) and the rest
       // has a single legal move: play it automatically, like after a roll.
       final stateAfterMove = currentSession.engine.state;
-      final autoMove = turnState?.isPlaying == true
-          ? currentSession.engine.automaticMove()
-          : null;
+      final autoMove = _controller.automaticMove();
 
       if (autoMove != null && autoMoveDelay == Duration.zero) {
-        _pendingAutoMove = autoMove;
+        _controller.pendingMove = autoMove;
       }
 
-      // 4. حفظ الحالة الجديدة بعد الحركة (اللعب مقفول أثناء الحفظ).
+      // حفظ الحالة الجديدة بعد الحركة (اللعب مقفول أثناء الحفظ).
       final saved = await _saveBoard(
         currentSession,
         'حصلت مشكلة في حفظ الحركة. دوس "إعادة المحاولة".',
@@ -1162,15 +847,7 @@ class MatchGameProvider extends ChangeNotifier {
 
   /// People (not computer players) who may withdraw now: still playing,
   /// neither finished nor already withdrawn.
-  List<LudoPlayer> get withdrawablePlayers {
-    final session = _session;
-    if (session == null || session.isFinished) return const [];
-    return [
-      for (final player in session.state.players)
-        // canWithdraw already leaves computer players out.
-        if (session.engine.canWithdraw(player.playerId)) player,
-    ];
-  }
+  List<LudoPlayer> get withdrawablePlayers => _controller.withdrawablePlayers;
 
   /// [playerId] withdraws from this match (decision 08, 2026-12-02): last
   /// place with that place's normal points, tokens off the board, turns
@@ -1196,15 +873,7 @@ class MatchGameProvider extends ChangeNotifier {
 
     try {
       _error = null;
-      final wasTheirTurn = currentSession.currentPlayerId == playerId;
-      currentSession.engine.withdraw(playerId);
-
-      // Another player's choices and offered move stay as they were.
-      if (wasTheirTurn || currentSession.isFinished) {
-        _selectedTokenId = null;
-        _selectedRollSequence = null;
-        _pendingAutoMove = null;
-      }
+      _controller.withdraw(currentSession, playerId);
 
       if (currentSession.isFinished) {
         notifyListeners();
@@ -1231,45 +900,13 @@ class MatchGameProvider extends ChangeNotifier {
   // ============================================================
   Future<void> handleAvailableRollTap(int sequence) async {
     if (isBotTurn ||
-        turnState?.isPlaying != true ||
         isInputLocked ||
         isLoading ||
         isSnapshotSaveBlocked ||
-        isGameFinished ||
-        !availableRolls.containsSequence(sequence)) {
+        isGameFinished) {
       return;
     }
-
-    final options = availableMoves
-        .where((move) {
-          if (move.rollSequence != sequence) return false;
-
-          if (_selectedTokenId == null) return true;
-
-          if (move is MoveToken) {
-            return move.tokenId == _selectedTokenId;
-          }
-
-          if (move is ExitToken) {
-            return move.tokenId == _selectedTokenId;
-          }
-
-          return false;
-        })
-        .toList(growable: false);
-
-    if (options.isEmpty) return;
-
-    // عند تحديد توكن، اختيار النرد ينفذ الحركة القانونية المرتبطة به.
-    if (_selectedTokenId != null && options.length == 1) {
-      _pendingAutoMove = options.single;
-      notifyListeners();
-      return;
-    }
-
-    // قبل تحديد التوكن، نحتفظ باختيار النرد حتى يختار اللاعب حجرًا.
-    _selectedRollSequence = sequence;
-    notifyListeners();
+    if (_controller.tapRoll(sequence)) notifyListeners();
   }
 
   // ============================================================
@@ -1302,7 +939,7 @@ class MatchGameProvider extends ChangeNotifier {
     try {
       // Tracked like every save, so leaving, a WAL checkpoint and an export
       // wait for the result.
-      final updatedPlayers = await _trackSave(
+      final updatedPlayers = await _saves.track(
         () => service.completeMatch(currentSession),
       );
 
@@ -1359,28 +996,16 @@ class MatchGameProvider extends ChangeNotifier {
   ///
   /// Does NOT delete the Match from the database.
   void reset() {
-    _session = null;
-
+    _controller.session = null;
+    _controller.clearChoices();
     _matchStatus = null;
-
     _completedPlayers.clear();
-
-    _selectedTokenId = null;
-
-    _selectedRollSequence = null;
-
     _error = null;
-
     _isLoading = false;
     _leaving = false;
-    _pendingAutoMove = null;
     _isAutoMoveExecuting = false;
-
-    _isSavingSnapshot = false;
-    _unsaved = null;
-
-    _diceTimer?.cancel();
-    _diceRoll = null;
+    _saves.reset();
+    _dice.stopRoll();
     _boardAnimating = false;
 
     notifyListeners();
@@ -1429,110 +1054,29 @@ class MatchGameProvider extends ChangeNotifier {
     if (!_disposed &&
         identical(_session, session) &&
         samePosition(session.engine.state, expectedState) &&
-        _pendingAutoMove == null &&
+        _controller.pendingMove == null &&
         !isSnapshotSaveBlocked) {
-      _pendingAutoMove = move;
+      _controller.pendingMove = move;
       notifyListeners();
     }
   }
 
-  /// Saves the board after a roll, move or withdrawal, with play locked
-  /// meanwhile. True when it was saved; a failure shows [failedMessage]
-  /// and play stays locked until [retrySnapshotSave] works.
+  /// Saves the board after a roll, move or withdrawal. True when it was
+  /// saved; a failure shows [failedMessage] and play stays locked until
+  /// [retrySnapshotSave] works.
   Future<bool> _saveBoard(
     MatchGameSession session,
     String failedMessage,
   ) async {
-    _isSavingSnapshot = true;
-    _unsaved = null;
-    notifyListeners();
-
     try {
-      await _trackSave(() => service.saveSnapshot(session: session));
-      _unsaved = null;
+      await _saves.saveBoard(session);
       _error = null;
+      return true;
     } catch (e) {
-      _unsaved = _Unsaved.board;
       _error = userMessage(e, failedMessage);
-    }
-
-    final saved = _unsaved == null;
-    _isSavingSnapshot = false;
-    notifyListeners();
-    return saved;
-  }
-
-  /// Starts [save] once the save before it (if still running) ended, so
-  /// saves land in the order they were asked for, and [_pendingSave]
-  /// (what leaving waits for) ends only after all of them.
-  Future<T> _trackSave<T>(Future<T> Function() save) {
-    final previous = _pendingSave;
-    final Future<T> next;
-    if (previous == null || _savesRunning == 0) {
-      next = save();
-    } else {
-      next = previous.then((_) {}, onError: (_) {}).then((_) => save());
-    }
-    _savesRunning++;
-    _pendingSave = next;
-    next.then((_) {}, onError: (_) {}).whenComplete(() => _savesRunning--);
-    return next;
-  }
-
-  // Saves started and not ended yet.
-  int _savesRunning = 0;
-
-  /// Starts the die animation of a roll from [before] (the roller's
-  /// state). A roll that passed the turn is announced when the die stops.
-  void _startDiceAnimation(LudoGameState before, MatchGameSession session) {
-    final value = session.engine.lastRolledValue;
-    if (diceAnimationDuration == Duration.zero || value == null) {
-      _showRollNoticeIfTurnPassed(before, session);
-      return;
-    }
-
-    final roller = before.players[before.currentPlayerIndex];
-    _diceRoll = DiceRollAnimation(
-      id: ++_diceRollCount,
-      playerId: roller.playerId,
-      value: value,
-      turnStateBefore: before.turnState,
-      duration: diceAnimationDuration,
-    );
-    _diceTimer?.cancel();
-    _diceTimer = Timer(diceAnimationDuration, () {
-      if (_disposed) return;
-      _diceRoll = null;
-      _showRollNoticeIfTurnPassed(before, session);
+      return false;
+    } finally {
       notifyListeners();
-    });
-  }
-
-  void _showRollNoticeIfTurnPassed(
-    LudoGameState before,
-    MatchGameSession session,
-  ) {
-    final after = session.engine.state;
-    final value = session.engine.lastRolledValue;
-    if (value == null ||
-        after.isFinished ||
-        after.currentPlayerIndex == before.currentPlayerIndex) {
-      return;
     }
-
-    final roller = before.players[before.currentPlayerIndex];
-    _rollNotice = RollNotice(
-      playerId: roller.playerId,
-      playerName: roller.name,
-      value: value,
-      turnCancelled: after.turnCancelledBySixesSince(before),
-    );
-
-    _rollNoticeTimer?.cancel();
-    _rollNoticeTimer = Timer(rollNoticeDuration, () {
-      if (_disposed) return;
-      _rollNotice = null;
-      notifyListeners();
-    });
   }
 }
