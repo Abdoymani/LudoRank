@@ -308,7 +308,7 @@ class BackupRestoreService {
     if (version > _database.schemaVersion) {
       throw const RestoreFailure(RestoreFailureReason.newerVersion);
     }
-    _checkListsComplete(data);
+    _checkListsComplete(data, version);
 
     await _writeJsonToFile(data, staging);
     await _upgradeAndCheck(staging);
@@ -327,25 +327,32 @@ class BackupRestoreService {
     );
   }
 
-  /// Refuses an export whose lists do not hold what it says it holds: a
-  /// list that is missing or cut short would lose results without a word.
-  /// Every version of the app wrote these counts; a list added later has
-  /// none in an older export and is not checked.
-  void _checkListsComplete(Map<String, Object?> data) {
+  /// Refuses an export that is not whole: every list its [schemaVersion]
+  /// had ([JsonExportLists.firstSchema]) must be there and be exactly as
+  /// long as `counts` says. Otherwise results would be lost without a word.
+  /// A list from a later schema may be missing, but not half there.
+  void _checkListsComplete(Map<String, Object?> data, int schemaVersion) {
     final counts = data['counts'];
     if (counts is! Map<String, Object?>) {
       throw const RestoreFailure(RestoreFailureReason.damaged, 'no counts');
     }
-    for (final MapEntry(:key, value: expected) in counts.entries) {
+    for (final MapEntry(:key, value: firstSchema)
+        in JsonExportLists.firstSchema.entries) {
+      if (schemaVersion < firstSchema &&
+          !data.containsKey(key) &&
+          !counts.containsKey(key)) {
+        continue;
+      }
       final list = data[key];
+      final expected = counts[key];
       final actual = switch (list) {
         final List items when key == 'matchActions' => MatchActionsJson.count(
           items,
         ),
         final List items => items.length,
-        _ => 0,
+        _ => null,
       };
-      if (expected is int && actual < expected) {
+      if (actual == null || expected != actual) {
         throw RestoreFailure(
           RestoreFailureReason.damaged,
           '$key: $actual, expected $expected',

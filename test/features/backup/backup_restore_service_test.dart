@@ -387,6 +387,9 @@ void main() {
       data['schemaVersion'] = 13;
       data.remove('tournamentTeams');
       data.remove('matchActions');
+      (data['counts'] as Map)
+        ..remove('tournamentTeams')
+        ..remove('matchActions');
       for (final (list, fields) in [
         ('tournaments', ['teamMode', 'rulesJson']),
         ('tournamentPlayers', ['teamId']),
@@ -1513,6 +1516,10 @@ void main() {
             },
       ];
       data['matchPlayerStats'] = <Object?>[];
+      final counts = data['counts'] as Map<String, dynamic>;
+      for (final key in counts.keys) {
+        counts[key] = (data[key] as List).length;
+      }
       final file = File('${dir.path}/large.json')
         ..writeAsStringSync(jsonEncode(data));
 
