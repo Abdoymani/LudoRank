@@ -69,7 +69,7 @@ class MatchGameService {
   /// as it began, recorded or not.
   final bool Function() isRecordingOn;
 
-  static bool _always() => true;
+  static bool _never() => false;
 
   /// Optional (tests can leave it out): ends the tournament when its
   /// final is finished.
@@ -82,7 +82,7 @@ class MatchGameService {
   const MatchGameService({
     this.recordRepository,
     this.actionsRepository,
-    this.isRecordingOn = _always,
+    this.isRecordingOn = _never,
     required this.matchRepository,
     required this.matchPlayerRepository,
     this.tournamentLifecycle,

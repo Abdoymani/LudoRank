@@ -62,8 +62,8 @@ class AppSettings {
 
   Future<void> setAutoMove(bool value) => _prefs.setBool(autoMoveKey, value);
 
-  /// Whether new matches are recorded to be replayed. Off by default: a
-  /// recorded match takes about 7 times the space.
+  /// Whether new matches are recorded to be replayed. Off by default: the
+  /// database grows 5 to 8 times with them.
   bool get recordMatches => _prefs.getBool(recordMatchesKey) ?? false;
 
   Future<void> setRecordMatches(bool value) =>
