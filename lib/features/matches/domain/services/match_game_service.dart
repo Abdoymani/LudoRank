@@ -61,9 +61,15 @@ class MatchGameService {
   /// (in the result transaction). Null in tests that do not need it.
   final MatchRecordRepository? recordRepository;
 
-  /// Records new matches so they can be replayed. Null in tests that do
-  /// not need it: nothing is recorded.
+  /// Records matches so they can be replayed. Null in tests that do not
+  /// need it: nothing is recorded.
   final MatchActionsRepository? actionsRepository;
+
+  /// The phone's switch, read when a match starts. A started match goes on
+  /// as it began, recorded or not.
+  final bool Function() isRecordingOn;
+
+  static bool _always() => true;
 
   /// Optional (tests can leave it out): ends the tournament when its
   /// final is finished.
@@ -76,6 +82,7 @@ class MatchGameService {
   const MatchGameService({
     this.recordRepository,
     this.actionsRepository,
+    this.isRecordingOn = _always,
     required this.matchRepository,
     required this.matchPlayerRepository,
     this.tournamentLifecycle,
@@ -168,16 +175,17 @@ class MatchGameService {
       updatedAt: DateTime.now(),
     );
 
+    final recordingTo = isRecordingOn() ? actionsRepository : null;
     final session = MatchGameSession(
       match: playingMatch,
       matchPlayers: matchPlayers,
       engine: engine,
-      recorder: actionsRepository == null ? null : MatchRecorder(),
+      recorder: recordingTo == null ? null : MatchRecorder(),
     );
 
     // نحفظ الحالة الابتدائية قبل اعتماد المباراة كـ Playing.
     await saveSnapshot(session: session);
-    await actionsRepository?.start(matchId, session.state);
+    await recordingTo?.start(matchId, session.state);
 
     // لا نغيّر حالة المباراة إلى Playing إلا بعد نجاح الحفظ.
     await matchRepository.update(playingMatch);

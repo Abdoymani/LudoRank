@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' show OrderingTerm;
 import 'package:ludo_rank/core/database/database.dart' show MatchActionData;
 import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
+import 'package:ludo_rank/core/settings/app_settings.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/match_record.dart';
 import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
 import 'package:ludo_rank/features/ludo_game/domain/services/ludo_bot.dart';
@@ -36,6 +37,7 @@ class RecordedMatchDriver {
     MatchLimit limit = MatchLimit.none,
     int startingSeat = 1,
   }) async {
+    await sl<AppSettings>().setRecordMatches(true);
     if (computers > 0) await sl<BotPlayerRepository>().ensure(computers);
     final players = [
       for (var i = 0; i < people; i++)

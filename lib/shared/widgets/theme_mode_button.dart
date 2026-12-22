@@ -12,7 +12,7 @@ import 'package:ludo_rank/core/theme/app_theme_preset.dart';
 import 'package:ludo_rank/shared/widgets/app_backdrop.dart';
 
 /// App bar button that opens the look sheet: light/dark, colour,
-/// background, auto-move and the sound switches (all saved across restarts and
+/// background, playing and the sound switches (all saved across restarts and
 /// applied live).
 class ThemeModeButton extends StatelessWidget {
   /// Told true when the sheet opens and false when it closes (the match
@@ -79,7 +79,7 @@ class ThemeSheet extends StatelessWidget {
   /// Shows the sound switches when given.
   final SoundController? sounds;
 
-  /// Shows the auto-move switch when given.
+  /// Shows the switches of playing when given.
   final AppSettings? settings;
 
   const ThemeSheet({super.key, this.sounds, this.settings});
@@ -245,6 +245,27 @@ class _PlaySectionState extends State<_PlaySection> {
           onChanged: (value) {
             // The value is in memory at once; the write goes on behind.
             unawaited(widget.settings.setAutoMove(value));
+            setState(() {});
+          },
+        ),
+        SwitchListTile(
+          key: const ValueKey('record-matches-switch'),
+          contentPadding: EdgeInsets.zero,
+          secondary: const Icon(Icons.videocam_rounded),
+          title: const Text(
+            'تسجيل المباريات للإعادة',
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.left,
+          ),
+          subtitle: const Text(
+            'للمباريات الجديدة بس، وبياخد مساحة أكبر. شاشة الإعادة جاية في '
+            'تحديث بعدين',
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.left,
+          ),
+          value: widget.settings.recordMatches,
+          onChanged: (value) {
+            unawaited(widget.settings.setRecordMatches(value));
             setState(() {});
           },
         ),
