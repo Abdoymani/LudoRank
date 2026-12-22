@@ -4,6 +4,7 @@ import 'package:ludo_rank/features/ludo_game/domain/services/ludo_game_engine.da
 import 'package:ludo_rank/features/match_players/domain/entities/match_player.dart';
 
 import '../entities/match.dart';
+import 'match_recorder.dart';
 
 /// Runtime session for one running LudoRank match.
 ///
@@ -20,10 +21,15 @@ class MatchGameSession {
   final List<MatchPlayer> matchPlayers;
   final LudoGameEngine engine;
 
+  /// Null when this match is not recorded (it started before matches were,
+  /// or its recording does not lead to its board).
+  final MatchRecorder? recorder;
+
   MatchGameSession({
     required this.match,
     required List<MatchPlayer> matchPlayers,
     required this.engine,
+    this.recorder,
   }) : matchPlayers = List.unmodifiable(matchPlayers);
 
   /// Current runtime Ludo state.

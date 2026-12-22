@@ -3,17 +3,21 @@ import 'package:ludo_rank/core/transactions/transaction_runner.dart';
 
 import '../entities/match.dart';
 import '../entities/match_status.dart';
+import '../repositories/match_actions_repository.dart';
 import '../repositories/match_game_state_repository.dart';
 import '../repositories/match_repository.dart';
 
 /// Cancels a match that has not finished yet.
 ///
 /// - Only pending or playing matches can be cancelled.
-/// - The saved board snapshot is removed.
+/// - The saved board snapshot is removed, and the recording with it.
 /// - Cancelled matches do not count in standings (only finished ones do).
 class CancelMatch {
   final MatchRepository matchRepository;
   final MatchGameStateRepository gameStateRepository;
+
+  /// Null in tests that record nothing.
+  final MatchActionsRepository? actionsRepository;
 
   /// Status change and snapshot removal are saved together or not at all.
   final TransactionRunner transactionRunner;
@@ -21,6 +25,7 @@ class CancelMatch {
   const CancelMatch({
     required this.matchRepository,
     required this.gameStateRepository,
+    this.actionsRepository,
     this.transactionRunner = const NoTransactionRunner(),
   });
 
@@ -57,6 +62,7 @@ class CancelMatch {
 
     await matchRepository.update(cancelled);
     await gameStateRepository.clearGameState(matchId);
+    await actionsRepository?.clear(matchId);
 
     return cancelled;
   }

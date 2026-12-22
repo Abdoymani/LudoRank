@@ -163,7 +163,7 @@ class MatchGameProvider extends ChangeNotifier {
     mayAct: () => _botMayAct,
     onRoll: () => unawaited(rollDice(byBot: true)),
     onMove: (move) {
-      _controller.pendingMove = move;
+      _controller.offerAutomaticMove(move);
       notifyListeners();
     },
   );
@@ -520,7 +520,7 @@ class MatchGameProvider extends ChangeNotifier {
 
       // The match may have been left right after a roll with only one legal
       // move; restore the automatic move so the board doesn't look frozen.
-      _controller.pendingMove = _controller.automaticMove();
+      _controller.offerAutomaticMove(_controller.automaticMove());
     } catch (e) {
       _controller.session = null;
       _matchStatus = null;
@@ -604,7 +604,7 @@ class MatchGameProvider extends ChangeNotifier {
       final autoDelay = _autoMoveDelayAfterRoll;
 
       if (autoMove != null && autoDelay == Duration.zero) {
-        _controller.pendingMove = autoMove;
+        _controller.offerAutomaticMove(autoMove);
       }
 
       final saved = await _saveBoard(
@@ -672,7 +672,7 @@ class MatchGameProvider extends ChangeNotifier {
       // move: offer it again, as after a save that worked. The computer
       // picks its own move.
       if (_controller.pendingMove == null && !isBotTurn) {
-        _controller.pendingMove = _controller.automaticMove();
+        _controller.offerAutomaticMove(_controller.automaticMove());
       }
     } catch (e) {
       _error = userMessage(e, 'لسه مقدرناش نحفظ. جرّب تاني.');
@@ -813,7 +813,7 @@ class MatchGameProvider extends ChangeNotifier {
       final autoMove = _controller.automaticMove();
 
       if (autoMove != null && autoMoveDelay == Duration.zero) {
-        _controller.pendingMove = autoMove;
+        _controller.offerAutomaticMove(autoMove);
       }
 
       // حفظ الحالة الجديدة بعد الحركة (اللعب مقفول أثناء الحفظ).
@@ -1055,7 +1055,7 @@ class MatchGameProvider extends ChangeNotifier {
         samePosition(session.engine.state, expectedState) &&
         _controller.pendingMove == null &&
         !isSnapshotSaveBlocked) {
-      _controller.pendingMove = move;
+      _controller.offerAutomaticMove(move);
       notifyListeners();
     }
   }

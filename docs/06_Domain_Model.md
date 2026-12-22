@@ -19,7 +19,7 @@
 | `matches` | `tournament_id`، `match_number` (1، 2... في البطولة)، `status`، `players_count`، `game_mode`، `limit_rounds`/`limit_minutes`، `starting_seat`، `is_final`، `seat_colors` (ألوان المقاعد، فاضي = العادي)، `game_state_json` (اللقطة وقت اللعب)، `summary_json` (سجل المباراة بعد ما تخلص، ومن 2026-12-09 فيه قواعد المباراة `rules`)، `initial_state_json` + `engine_version` (بداية المباراة المتسجلة، لإعادة المباريات) |
 | `match_players` | `match_id`، `player_id`، `seat`، `rank`، `points`، `finished`، `withdrawn`، `team_id` (فريد: مقعد واحد ولاعب واحد لكل مباراة) |
 | `match_player_stats` | لكل لاعب في مباراة منتهية: أكل، اتاكل، ستات، رميات، قطع وصلت |
-| `match_actions` | كل اللي حصل في المباراة بالترتيب (`seq`): `kind` (`roll`، `move`، `withdraw`، `limit_end`)، `seat`، `dice`، `move`، `automatic`، `play_seconds` (فاضي لحد تسجيل المباريات) |
+| `match_actions` | كل اللي حصل في المباراة بالترتيب (`seq`): `kind` (`roll`، `move`، `withdraw`، `limit_end`)، `seat`، `dice`، `move`، `automatic`، `play_seconds`. الـ `move` هو `[رقم القطعة، رقم الرمية في الدور، الخطوات]`، من غير خطوات لو القطعة خرجت من البيت (`match_recording.dart`) |
 
 القيم المتخزنة للحالات من `MatchStatus.x.dbValue` و`TournamentStatus.x.dbValue` (`core/database/status_values.dart`). الكمبيوتر صفوف حقيقية في `players` بـ id بيبدأ بـ `bot-`.
 

@@ -29,6 +29,16 @@ class MatchController {
   /// the one a person picked, or the computer's.
   MoveOption? pendingMove;
 
+  // The last move offered by [offerAutomaticMove].
+  MoveOption? _automaticMove;
+
+  /// Offers a move nobody tapped to the board: the only legal one, or the
+  /// computer's choice.
+  void offerAutomaticMove(MoveOption? move) {
+    pendingMove = move;
+    _automaticMove = move;
+  }
+
   bool get isPlaying => session?.state.turnState.isPlaying ?? false;
 
   AvailableRolls get availableRolls =>
@@ -288,6 +298,10 @@ class MatchController {
     clearChoices();
     final before = session.state;
     session.engine.rollDice();
+    final after = session.state;
+    if (!identical(before, after)) {
+      session.recorder?.rolled(before, after, session.engine.lastRolledValue!);
+    }
     return before;
   }
 
@@ -295,6 +309,13 @@ class MatchController {
   LudoGameState play(MatchGameSession session, MoveOption move) {
     final before = session.state;
     session.engine.executeMove(move);
+    session.recorder?.moved(
+      before,
+      session.state,
+      move,
+      automatic: identical(move, _automaticMove),
+    );
+    _automaticMove = null;
     clearChoices();
     return before;
   }
@@ -314,7 +335,9 @@ class MatchController {
   /// [playerId] withdraws from [session].
   void withdraw(MatchGameSession session, String playerId) {
     final wasTheirTurn = session.currentPlayerId == playerId;
+    final before = session.state;
     session.engine.withdraw(playerId);
+    session.recorder?.withdrew(before, session.state, playerId);
     // Another player's choices and offered move stay as they were.
     if (wasTheirTurn || session.isFinished) clearChoices();
   }

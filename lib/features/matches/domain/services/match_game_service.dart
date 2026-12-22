@@ -16,11 +16,13 @@ import 'package:ludo_rank/features/players/domain/bot_players.dart';
 import '../entities/match.dart';
 import '../entities/match_status.dart';
 import '../entities/seat_colors.dart';
+import '../repositories/match_actions_repository.dart';
 import '../repositories/match_game_state_repository.dart';
 import '../repositories/match_record_repository.dart';
 import '../repositories/match_repository.dart';
 import 'match_game_session.dart';
 import 'match_points_calculator.dart';
+import 'match_recorder.dart';
 
 import 'match_game_state_validator.dart';
 
@@ -59,6 +61,10 @@ class MatchGameService {
   /// (in the result transaction). Null in tests that do not need it.
   final MatchRecordRepository? recordRepository;
 
+  /// Records new matches so they can be replayed. Null in tests that do
+  /// not need it: nothing is recorded.
+  final MatchActionsRepository? actionsRepository;
+
   /// Optional (tests can leave it out): ends the tournament when its
   /// final is finished.
   final TournamentLifecycleService? tournamentLifecycle;
@@ -69,6 +75,7 @@ class MatchGameService {
 
   const MatchGameService({
     this.recordRepository,
+    this.actionsRepository,
     required this.matchRepository,
     required this.matchPlayerRepository,
     this.tournamentLifecycle,
@@ -165,10 +172,12 @@ class MatchGameService {
       match: playingMatch,
       matchPlayers: matchPlayers,
       engine: engine,
+      recorder: actionsRepository == null ? null : MatchRecorder(),
     );
 
     // نحفظ الحالة الابتدائية قبل اعتماد المباراة كـ Playing.
     await saveSnapshot(session: session);
+    await actionsRepository?.start(matchId, session.state);
 
     // لا نغيّر حالة المباراة إلى Playing إلا بعد نجاح الحفظ.
     await matchRepository.update(playingMatch);
@@ -240,7 +249,31 @@ class MatchGameService {
       match: match,
       matchPlayers: matchPlayers,
       engine: engine,
+      recorder: await _resumeRecording(match.id, savedState),
     );
+  }
+
+  /// Goes on recording a match that was recorded from its start up to
+  /// [state]. Otherwise null: the match goes on without a recording, and
+  /// what is left of a broken one is removed with the result.
+  Future<MatchRecorder?> _resumeRecording(
+    String matchId,
+    LudoGameState state,
+  ) async {
+    try {
+      final recording = await actionsRepository?.load(matchId);
+      if (recording == null) return null;
+      if (recording.endsOn(state)) {
+        return MatchRecorder(
+          savedActions: recording.actions.length,
+          savedPlaySeconds: recording.playSeconds,
+        );
+      }
+      log('The recording of $matchId does not lead to its board: stopped');
+    } on FormatException catch (e) {
+      log('The recording of $matchId cannot be read: $e');
+    }
+    return null;
   }
 
   /// Returns the current GameResult from the running session.
@@ -268,10 +301,30 @@ class MatchGameService {
       state: session.state,
     );
 
-    await gameStateRepository.saveGameState(
-      matchId: session.match.id,
-      state: session.state,
-    );
+    await _saveBoard(session);
+  }
+
+  /// Saves the board together with the actions that led to it, or neither.
+  Future<void> _saveBoard(MatchGameSession session) async {
+    final state = session.state;
+    final actions = session.recorder?.unsaved;
+
+    if (actions == null || actions.actions.isEmpty) {
+      await gameStateRepository.saveGameState(
+        matchId: session.match.id,
+        state: state,
+      );
+      return;
+    }
+
+    await transactionRunner.run(() async {
+      await gameStateRepository.saveGameState(
+        matchId: session.match.id,
+        state: state,
+      );
+      await actionsRepository?.append(session.match.id, actions);
+    });
+    session.recorder?.markSaved(actions);
   }
 
   /// Saves the final (finished) board of a match that is still Playing.
@@ -290,10 +343,7 @@ class MatchGameService {
       state: session.state,
     );
 
-    await gameStateRepository.saveGameState(
-      matchId: session.match.id,
-      state: session.state,
-    );
+    await _saveBoard(session);
   }
 
   /// Completes a running match using the result produced by
@@ -410,6 +460,13 @@ class MatchGameService {
       await tournamentLifecycle?.finishAfterFinal(match.tournamentId);
     }
     await recordRepository?.saveRecord(matchId: match.id, state: session.state);
+    final recorder = session.recorder;
+    if (recorder == null) {
+      await actionsRepository?.clear(match.id);
+    } else {
+      // Empty unless saving the final board failed just before.
+      await actionsRepository?.append(match.id, recorder.unsaved);
+    }
     await gameStateRepository.clearGameState(match.id);
 
     return List.unmodifiable(updatedPlayers);

@@ -324,14 +324,20 @@ void main() {
               seq: 2,
               kind: 'move',
               seat: const Value(2),
-              move: const Value('{"exit":"t1","roll":1}'),
+              move: const Value('[1,1]'),
               automatic: const Value(true),
             ),
             MatchActionsCompanion.insert(
               matchId: match,
               seq: 3,
-              kind: 'limit_end',
+              kind: 'withdraw',
+              seat: const Value(1),
               playSeconds: const Value(9),
+            ),
+            MatchActionsCompanion.insert(
+              matchId: match,
+              seq: 4,
+              kind: 'limit_end',
             ),
           ],
         ]);
@@ -432,12 +438,24 @@ void main() {
       }
     });
 
-    test('an action of another shape is refused as damaged', () async {
+    test('an action that makes no sense is refused as damaged', () async {
       final files = await exportWithNewData();
       for (final broken in [
         [1, 'roll'],
         ['1', 'roll', 1, 6, null, false, 0],
         'roll',
+        [2, 'roll', 1, 6, null, false, 0],
+        [1, 'jump', 1, 6, null, false, 0],
+        [1, 'roll', 1, 7, null, false, 0],
+        [1, 'roll', 1, null, null, false, 0],
+        [1, 'roll', 5, 6, null, false, 0],
+        [1, 'roll', null, 6, null, false, 0],
+        [1, 'roll', 1, 6, null, false, -1],
+        [1, 'move', 1, null, null, false, 0],
+        [1, 'move', 1, null, '[4,1]', false, 0],
+        [1, 'move', 1, null, '[0,1,7]', false, 0],
+        [1, 'move', 1, null, 'nonsense', false, 0],
+        [1, 'withdraw', 1, 6, null, false, 0],
       ]) {
         final data =
             jsonDecode(await files.jsonFile.readAsString())
@@ -455,6 +473,7 @@ void main() {
               RestoreFailureReason.damaged,
             ),
           ),
+          reason: '$broken',
         );
       }
     });

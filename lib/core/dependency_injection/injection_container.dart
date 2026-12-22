@@ -62,7 +62,9 @@ import 'package:ludo_rank/features/tournament_players/domain/repositories/tourna
 import 'package:ludo_rank/features/tournament_players/presentation/providers/tournament_player_provider.dart';
 // Match
 import 'package:ludo_rank/features/matches/data/data_sources/local/match_dao.dart';
+import 'package:ludo_rank/features/matches/data/repositories/match_actions_repository_impl.dart';
 import 'package:ludo_rank/features/matches/data/repositories/match_repository_impl.dart';
+import 'package:ludo_rank/features/matches/domain/repositories/match_actions_repository.dart';
 import 'package:ludo_rank/features/matches/domain/repositories/match_repository.dart';
 import 'package:ludo_rank/features/matches/presentation/providers/match_provider.dart';
 import 'package:ludo_rank/features/matches/domain/use_cases/create_match.dart';
@@ -183,6 +185,7 @@ Future<void> initDependencies({
     () => CancelMatch(
       matchRepository: sl<MatchRepository>(),
       gameStateRepository: sl<MatchGameStateRepository>(),
+      actionsRepository: sl<MatchActionsRepository>(),
       transactionRunner: DriftTransactionRunner(sl<AppDatabase>()),
     ),
   );
@@ -204,6 +207,10 @@ Future<void> initDependencies({
     () => MatchRecordRepositoryImpl(sl<AppDatabase>()),
   );
 
+  sl.registerLazySingleton<MatchActionsRepository>(
+    () => MatchActionsRepositoryImpl(sl<AppDatabase>()),
+  );
+
   sl.registerLazySingleton<MatchGameService>(
     () => MatchGameService(
       recordRepository: sl<MatchRecordRepository>(),
@@ -211,6 +218,7 @@ Future<void> initDependencies({
       matchRepository: sl<MatchRepository>(),
       matchPlayerRepository: sl<MatchPlayerRepository>(),
       gameStateRepository: sl<MatchGameStateRepository>(),
+      actionsRepository: sl<MatchActionsRepository>(),
       transactionRunner: DriftTransactionRunner(sl<AppDatabase>()),
       log: debugPrint,
     ),
