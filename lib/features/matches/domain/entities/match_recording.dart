@@ -118,6 +118,13 @@ final class RecordedAction extends Equatable {
   List<Object?> get props => [kind, seat, dice, move, automatic, playSeconds];
 }
 
+/// Actions to save with the board they led to.
+typedef UnsavedActions = ({
+  /// The place of the first one in the match (1 = the match's first).
+  int firstSeq,
+  List<RecordedAction> actions,
+});
+
 /// A recorded match: the board before the first roll and everything that
 /// happened after it.
 class MatchRecording {
@@ -199,16 +206,11 @@ class MatchRecording {
 
   /// Whether playing the match again ends on [state], so the recording can
   /// go on from there. Seconds saved after the last action are not in any
-  /// action yet, so they may differ.
+  /// action yet, so they may differ. Throws like [replay], or whatever the
+  /// engine throws on a first board that makes no sense.
   bool endsOn(LudoGameState state) {
-    if (engineVersion != LudoGameEngine.engineVersion) return false;
     if (playSeconds > state.record.playSeconds) return false;
-    final LudoGameState last;
-    try {
-      last = replay().lastOrNull ?? initialState;
-    } on StateError {
-      return false;
-    }
+    final last = replay().lastOrNull ?? initialState;
     return last.copyWith(
           record: last.record.copyWith(playSeconds: state.record.playSeconds),
         ) ==

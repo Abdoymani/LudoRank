@@ -26,7 +26,8 @@ class MatchController {
   int? get selectedRollSequence => _selectedRollSequence;
 
   /// The move the board plays next by itself: the engine's automatic move,
-  /// the one a person picked, or the computer's.
+  /// the one a person picked, or the computer's. Set the ones nobody tapped
+  /// with [offerAutomaticMove], so they are recorded as automatic.
   MoveOption? pendingMove;
 
   // The last move offered by [offerAutomaticMove].

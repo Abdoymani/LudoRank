@@ -14,12 +14,13 @@ import '../../../helpers/test_app.dart';
 import 'recorded_match_driver.dart';
 
 /// Matches recorded once and kept as they were stored
-/// (`test/fixtures/recorded_matches/`). Whatever changes later in the engine
-/// or in how a recording is read, they must replay to the same final board:
-/// people's recorded matches depend on it.
+/// (`test/fixtures/recorded_matches/`). While
+/// LudoGameEngine.engineVersion stays the same, whatever changes in the
+/// engine or in how a recording is read, they must replay to the same final
+/// board: people's recorded matches depend on it.
 ///
 /// A file that exists is never written again. If one fails, the change broke
-/// old recordings: fix the change. Only a new LudoGameEngine.engineVersion
+/// old recordings: fix the change. Only a new engineVersion
 /// (a rule changed on purpose) replaces them: delete the files, then
 ///   UPDATE_RECORDED_MATCHES=1 flutter test test/features/matches/recording/reference_matches_test.dart
 /// (the same command adds the file of a new game mode).
@@ -27,14 +28,34 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   const matches = <String, _Setup>{
-    'fast_two_people': (mode: GameMode.fast, people: 2, computers: 0),
-    'classic_computers': (mode: GameMode.classic, people: 1, computers: 2),
+    'fast_two_people': (
+      mode: GameMode.fast,
+      people: 2,
+      computers: 0,
+      withdrawal: false,
+      minutes: null,
+    ),
+    'classic_computers': (
+      mode: GameMode.classic,
+      people: 1,
+      computers: 2,
+      withdrawal: false,
+      minutes: null,
+    ),
     'two_tokens_withdrawal': (
       mode: GameMode.twoTokens,
       people: 4,
       computers: 0,
+      withdrawal: true,
+      minutes: null,
     ),
-    'hunter_time_limit': (mode: GameMode.hunter, people: 3, computers: 0),
+    'hunter_time_limit': (
+      mode: GameMode.hunter,
+      people: 3,
+      computers: 0,
+      withdrawal: false,
+      minutes: 5,
+    ),
   };
 
   test('every game mode has one', () {
@@ -48,7 +69,7 @@ void main() {
           Platform.environment['UPDATE_RECORDED_MATCHES'] == '1') {
         file
           ..createSync(recursive: true)
-          ..writeAsStringSync(await _record(name, setup));
+          ..writeAsStringSync(await _record(setup));
       }
       expect(file.existsSync(), isTrue, reason: 'see this file\'s doc comment');
 
@@ -61,7 +82,9 @@ void main() {
         ),
         engineVersion: stored['engineVersion'] as int,
         actions: MatchActionsRepositoryImpl.actionsOf(
-          MatchActionsJson.decode(stored['recording'] as Map<String, dynamic>),
+          MatchActionsJson.decode(
+            stored['recording'] as Map<String, dynamic>,
+          ).toList(),
         ),
       );
       final last = LudoGameStateJsonCodec.decode(
@@ -71,16 +94,22 @@ void main() {
       expect(recording.replay().last, last);
       expect(
         recording.actions.any((a) => a.kind == RecordedActionKind.withdraw),
-        name.contains('withdrawal'),
+        setup.withdrawal,
       );
-      expect(last.endedByLimit, name.contains('limit'));
+      expect(last.endedByLimit, setup.minutes != null);
     });
   }
 }
 
-typedef _Setup = ({GameMode mode, int people, int computers});
+typedef _Setup = ({
+  GameMode mode,
+  int people,
+  int computers,
+  bool withdrawal,
+  int? minutes,
+});
 
-Future<String> _record(String name, _Setup setup) async {
+Future<String> _record(_Setup setup) async {
   final app = TestApp();
   await app.setUp();
   final driver = RecordedMatchDriver(app);
@@ -89,19 +118,17 @@ Future<String> _record(String name, _Setup setup) async {
       people: setup.people,
       computers: setup.computers,
       mode: setup.mode,
-      limit: name.contains('limit')
-          ? const MatchLimit(minutes: 5)
-          : MatchLimit.none,
+      limit: MatchLimit(minutes: setup.minutes),
       startingSeat: 2,
     ),
     seed: 2026,
   );
   final session = driver.controller.session!;
   for (var step = 1; !session.isFinished; step++) {
-    if (step == 30 && name.contains('withdrawal')) {
+    if (step == 30 && setup.withdrawal) {
       driver.controller.withdraw(session, session.matchPlayers[2].playerId);
     } else {
-      if (name.contains('limit')) session.engine.addPlayTime(1 + step % 4);
+      if (setup.minutes != null) session.engine.addPlayTime(1 + step % 4);
       driver.act();
     }
     await driver.save();
@@ -109,5 +136,16 @@ Future<String> _record(String name, _Setup setup) async {
   final match = await app.database.matchDao.getMatchById(driver.matchId);
   final [recording] = MatchActionsJson.encode(await driver.rows());
   await app.tearDown();
-  return '${const JsonEncoder.withIndent(' ').convert({'engineVersion': match!.engineVersion, 'initialState': match.initialStateJson, 'finalState': LudoGameStateJsonCodec.encode(session.state)}).replaceFirst(RegExp(r'\n}$'), '')},\n "recording": ${jsonEncode(recording)}\n}\n';
+  // One entry per line, so a diff of the file can be read.
+  final entries = {
+    'engineVersion': match!.engineVersion,
+    'initialState': match.initialStateJson,
+    'finalState': LudoGameStateJsonCodec.encode(session.state),
+    'recording': recording,
+  };
+  final lines = [
+    for (final MapEntry(:key, :value) in entries.entries)
+      ' ${jsonEncode(key)}: ${jsonEncode(value)}',
+  ];
+  return '{\n${lines.join(',\n')}\n}\n';
 }

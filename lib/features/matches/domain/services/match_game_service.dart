@@ -270,8 +270,9 @@ class MatchGameService {
         );
       }
       log('The recording of $matchId does not lead to its board: stopped');
-    } on FormatException catch (e) {
-      log('The recording of $matchId cannot be read: $e');
+    } catch (e) {
+      // Whatever is wrong with a recording, the match itself goes on.
+      log('The recording of $matchId cannot go on: $e');
     }
     return null;
   }

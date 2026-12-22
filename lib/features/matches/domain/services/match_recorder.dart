@@ -3,13 +3,6 @@ import 'package:ludo_rank/features/ludo_game/domain/models/move_option.dart';
 
 import '../entities/match_recording.dart';
 
-/// Actions to save with the board they led to.
-typedef UnsavedActions = ({
-  /// The place of the first one in the match (1 = the match's first).
-  int firstSeq,
-  List<RecordedAction> actions,
-});
-
 /// Remembers what happened in the open match until it is saved with the
 /// board. An action whose save failed stays here for the retry.
 class MatchRecorder {

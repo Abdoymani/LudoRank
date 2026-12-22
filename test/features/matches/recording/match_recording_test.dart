@@ -4,6 +4,8 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ludo_rank/core/database/database.dart' show AppDatabase;
 import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
+import 'package:ludo_rank/features/backup/data/backup_restore_service.dart';
+import 'package:ludo_rank/features/backup/data/data_export_service.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/ludo_game_state.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/match_record.dart';
 import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
@@ -348,9 +350,80 @@ void main() {
     test('its first board cannot be read', () {
       return playAfter(["UPDATE matches SET initial_state_json = '{'"]);
     });
+    test('its first board makes no sense', () {
+      return playAfter([
+        "UPDATE matches SET initial_state_json = replace(initial_state_json, "
+            "'\"currentPlayerIndex\":0', '\"currentPlayerIndex\":9')",
+      ]);
+    });
     test('another engine version recorded it', () {
       return playAfter(['UPDATE matches SET engine_version = 2']);
     });
+  });
+
+  group('a recording is not read when', () {
+    Future<void> expectUnreadable(String change) async {
+      await driver.start(await driver.addMatch(), seed: 6);
+      for (var i = 0; i < 4; i++) {
+        driver.act();
+        await driver.save();
+      }
+      expect((await driver.rows()).map((r) => r.kind).toSet(), {
+        'roll',
+        'move',
+      });
+      await app.database.customStatement('UPDATE match_actions SET $change');
+      await expectLater(driver.recording(), throwsFormatException);
+    }
+
+    for (final change in [
+      "kind = 'jump'",
+      "dice = 7 WHERE kind = 'roll'",
+      "dice = NULL WHERE kind = 'roll'",
+      "dice = 3 WHERE kind = 'move'",
+      'seat = 5',
+      'seat = NULL',
+      'play_seconds = -1',
+      "move = NULL WHERE kind = 'move'",
+      "move = '[4,1]' WHERE kind = 'move'",
+      "move = '[0,1,7]' WHERE kind = 'move'",
+      "move = 'nonsense' WHERE kind = 'move'",
+      "kind = 'limit_end' WHERE kind = 'roll'",
+      'seq = 9 WHERE seq = 4',
+    ]) {
+      test(change, () => expectUnreadable(change));
+    }
+  });
+
+  test('a broken recording never stops a JSON backup from coming '
+      'back', () async {
+    await driver.start(await driver.addMatch(), seed: 6);
+    for (var i = 0; i < 6; i++) {
+      driver.act();
+      await driver.save();
+    }
+    final board = await savedBoard();
+    await app.database.customStatement(
+      "UPDATE match_actions SET dice = 9 WHERE kind = 'roll'",
+    );
+    final dir = await Directory.systemTemp.createTemp('recording');
+    addTearDown(() => dir.delete(recursive: true));
+    final files = await DataExportService(
+      database: app.database,
+      waitForPendingSaves: () async {},
+      outputDirectory: () async => dir,
+      now: () => DateTime(2026),
+    ).export();
+    final restore = BackupRestoreService(
+      database: app.database,
+      waitForPendingSaves: () async {},
+      stagingDirectory: () async => dir,
+      safetyDirectory: () async => dir,
+    );
+    await restore.apply(await restore.inspect(files.jsonFile));
+    await driver.resume();
+    expect(driver.controller.session!.recorder, isNull);
+    expect(driver.controller.session!.state, board);
   });
 
   test('who moved: a tap, auto-move or the computer', () async {

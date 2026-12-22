@@ -1,7 +1,6 @@
 import 'package:ludo_rank/features/ludo_game/domain/models/ludo_game_state.dart';
 
 import '../entities/match_recording.dart';
-import '../services/match_recorder.dart';
 
 /// Keeps what a match needs to be replayed. Every write belongs in the
 /// transaction that saves the board (or the match status) it goes with.

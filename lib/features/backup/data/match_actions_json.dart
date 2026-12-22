@@ -1,5 +1,4 @@
 import 'package:ludo_rank/core/database/database.dart';
-import 'package:ludo_rank/features/matches/data/repositories/match_actions_repository_impl.dart';
 
 /// How match_actions rows are written in an export: one item per match,
 /// each action a short list. As ordinary rows (every column name and the
@@ -44,17 +43,12 @@ abstract final class MatchActionsJson {
   }
 
   /// The rows of one item. Throws [FormatException] or [TypeError] when
-  /// it is not shaped as [encode] writes it, an action is missing, or one
-  /// makes no sense (an unknown kind, a die of 7...). Whether the actions
-  /// can be played on the board is not checked: only a replay needs that,
-  /// and it must never stop someone's data from coming back.
-  static List<MatchActionData> decode(Map<String, dynamic> match) {
-    final rows = _rowsOf(match).toList(growable: false);
-    MatchActionsRepositoryImpl.actionsOf(rows);
-    return rows;
-  }
-
-  static Iterable<MatchActionData> _rowsOf(Map<String, dynamic> match) sync* {
+  /// it is not shaped as [encode] writes it.
+  ///
+  /// Whether an action makes sense is checked when the recording is read
+  /// (MatchActionsRepository.load), as for a .db backup: one bad recording
+  /// must not stop all the other data from coming back.
+  static Iterable<MatchActionData> decode(Map<String, dynamic> match) sync* {
     final matchId = match['matchId'] as String;
     final actions = match['actions'] as List;
     for (final action in actions) {
