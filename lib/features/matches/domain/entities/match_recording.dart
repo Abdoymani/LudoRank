@@ -144,7 +144,9 @@ class MatchRecording {
   /// Plays the match again and returns the board after each roll, move and
   /// withdrawal, in order.
   ///
-  /// Throws [StateError] when the actions do not fit the board, or when the
+  /// Throws [StateError] when the actions do not fit the board, a roll or a
+  /// move is not from the player whose turn it was, the end by the limit is
+  /// marked where it did not happen (or not marked where it did), or the
   /// match was played with another engine version.
   List<LudoGameState> replay() {
     if (engineVersion != LudoGameEngine.engineVersion) {
@@ -154,6 +156,7 @@ class MatchRecording {
     // The places of the boards to return: play time is an engine action of
     // its own, but not something that happened on the board.
     final boards = <int>[];
+    final onBoard = <RecordedAction>[];
     for (final action in actions) {
       if (action.playSeconds > 0) {
         engineActions.add(PlayTimeAction(action.playSeconds));
@@ -161,13 +164,41 @@ class MatchRecording {
       final engineAction = _engineAction(action);
       if (engineAction == null) continue;
       boards.add(engineActions.length);
+      onBoard.add(action);
       engineActions.add(engineAction);
     }
     final states = LudoGameEngine.replay(
       initial: initialState,
       actions: engineActions,
     );
-    return [for (final index in boards) states[index]];
+    final played = [for (final index in boards) states[index]];
+    _checkTurns(onBoard, played);
+    _checkLimitEnd((played.lastOrNull ?? initialState).endedByLimit);
+    return played;
+  }
+
+  /// The engine plays a roll for whoever's turn it is, so a wrong seat
+  /// would only show in the replay.
+  void _checkTurns(List<RecordedAction> onBoard, List<LudoGameState> played) {
+    var before = initialState;
+    for (final (index, action) in onBoard.indexed) {
+      if (action.kind != RecordedActionKind.withdraw &&
+          action.seat != before.currentPlayer.seat) {
+        throw StateError('seat ${action.seat} acted out of turn');
+      }
+      before = played[index];
+    }
+  }
+
+  /// The mark comes once, right after the action the limit ended the match
+  /// with, and only then.
+  void _checkLimitEnd(bool endedByLimit) {
+    final mark = actions.indexWhere(
+      (action) => action.kind == RecordedActionKind.limitEnd,
+    );
+    if (mark != (endedByLimit ? actions.length - 1 : -1)) {
+      throw StateError('the end by the limit is marked at $mark');
+    }
   }
 
   EngineAction? _engineAction(RecordedAction action) {
@@ -209,7 +240,13 @@ class MatchRecording {
   /// action yet, so they may differ. Throws like [replay], or whatever the
   /// engine throws on a first board that makes no sense.
   bool endsOn(LudoGameState state) {
-    if (playSeconds > state.record.playSeconds) return false;
+    // Taken off one by one: added up, broken values could pass the largest
+    // number there is and look small again.
+    var secondsLeft = state.record.playSeconds;
+    for (final action in actions) {
+      if (action.playSeconds > secondsLeft) return false;
+      secondsLeft -= action.playSeconds;
+    }
     final last = replay().lastOrNull ?? initialState;
     return last.copyWith(
           record: last.record.copyWith(playSeconds: state.record.playSeconds),

@@ -247,6 +247,89 @@ void main() {
     });
   });
 
+  group('the result cannot be saved and the app closes', () {
+    for (final boardFails in [false, true]) {
+      for (final recorded in [true, false]) {
+        test(
+          'the points come once${boardFails ? ', the last move is played '
+                    'again' : ''} (${recorded ? 'recorded' : 'not recorded'})',
+          () async {
+            final dir = await Directory.systemTemp.createTemp('result');
+            addTearDown(() => dir.delete(recursive: true));
+            Future<void> openApp() => app.setUp(
+              on: NativeDatabase(
+                File('${dir.path}/app.db'),
+                setup: AppDatabase.setUpConnection,
+              ),
+            );
+            await app.tearDown();
+            await openApp();
+            await driver.start(await driver.addMatch(), seed: 2);
+            final id = driver.matchId;
+            if (!recorded) {
+              await sl<MatchActionsRepository>().clear(id);
+              await driver.resume();
+              expect(driver.controller.session!.recorder, isNull);
+            }
+            late LudoGameState beforeLastMove;
+            while (true) {
+              beforeLastMove = driver.controller.session!.state;
+              driver.act();
+              if (driver.controller.session!.isFinished) break;
+              await driver.save();
+            }
+            final finalBoard = driver.controller.session!.state;
+
+            Future<List<(int?, int)>> places() async => [
+              for (final p in await (app.database.select(
+                app.database.matchPlayers,
+              )..where((p) => p.matchId.equals(id))).get())
+                (p.rank, p.points),
+            ];
+            await app.database.customStatement(
+              'CREATE TRIGGER no_result BEFORE UPDATE ON match_players '
+              "BEGIN SELECT RAISE(ABORT, 'disk full'); END",
+            );
+            if (boardFails) {
+              await app.database.customStatement(
+                'CREATE TRIGGER no_board BEFORE UPDATE OF game_state_json '
+                'ON matches WHEN NEW.game_state_json IS NOT NULL '
+                "BEGIN SELECT RAISE(ABORT, 'disk full'); END",
+              );
+            }
+            await expectLater(driver.save(), throwsA(anything));
+
+            await app.tearDown();
+            await openApp();
+            await app.database.customStatement('DROP TRIGGER no_result');
+            await app.database.customStatement(
+              'DROP TRIGGER IF EXISTS no_board',
+            );
+            expect(await places(), everyElement((null, 0)));
+            await driver.resume();
+            final session = driver.controller.session!;
+            expect(session.state, boardFails ? beforeLastMove : finalBoard);
+            expect(session.recorder, recorded ? isNotNull : isNull);
+
+            while (!session.isFinished) {
+              driver.act();
+              if (!session.isFinished) await driver.save();
+            }
+            await driver.save();
+            expect(await places(), unorderedEquals([(1, 2), (2, 1)]));
+            await expectLater(driver.save(), throwsStateError);
+            expect(await places(), unorderedEquals([(1, 2), (2, 1)]));
+            if (recorded) {
+              expect((await driver.recording())!.replay().last, session.state);
+            } else {
+              expect(await countActions(id), 0);
+            }
+          },
+        );
+      }
+    }
+  });
+
   group('cancelling removes the recording', () {
     Future<List<String>> twoMatches() async {
       final ids = <String>[];
@@ -317,7 +400,15 @@ void main() {
       final session = driver.controller.session!;
       expect(session.recorder, isNull);
       expect(session.state, board);
-      while (!session.isFinished) {
+      // The next action happens once, is saved, and is there after opening
+      // the match again.
+      driver.act();
+      await driver.save();
+      final next = session.state;
+      expect(next, isNot(board));
+      await driver.resume();
+      expect(driver.controller.session!.state, next);
+      while (!driver.controller.session!.isFinished) {
         driver.act();
         await driver.save();
       }
@@ -358,6 +449,101 @@ void main() {
     });
     test('another engine version recorded it', () {
       return playAfter(['UPDATE matches SET engine_version = 2']);
+    });
+    test('its seconds add up to more than a number can hold', () {
+      return playAfter([
+        'UPDATE match_actions SET play_seconds = 9223372036854775807 '
+            'WHERE seq = 1',
+        'UPDATE match_actions SET play_seconds = 1 WHERE seq = 2',
+      ]);
+    });
+    test('its seconds add up to one more than the match has', () {
+      return playAfter([
+        'UPDATE match_actions SET play_seconds = 1 WHERE seq = 3',
+      ]);
+    });
+    for (final seat in [2, 4]) {
+      test('a roll is from seat $seat, whose turn it was not', () {
+        return playAfter([
+          "UPDATE match_actions SET seat = $seat WHERE kind = 'roll'",
+        ]);
+      });
+    }
+    test('one roll is from the other player', () {
+      return playAfter([
+        'UPDATE match_actions SET seat = CASE seat WHEN 1 THEN 3 ELSE 1 END '
+            "WHERE seq = (SELECT max(seq) FROM match_actions WHERE kind = 'roll')",
+      ]);
+    });
+    for (final (place, sql) in [
+      ('last', "(match_id, seq, kind) SELECT id, 11, 'limit_end' FROM matches"),
+      (
+        'twice',
+        "(match_id, seq, kind) SELECT id, 11, 'limit_end' FROM matches "
+            "UNION ALL SELECT id, 12, 'limit_end' FROM matches",
+      ),
+    ]) {
+      test('it says that the limit ended the match: $place', () {
+        return playAfter(['INSERT INTO match_actions $sql']);
+      });
+    }
+    test('it says that the limit ended the match: in the middle', () {
+      return playAfter([
+        'UPDATE match_actions SET seq = -seq - 1 WHERE seq > 5',
+        'UPDATE match_actions SET seq = -seq WHERE seq < 0',
+        'INSERT INTO match_actions (match_id, seq, kind) '
+            "SELECT id, 6, 'limit_end' FROM matches",
+      ]);
+    });
+  });
+
+  group('a match that its limit ended', () {
+    Future<MatchRecording> play() async {
+      await driver.start(
+        await driver.addMatch(limit: const MatchLimit(minutes: 1)),
+        seed: 6,
+      );
+      final session = driver.controller.session!;
+      while (!session.isFinished) {
+        session.engine.addPlayTime(7);
+        driver.act();
+        await driver.save();
+      }
+      expect(session.state.endedByLimit, isTrue);
+      return (await driver.recording())!;
+    }
+
+    bool endsWith(MatchRecording recording, List<RecordedAction> actions) =>
+        MatchRecording(
+          initialState: recording.initialState,
+          engineVersion: recording.engineVersion,
+          actions: actions,
+        ).endsOn(driver.controller.session!.state);
+
+    test('says so once, at its end', () async {
+      final recording = await play();
+      final actions = recording.actions;
+      final mark = actions.last;
+      expect(mark.kind, RecordedActionKind.limitEnd);
+      expect(endsWith(recording, actions), isTrue);
+
+      final played = actions.sublist(0, actions.length - 1);
+      expect(() => endsWith(recording, played), throwsStateError);
+      expect(() => endsWith(recording, [...actions, mark]), throwsStateError);
+      expect(
+        () => endsWith(recording, [...played.take(3), mark, ...played.skip(3)]),
+        throwsStateError,
+      );
+    });
+
+    test('has exactly the seconds of its actions', () async {
+      final recording = await play();
+      final state = driver.controller.session!.state;
+      final seconds = state.record.playSeconds;
+      LudoGameState after(int seconds) =>
+          state.copyWith(record: state.record.copyWith(playSeconds: seconds));
+      expect(recording.endsOn(after(seconds + 1)), isTrue);
+      expect(recording.endsOn(after(seconds - 1)), isFalse);
     });
   });
 
