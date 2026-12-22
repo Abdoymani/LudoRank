@@ -36,6 +36,27 @@ abstract final class JsonImportLimits {
   };
 }
 
+/// The lists of a JSON export, and the first schema whose exports had each.
+abstract final class JsonExportLists {
+  /// An export from that schema or a later one always holds the list, and
+  /// its length in `counts`, even when the list is empty. So a list that is
+  /// not there was lost: it never means that someone chose to leave it out
+  /// (an export that leaves something out on purpose must say so in a field
+  /// of its own). 1 = every export there ever was.
+  ///
+  /// When a new list is added to the export, add it here with the new schema.
+  static const Map<String, int> firstSchema = {
+    'players': 1,
+    'tournaments': 1,
+    'tournamentPlayers': 1,
+    'matches': 1,
+    'matchPlayers': 1,
+    'matchPlayerStats': 9,
+    'tournamentTeams': 14,
+    'matchActions': 14,
+  };
+}
+
 /// Values for tournament fields that older exports do not have.
 abstract final class TournamentJsonDefaults {
   static const Map<String, Object?> values = {
