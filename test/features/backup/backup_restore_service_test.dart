@@ -1330,6 +1330,10 @@ void main() {
             },
       ];
       data['matchPlayerStats'] = <Object?>[];
+      final counts = data['counts'] as Map<String, dynamic>;
+      for (final key in counts.keys) {
+        counts[key] = (data[key] as List).length;
+      }
       final file = File('${dir.path}/large.json')
         ..writeAsStringSync(jsonEncode(data));
 
