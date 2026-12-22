@@ -897,6 +897,66 @@ void main() {
       expect(find.byType(MatchGamePage), findsNothing);
     });
 
+    for (final how in ['android back', 'the arrow']) {
+      testWidgets('$how asks before leaving a result that is not saved', (
+        tester,
+      ) async {
+        final h = await open(
+          tester,
+          players: [oneFromHome('a'), people().last],
+          dice: const [1],
+        );
+        final result = h.service.completeMatchResult;
+        h.service.completeMatchResult = null;
+        await h.roll(tester);
+        await run(tester, second);
+        expect(h.provider!.isGameFinished, isTrue);
+        expect(h.provider!.isFinished, isFalse);
+
+        final leave = find.text('الخروج رغم ذلك');
+        Future<void> back() async {
+          if (how == 'android back') {
+            await tester.binding.handlePopRoute();
+          } else {
+            await tester.tap(find.byTooltip('رجوع'));
+          }
+          await run(tester, second);
+        }
+
+        // Asks, and back again only closes the question.
+        await back();
+        expect(leave, findsOneWidget);
+        await tester.binding.handlePopRoute();
+        await run(tester, second);
+        expect(leave, findsNothing);
+        expect(find.byType(MatchGamePage), findsOneWidget);
+
+        // Saving again still fails: the match stays, and can be left.
+        final tries = h.service.completeMatchCallCount;
+        await back();
+        await tester.tap(find.text('إعادة الحفظ'));
+        await run(tester, second);
+        expect(h.service.completeMatchCallCount, tries + 1);
+        expect(find.byType(MatchGamePage), findsOneWidget);
+        await back();
+        await tester.tap(leave);
+        await run(tester, second);
+        expect(find.byType(MatchGamePage), findsNothing);
+
+        // Opened again, saving works: one press leaves.
+        await tester.tap(find.text('open'));
+        await run(tester, second);
+        h.service.completeMatchResult = result;
+        await back();
+        await tester.tap(find.text('إعادة الحفظ'));
+        await run(tester, second);
+        expect(h.provider!.isFinished, isTrue);
+        await back();
+        expect(leave, findsNothing);
+        expect(find.byType(MatchGamePage), findsNothing);
+      });
+    }
+
     for (final saved in [true, false]) {
       testWidgets('reopening after a pause whose time save '
           '${saved ? 'worked' : 'failed'} goes on from the same turn', (
