@@ -76,7 +76,7 @@ void main() {
   }) async {
     final provider = MatchGameProvider(
       service: service,
-      autoMove: autoMove ?? () => true,
+      isAutoMoveOn: autoMove ?? () => true,
       autoMoveDelay: autoMoveDelay,
       diceAnimationDuration: diceAnimationDuration,
     );

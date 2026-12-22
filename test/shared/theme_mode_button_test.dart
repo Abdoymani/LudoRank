@@ -117,6 +117,13 @@ void main() {
     expect(uiTile.onChanged, isNull);
   });
 
+  testWidgets('without them (no sound controller) the sheet still opens', (
+    tester,
+  ) async {
+    await _pump(tester);
+    expect(find.text('كل الأصوات'), findsNothing);
+  });
+
   testWidgets('the auto-move switch is on at first and is saved', (
     tester,
   ) async {
@@ -130,12 +137,5 @@ void main() {
     await tester.pumpAndSettle();
     expect(shown(), isFalse);
     expect((await AppSettings.load()).autoMove, isFalse);
-  });
-
-  testWidgets('without them (no sound controller) the sheet still opens', (
-    tester,
-  ) async {
-    await _pump(tester);
-    expect(find.text('كل الأصوات'), findsNothing);
   });
 }

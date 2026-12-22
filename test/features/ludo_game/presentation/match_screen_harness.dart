@@ -191,7 +191,7 @@ class MatchScreenHarness {
         autoMoveDelay: autoMoveDelay,
         diceAnimationDuration: diceAnimationDuration,
         sounds: played,
-        autoMove: () => autoMove,
+        isAutoMoveOn: () => autoMove,
       );
     });
     sl.registerSingleton<CancelMatch>(

@@ -81,7 +81,7 @@ class MatchGameProvider extends ChangeNotifier {
 
   /// The phone's auto-move switch, read each time: it can change while the
   /// match is open. The computer's own moves do not depend on it.
-  final bool Function() autoMove;
+  final bool Function() isAutoMoveOn;
 
   static bool _always() => true;
 
@@ -92,7 +92,7 @@ class MatchGameProvider extends ChangeNotifier {
     this.sounds,
     this.autoMoveDelay = Duration.zero,
     this.diceAnimationDuration = Duration.zero,
-    this.autoMove = _always,
+    this.isAutoMoveOn = _always,
     DatabaseCheckpointer? checkpointer,
   }) : _soundDirector = MatchSoundDirector(sounds) {
     _saves = MatchSaveCoordinator(
@@ -150,7 +150,7 @@ class MatchGameProvider extends ChangeNotifier {
       : autoMoveDelay;
 
   MoveOption? _automaticMove() =>
-      isBotTurn || autoMove() ? _controller.automaticMove() : null;
+      isBotTurn || isAutoMoveOn() ? _controller.automaticMove() : null;
 
   /// Waits for an in-flight snapshot save (used before leaving the match).
   Future<void> waitForPendingSave() => _saves.waitForPending();
