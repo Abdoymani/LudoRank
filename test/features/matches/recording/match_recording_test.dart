@@ -447,6 +447,12 @@ void main() {
             "'\"currentPlayerIndex\":0', '\"currentPlayerIndex\":9')",
       ]);
     });
+    test('its first board already has play time', () {
+      return playAfter([
+        "UPDATE matches SET initial_state_json = replace(initial_state_json, "
+            "'\"playSeconds\":0', '\"playSeconds\":30')",
+      ]);
+    });
     test('another engine version recorded it', () {
       return playAfter(['UPDATE matches SET engine_version = 2']);
     });
@@ -475,19 +481,20 @@ void main() {
             "WHERE seq = (SELECT max(seq) FROM match_actions WHERE kind = 'roll')",
       ]);
     });
-    for (final (place, sql) in [
-      ('last', "(match_id, seq, kind) SELECT id, 11, 'limit_end' FROM matches"),
-      (
-        'twice',
-        "(match_id, seq, kind) SELECT id, 11, 'limit_end' FROM matches "
-            "UNION ALL SELECT id, 12, 'limit_end' FROM matches",
-      ),
-    ]) {
-      test('it says that the limit ended the match: $place', () {
-        return playAfter(['INSERT INTO match_actions $sql']);
-      });
-    }
-    test('it says that the limit ended the match: in the middle', () {
+    test('it says that the limit ended the match', () {
+      return playAfter([
+        'INSERT INTO match_actions (match_id, seq, kind) '
+            "SELECT id, 11, 'limit_end' FROM matches",
+      ]);
+    });
+    test('it says so twice', () {
+      return playAfter([
+        for (final seq in [11, 12])
+          'INSERT INTO match_actions (match_id, seq, kind) '
+              "SELECT id, $seq, 'limit_end' FROM matches",
+      ]);
+    });
+    test('it says so in the middle', () {
       return playAfter([
         'UPDATE match_actions SET seq = -seq - 1 WHERE seq > 5',
         'UPDATE match_actions SET seq = -seq WHERE seq < 0',

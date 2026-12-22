@@ -152,42 +152,38 @@ class MatchRecording {
     if (engineVersion != LudoGameEngine.engineVersion) {
       throw StateError('recorded with engine version $engineVersion');
     }
+    // Later seconds are counted from here, by the actions.
+    if (initialState.record.playSeconds != 0) {
+      throw StateError('the first board already has play time');
+    }
     final engineActions = <EngineAction>[];
-    // The places of the boards to return: play time is an engine action of
-    // its own, but not something that happened on the board.
-    final boards = <int>[];
-    final onBoard = <RecordedAction>[];
+    // What happened on the board, and its place in [engineActions]: play
+    // time is an engine action of its own, but not something on the board.
+    final played = <(int, RecordedAction)>[];
     for (final action in actions) {
       if (action.playSeconds > 0) {
         engineActions.add(PlayTimeAction(action.playSeconds));
       }
       final engineAction = _engineAction(action);
       if (engineAction == null) continue;
-      boards.add(engineActions.length);
-      onBoard.add(action);
+      played.add((engineActions.length, action));
       engineActions.add(engineAction);
     }
     final states = LudoGameEngine.replay(
       initial: initialState,
       actions: engineActions,
     );
-    final played = [for (final index in boards) states[index]];
-    _checkTurns(onBoard, played);
-    _checkLimitEnd((played.lastOrNull ?? initialState).endedByLimit);
-    return played;
-  }
-
-  /// The engine plays a roll for whoever's turn it is, so a wrong seat
-  /// would only show in the replay.
-  void _checkTurns(List<RecordedAction> onBoard, List<LudoGameState> played) {
-    var before = initialState;
-    for (final (index, action) in onBoard.indexed) {
+    // The engine plays a roll for whoever's turn it is, so a wrong seat
+    // would only show in the replay.
+    for (final (place, action) in played) {
+      final before = place == 0 ? initialState : states[place - 1];
       if (action.kind != RecordedActionKind.withdraw &&
           action.seat != before.currentPlayer.seat) {
         throw StateError('seat ${action.seat} acted out of turn');
       }
-      before = played[index];
     }
+    _checkLimitEnd((states.lastOrNull ?? initialState).endedByLimit);
+    return [for (final (place, _) in played) states[place]];
   }
 
   /// The mark comes once, right after the action the limit ended the match
