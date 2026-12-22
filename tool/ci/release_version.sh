@@ -137,7 +137,7 @@ cmd_plan() {
   # released": that would skip this version (and any lower one) for good,
   # with a green run.
   if [ -n "$latest" ] && ! grep -qxF "$latest" "$releases_file"; then
-    echo "::error::tag $latest exists but has no published release. Delete the tag, then re-run all the jobs of this run" >&2
+    echo "::error::tag $latest exists but has no published release. Delete the tag, then re-run all the jobs of the run that raised the version" >&2
     return 1
   fi
   if [ -n "$latest" ] && ! version_gt "$version" "${latest#v}"; then
