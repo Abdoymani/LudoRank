@@ -79,6 +79,12 @@ class MatchGameProvider extends ChangeNotifier {
   /// animation off. Saving is never delayed by it.
   final Duration diceAnimationDuration;
 
+  /// The phone's auto-move switch, read each time: it can change while the
+  /// match is open. The computer's own moves do not depend on it.
+  final bool Function() autoMove;
+
+  static bool _always() => true;
+
   bool _disposed = false;
 
   MatchGameProvider({
@@ -86,6 +92,7 @@ class MatchGameProvider extends ChangeNotifier {
     this.sounds,
     this.autoMoveDelay = Duration.zero,
     this.diceAnimationDuration = Duration.zero,
+    this.autoMove = _always,
     DatabaseCheckpointer? checkpointer,
   }) : _soundDirector = MatchSoundDirector(sounds) {
     _saves = MatchSaveCoordinator(
@@ -141,6 +148,9 @@ class MatchGameProvider extends ChangeNotifier {
   Duration get _autoMoveDelayAfterRoll => diceAnimationDuration > autoMoveDelay
       ? diceAnimationDuration
       : autoMoveDelay;
+
+  MoveOption? _automaticMove() =>
+      isBotTurn || autoMove() ? _controller.automaticMove() : null;
 
   /// Waits for an in-flight snapshot save (used before leaving the match).
   Future<void> waitForPendingSave() => _saves.waitForPending();
@@ -520,7 +530,7 @@ class MatchGameProvider extends ChangeNotifier {
 
       // The match may have been left right after a roll with only one legal
       // move; restore the automatic move so the board doesn't look frozen.
-      _controller.offerAutomaticMove(_controller.automaticMove());
+      _controller.offerAutomaticMove(_automaticMove());
     } catch (e) {
       _controller.session = null;
       _matchStatus = null;
@@ -600,7 +610,7 @@ class MatchGameProvider extends ChangeNotifier {
 
       // الحركة الوحيدة تتنفذ تلقائيًا، لكن بعد ما اللاعب يشوف النرد.
       final stateAfterRoll = currentSession.engine.state;
-      final autoMove = _controller.automaticMove();
+      final autoMove = _automaticMove();
       final autoDelay = _autoMoveDelayAfterRoll;
 
       if (autoMove != null && autoDelay == Duration.zero) {
@@ -672,7 +682,7 @@ class MatchGameProvider extends ChangeNotifier {
       // move: offer it again, as after a save that worked. The computer
       // picks its own move.
       if (_controller.pendingMove == null && !isBotTurn) {
-        _controller.offerAutomaticMove(_controller.automaticMove());
+        _controller.offerAutomaticMove(_automaticMove());
       }
     } catch (e) {
       _error = userMessage(e, 'لسه مقدرناش نحفظ. جرّب تاني.');
@@ -810,7 +820,7 @@ class MatchGameProvider extends ChangeNotifier {
       // The turn goes on (e.g. 6 then 3, the 6 was played) and the rest
       // has a single legal move: play it automatically, like after a roll.
       final stateAfterMove = currentSession.engine.state;
-      final autoMove = _controller.automaticMove();
+      final autoMove = _automaticMove();
 
       if (autoMove != null && autoMoveDelay == Duration.zero) {
         _controller.offerAutomaticMove(autoMove);

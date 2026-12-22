@@ -76,11 +76,12 @@ void main() {
     // Real animation speed: a move walks 210ms a square. (With "remove
     // animations" on, Flutter runs animations 20x faster.)
     bool animations = false,
+    bool autoMove = true,
   }) async {
     final harness = MatchScreenHarness(
       autoMoveDelay: autoMoveDelay,
       diceAnimationDuration: diceAnimationDuration,
-    );
+    )..autoMove = autoMove;
     final seated = players ?? people();
     await harness.setUp(
       players: seated,
@@ -1154,5 +1155,25 @@ void main() {
     await run(tester, const Duration(seconds: 1));
     expect(h.gameStates.saveCallCount, saves + 1);
     expect(h.provider!.canRollDice, isTrue);
+  });
+
+  testWidgets('with auto-move off the computer still plays its turn, and the '
+      'player taps their only move', (tester) async {
+    final h = await open(
+      tester,
+      players: computerFirst(),
+      dice: const [3, 4, 2, 1],
+      autoMove: false,
+    );
+    int step(String id) => h.token('$id-token-0').positionInPath;
+    await run(tester, const Duration(seconds: 4));
+    expect(step('bot-1'), 8);
+
+    await h.roll(tester);
+    await run(tester, const Duration(seconds: 4));
+    expect(step('a'), 5);
+    await h.tapToken(tester, 'a-token-0');
+    await run(tester, const Duration(seconds: 1));
+    expect(step('a'), 9);
   });
 }

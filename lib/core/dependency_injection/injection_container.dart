@@ -257,6 +257,7 @@ Future<void> initDependencies({
       autoMoveDelay: const Duration(milliseconds: 450),
       diceAnimationDuration: const Duration(milliseconds: 400),
       checkpointer: sl<DatabaseCheckpointer>(),
+      autoMove: () => sl<AppSettings>().autoMove,
     ),
   );
 

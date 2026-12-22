@@ -15,10 +15,12 @@ Future<ThemeController> _pump(
   Map<String, Object> prefs = const {},
   double textScale = 1,
   SoundController? sounds,
+  bool withSettings = false,
 }) async {
   SharedPreferences.setMockInitialValues(prefs);
-  final controller = ThemeController(settings: await AppSettings.load());
-  final app = MaterialApp(
+  final settings = await AppSettings.load();
+  final controller = ThemeController(settings: settings);
+  Widget app = MaterialApp(
     builder: (context, child) => MediaQuery(
       data: MediaQuery.of(
         context,
@@ -27,6 +29,7 @@ Future<ThemeController> _pump(
     ),
     home: Scaffold(appBar: AppBar(actions: const [ThemeModeButton()])),
   );
+  if (withSettings) app = Provider.value(value: settings, child: app);
   await tester.pumpWidget(
     ChangeNotifierProvider.value(
       value: controller,
@@ -112,6 +115,21 @@ void main() {
       find.widgetWithText(SwitchListTile, 'أصوات الأزرار والتنقل'),
     );
     expect(uiTile.onChanged, isNull);
+  });
+
+  testWidgets('the auto-move switch is on at first and is saved', (
+    tester,
+  ) async {
+    await _pump(tester, withSettings: true);
+
+    final tile = find.byKey(const ValueKey('auto-move-switch'));
+    bool shown() => tester.widget<SwitchListTile>(tile).value;
+    expect(shown(), isTrue);
+    await tester.ensureVisible(tile);
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+    expect(shown(), isFalse);
+    expect((await AppSettings.load()).autoMove, isFalse);
   });
 
   testWidgets('without them (no sound controller) the sheet still opens', (
