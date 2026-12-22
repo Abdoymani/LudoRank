@@ -153,7 +153,8 @@ class _MatchGamePageState extends State<MatchGamePage> {
 
   /// Back arrow and Android back both land here: the player chooses to keep
   /// playing, pause (the match is saved after every roll and move and can be
-  /// resumed from the tournament's match list), or cancel the match.
+  /// resumed from the tournament's match list), or cancel the match. A
+  /// finished match whose result is not saved asks its own question.
   Future<void> _handleBack() async {
     if (provider.isLeaving) return;
     // The match just finished and its result is being saved: it shows next.
@@ -187,7 +188,7 @@ class _MatchGamePageState extends State<MatchGamePage> {
           textAlign: TextAlign.left,
         ),
         content: const Text(
-          'لو خرجت دلوقتي المباراة هتفضل «جارية»، وممكن تلعبوا آخر حركة '
+          'لو خرجت دلوقتي المباراة هتفضل «متوقفة»، وممكن تلعبوا آخر حركة '
           'تاني لما تكملوها.',
           textDirection: TextDirection.rtl,
           textAlign: TextAlign.left,
