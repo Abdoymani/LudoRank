@@ -165,12 +165,51 @@ class _MatchGamePageState extends State<MatchGamePage> {
     }
 
     // Nothing started (e.g. loading failed): just leave.
-    if (provider.session == null || provider.isGameFinished) {
+    if (provider.session == null) {
       if (mounted) Navigator.pop(context, true);
       return;
     }
 
-    await _whileCovered(_askLeave);
+    await _whileCovered(
+      provider.isGameFinished ? _askLeaveUnsavedResult : _askLeave,
+    );
+  }
+
+  /// The match ended but its result could not be saved. Leaving stays
+  /// possible (the phone may never save it), but not by one press.
+  Future<void> _askLeaveUnsavedResult() async {
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text(
+          'النتيجة لسه ما اتحفظتش',
+          textDirection: TextDirection.rtl,
+          textAlign: TextAlign.left,
+        ),
+        content: const Text(
+          'لو خرجت دلوقتي المباراة هتفضل «جارية»، وممكن تلعبوا آخر حركة '
+          'تاني لما تكملوها.',
+          textDirection: TextDirection.rtl,
+          textAlign: TextAlign.left,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('الخروج رغم ذلك'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('إعادة الحفظ'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || leave == null) return;
+    if (leave) {
+      Navigator.pop(context, true);
+    } else {
+      await provider.retryFinishPersistence();
+    }
   }
 
   Future<void> _askLeave() async {
