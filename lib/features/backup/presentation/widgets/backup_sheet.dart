@@ -254,7 +254,6 @@ Future<bool> restoreFromFile(
   File file,
 ) async {
   final service = deps.restoreService();
-  final navigator = Navigator.of(context);
   final messenger = ScaffoldMessenger.of(context);
 
   void showMessage(String text) {
@@ -272,22 +271,22 @@ Future<bool> restoreFromFile(
   }
 
   // 1. Check the file (the live data is not touched).
-  _showBusy(context, 'بنفحص الملف...');
+  var closeBusy = _showBusy(context, 'بنفحص الملف...');
   RestorePreview preview;
   try {
     preview = await service.inspect(file);
   } on RestoreFailure catch (e) {
     debugPrint('Backup check failed: $e');
-    navigator.pop();
+    closeBusy();
     showMessage(e.message);
     return false;
   } catch (e) {
     debugPrint('Backup check failed: $e');
-    navigator.pop();
+    closeBusy();
     showMessage(const RestoreFailure(RestoreFailureReason.damaged).message);
     return false;
   }
-  navigator.pop();
+  closeBusy();
 
   if (!context.mounted) {
     await service.discard(preview);
@@ -306,25 +305,29 @@ Future<bool> restoreFromFile(
   }
 
   // 3. Keep the current data, then replace it in one transaction.
-  _showBusy(context, 'بنسترجع النسخة...');
+  closeBusy = _showBusy(context, 'بنسترجع النسخة...');
   try {
     await service.apply(preview);
   } on RestoreFailure catch (e) {
     debugPrint('Restore failed: $e');
-    navigator.pop();
+    closeBusy();
     showMessage(e.message);
     await service.discard(preview);
     return false;
   }
-  navigator.pop();
+  closeBusy();
 
   playUiSound(GameSound.uiSuccess);
   showMessage('النسخة رجعت. بياناتك القديمة اتحفظت لو احتجت ترجعها.');
   return true;
 }
 
-void _showBusy(BuildContext context, String text) {
-  showDialog<void>(
+/// Shows [text] over the page until the returned function is called. It
+/// removes this dialog and no other: the warning of an export that ran
+/// meanwhile can be on top of it.
+VoidCallback _showBusy(BuildContext context, String text) {
+  final navigator = Navigator.of(context, rootNavigator: true);
+  final route = DialogRoute<void>(
     context: context,
     barrierDismissible: false,
     builder: (_) => PopScope(
@@ -349,6 +352,10 @@ void _showBusy(BuildContext context, String text) {
       ),
     ),
   );
+  navigator.push(route);
+  return () {
+    if (route.isActive) navigator.removeRoute(route);
+  };
 }
 
 String _formatDate(DateTime time) {
@@ -608,15 +615,15 @@ class _BackupSheetState extends State<BackupSheet> {
     final origin = box == null || !box.hasSize
         ? null
         : box.localToGlobal(Offset.zero) & box.size;
+    final onChanged = widget.onChanged;
     // On the page's context: closing the sheet must not lose the warning.
     final shared = await exportAndShare(
       widget.pageContext,
       widget.deps,
       origin: origin,
     );
-    if (!mounted) return;
-    setState(() => _busy = false);
-    if (shared) widget.onChanged?.call();
+    if (mounted) setState(() => _busy = false);
+    if (shared) onChanged?.call();
   }
 
   /// The last error-log result, shown under its buttons. A snackbar would

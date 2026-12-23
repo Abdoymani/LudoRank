@@ -52,9 +52,13 @@ class _FakeRestore extends BackupRestoreService {
         safetyDirectory: () async => Directory.systemTemp,
       );
 
+  /// Holds [inspect] until it completes.
+  Completer<void>? inspecting;
+
   @override
   Future<RestorePreview> inspect(File source) async {
     inspected.add(source.path);
+    await inspecting?.future;
     if (inspectFailure != null) throw inspectFailure!;
     return RestorePreview(
       stagingFile: File('staging.db'),
@@ -257,6 +261,42 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('النسخة دي ممكن ما ترجعش'), findsOneWidget);
     expect(shared, isEmpty);
+  });
+
+  testWidgets('a warning that comes during a restore check: both can be '
+      'answered, and no dialog stays behind', (tester) async {
+    restorer
+      ..restorable = (database: false, json: false)
+      ..checking = Completer()
+      ..inspecting = Completer();
+    await openSheet(tester);
+    await tester.tap(find.byKey(const ValueKey('backup-export')));
+    await tester.pump();
+    Navigator.of(tester.element(find.byType(BackupSheet))).pop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('النسخ الاحتياطي'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('backup-restore')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('بنفحص الملف...'), findsOneWidget);
+
+    restorer.checking!.complete();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    restorer.inspecting!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('بنفحص الملف...'), findsNothing);
+    expect(find.text('استرجاع النسخة؟'), findsOneWidget);
+    await tester.tap(find.text('رجوع').last);
+    await tester.pumpAndSettle();
+    expect(find.text('النسخة دي ممكن ما ترجعش'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('share-anyway')));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(shared, hasLength(1));
+    expect(restorer.discarded, 1);
+    expect(changes, 1);
   });
 
   testWidgets('a closed share sheet is not counted as a backup', (
