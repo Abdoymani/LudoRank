@@ -17,7 +17,7 @@ abstract final class JsonImportLimits {
   /// then decoded into maps several times its size). A recorded match has
   /// about 500 actions of 33 bytes each ([MatchActionsJson]) and takes about
   /// 22 KB in all, so this holds about 1,400 of them: years of play. The
-  /// .db file of the same export holds about 2,500 in its 50 MB.
+  /// .db file of the same export holds as many in its 50 MB.
   static const int maxBytes = 32 * 1024 * 1024;
 
   /// The most items in each list of the export, by its key.
