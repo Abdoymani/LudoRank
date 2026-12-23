@@ -310,7 +310,7 @@ class BackupRestoreService {
     }
     _checkListsComplete(data, version);
 
-    await _writeJsonToFile(data, staging);
+    await _writeJsonToFile(data, version, staging);
     await _upgradeAndCheck(staging);
 
     final exportedAt = data['exportedAt'];
@@ -379,8 +379,13 @@ class BackupRestoreService {
   }
 
   /// Builds a new database at this app's schema from the JSON lists.
-  /// Columns added after the export's schema get their defaults.
-  Future<void> _writeJsonToFile(Map<String, Object?> data, File file) async {
+  /// Fields added after the export's [schemaVersion] get the value they had
+  /// then ([JsonExportFields]); any other missing field is refused.
+  Future<void> _writeJsonToFile(
+    Map<String, Object?> data,
+    int schemaVersion,
+    File file,
+  ) async {
     final db = _openCopy(file);
     try {
       final rows = <(TableInfo, List<Insertable>)>[];
@@ -408,66 +413,54 @@ class BackupRestoreService {
       // serializer reads.
       const serializer = ValueSerializer.defaults();
 
-      rows.add((
-        db.players,
-        [
-          for (final json in list('players'))
-            Player.fromJson(json, serializer: serializer),
-        ],
-      ));
-      rows.add((
-        db.tournaments,
-        [
-          for (final json in list('tournaments'))
-            Tournament.fromJson(
-              _withDefaults(json, TournamentJsonDefaults.values),
-              serializer: serializer,
-            ),
-        ],
-      ));
+      void read<D extends DataClass>(
+        String key,
+        TableInfo<Table, D> table,
+        D Function(Map<String, dynamic> json, {ValueSerializer? serializer})
+        fromJson,
+      ) {
+        final before = {
+          for (final MapEntry(key: field, :value)
+              in (JsonExportFields.added[key] ?? const {}).entries)
+            if (schemaVersion < value.since) field: value.before,
+        };
+        final items = <D>[];
+        Iterable<String>? fields;
+        for (final json in list(key)) {
+          final whole = {...before, ...json};
+          final item = fromJson(whole, serializer: serializer);
+          // Reading a missing field gives null, as if it were empty.
+          fields ??= item.toJson().keys;
+          for (final field in fields) {
+            if (!whole.containsKey(field)) {
+              throw RestoreFailure(
+                RestoreFailureReason.damaged,
+                '$key: no $field',
+              );
+            }
+          }
+          items.add(item);
+        }
+        rows.add((table, items.cast<Insertable>()));
+      }
+
+      read('players', db.players, Player.fromJson);
+      read('tournaments', db.tournaments, Tournament.fromJson);
       // Exports before schema 14 have no teams.
-      rows.add((
-        db.tournamentTeams,
-        [
-          for (final json in list('tournamentTeams'))
-            TournamentTeamData.fromJson(json, serializer: serializer),
-        ],
-      ));
-      rows.add((
+      read('tournamentTeams', db.tournamentTeams, TournamentTeamData.fromJson);
+      read(
+        'tournamentPlayers',
         db.tournamentPlayers,
-        [
-          for (final json in list('tournamentPlayers'))
-            TournamentPlayer.fromJson(json, serializer: serializer),
-        ],
-      ));
-      rows.add((
-        db.matches,
-        [
-          for (final json in list('matches'))
-            MatchData.fromJson(
-              _withDefaults(json, MatchJsonDefaults.values),
-              serializer: serializer,
-            ),
-        ],
-      ));
-      rows.add((
-        db.matchPlayers,
-        [
-          for (final json in list('matchPlayers'))
-            MatchPlayer.fromJson(
-              _withDefaults(json, MatchPlayerJsonDefaults.values),
-              serializer: serializer,
-            ),
-        ],
-      ));
+        TournamentPlayer.fromJson,
+      );
+      read('matches', db.matches, MatchData.fromJson);
+      read('matchPlayers', db.matchPlayers, MatchPlayer.fromJson);
       // Exports before schema 9 have no per-player match stats.
-      rows.add((
+      read(
+        'matchPlayerStats',
         db.matchPlayerStats,
-        [
-          for (final json in list('matchPlayerStats'))
-            MatchPlayerStatsData.fromJson(json, serializer: serializer),
-        ],
-      ));
+        MatchPlayerStatsData.fromJson,
+      );
       // Exports before schema 14 have no recorded matches.
       rows.add((
         db.matchActions,
@@ -495,18 +488,6 @@ class BackupRestoreService {
     } finally {
       await db.close();
     }
-  }
-
-  static Map<String, dynamic> _withDefaults(
-    Map<String, dynamic> json,
-    Map<String, Object?> defaults,
-  ) {
-    return {
-      ...defaults,
-      for (final entry in json.entries)
-        if (entry.value != null || !defaults.containsKey(entry.key))
-          entry.key: entry.value,
-    };
   }
 
   /// Runs the normal migrations on [file] (an older backup becomes this
