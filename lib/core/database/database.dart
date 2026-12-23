@@ -8,6 +8,7 @@ import 'package:ludo_rank/core/database/tables/match_player_stats_table.dart';
 import 'package:ludo_rank/core/database/tables/match_players_table.dart';
 import 'package:ludo_rank/core/database/tables/matches_table.dart';
 import 'package:ludo_rank/core/database/tables/players_table.dart';
+import 'package:ludo_rank/core/database/tables/recorded_int.dart';
 import 'package:ludo_rank/core/database/tables/tournament_players_table.dart';
 import 'package:ludo_rank/core/database/tables/tournament_teams_table.dart';
 import 'package:ludo_rank/core/database/tables/tournaments_table.dart';
