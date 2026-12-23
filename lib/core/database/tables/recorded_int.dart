@@ -1,9 +1,11 @@
 import 'package:drift/drift.dart';
 
 /// An INTEGER column of a match's recording. A damaged value in it (text
-/// or a blob) reads as [unreadable] instead of throwing: it costs that
-/// match its recording, never the match itself, the lists it is in or the
-/// backup. Other columns keep Drift's own type: damage there must be seen.
+/// or a blob) reads as [unreadable] instead of throwing, so it costs that
+/// match its recording, not the match, the lists it is in or the JSON
+/// export. (A .db with it is still refused by a restore, which checks the
+/// types of all columns.) Other columns keep Drift's own type: damage there
+/// must be seen.
 class RecordedInt implements CustomSqlType<int> {
   const RecordedInt();
 

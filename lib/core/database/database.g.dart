@@ -4154,10 +4154,7 @@ class MatchActionData extends DataClass implements Insertable<MatchActionData> {
   /// 1, 2, 3, ... within the match.
   final int seq;
 
-  /// roll
-  /// move
-  /// withdraw
-  /// limit_end (a mark only: the engine ends the match by itself)
+  /// A RecordedActionKind.dbValue: roll, move, withdraw or limit_end.
   final String kind;
 
   /// The seat that acted, not the player id. Null for limit_end: nobody
@@ -4167,7 +4164,8 @@ class MatchActionData extends DataClass implements Insertable<MatchActionData> {
   /// What the die showed (roll only).
   final int? dice;
 
-  /// Which token moved and with which roll, as compact JSON (move only).
+  /// Which token moved and with which roll, as compact JSON (move only):
+  /// see RecordedMove.encode.
   final String? move;
 
   /// Done by the computer or by auto-move, not by the player's tap.
