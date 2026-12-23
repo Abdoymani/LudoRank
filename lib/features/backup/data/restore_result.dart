@@ -84,6 +84,10 @@ class RestoreFailure implements Exception {
   String toString() => 'RestoreFailure($reason, $cause)';
 }
 
+/// Which files of an export can be restored
+/// ([BackupRestoreService.restorableFiles]).
+typedef RestorableFiles = ({bool database, bool json});
+
 /// How many rows a set of data has (a backup or the current data).
 class BackupCounts {
   final int players;

@@ -47,13 +47,14 @@ part 'source_database_check.dart';
 ///    changed.
 class BackupRestoreService {
   /// The biggest .db accepted from a file the user picked. A JSON export
-  /// has its own, smaller limit ([JsonImportLimits.maxBytes]).
-  static const int maxFileBytes = 50 * 1024 * 1024;
+  /// has its own, smaller limit ([JsonImportLimits.maxBytes]). A recorded
+  /// match takes about 37 KB, so this holds about 7,000 of them.
+  static const int maxFileBytes = 256 * 1024 * 1024;
 
   /// The biggest .db accepted when it is a copy the app made itself (a
   /// safety copy before a restore, or a weekly copy) in its own private
   /// folder ([isAppCopy]). Bigger than [maxFileBytes], so a user whose data
-  /// grew past 50 MB can still undo a restore; every other check still
+  /// grew past it can still undo a restore; every other check still
   /// runs on it. [apply] refuses to start when the safety copy it just
   /// made is bigger than this, so a restore can always be undone.
   static const int maxAppCopyBytes = 1024 * 1024 * 1024;
@@ -206,6 +207,28 @@ class BackupRestoreService {
       if (e is RestoreFailure) rethrow;
       throw RestoreFailure(RestoreFailureReason.damaged, e);
     }
+  }
+
+  /// Which files of [export] this app could bring back, so nobody relies on
+  /// a backup it would refuse. The .db is checked as a restore does. The
+  /// JSON has the same data, and reading it takes many times its size in
+  /// memory: only its size is checked, unless it is the only one left.
+  Future<RestorableFiles> restorableFiles(DataExport export) async {
+    Future<bool> passes(File file) async {
+      try {
+        await discard(await inspect(file));
+        return true;
+      } on RestoreFailure catch (e) {
+        debugPrint('This export cannot be restored: $e');
+        return false;
+      }
+    }
+
+    final database = await passes(export.databaseFile);
+    final json =
+        await export.jsonFile.length() <= JsonImportLimits.maxBytes &&
+        (database || await passes(export.jsonFile));
+    return (database: database, json: json);
   }
 
   Future<RestorePreview> _inspectDatabase(File source, File staging) async {

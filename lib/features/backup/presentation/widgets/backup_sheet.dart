@@ -131,8 +131,10 @@ bool shouldRemindBackup({
   return _daysBetween(lastBackupAt, now) >= backupReminderDays;
 }
 
-/// Writes the export and opens the share sheet. Saves the backup time
-/// when the files were shared. Returns whether they were.
+/// Writes the export, checks that it can be restored (and says so when it
+/// cannot), and opens the share sheet. Returns whether the files were
+/// shared. The backup time is saved only when one of them can be restored:
+/// otherwise the reminder must go on.
 Future<bool> exportAndShare(
   BuildContext context,
   BackupDependencies deps, {
@@ -141,8 +143,13 @@ Future<bool> exportAndShare(
   final messenger = ScaffoldMessenger.of(context);
   try {
     final export = await deps.exportService().export();
+    final restorable = await deps.restoreService().restorableFiles(export);
+    if (!restorable.database || !restorable.json) {
+      if (!context.mounted) return false;
+      if (!await _confirmPartlyRestorable(context, restorable)) return false;
+    }
     final shared = await deps.share(export, origin);
-    if (shared) {
+    if (shared && (restorable.database || restorable.json)) {
       await deps.settings.setLastBackupAt(deps.now());
       playUiSound(GameSound.uiSuccess);
     }
@@ -162,6 +169,69 @@ Future<bool> exportAndShare(
       );
     return false;
   }
+}
+
+/// Says which file of a new export to keep, or that neither may come back.
+/// Returns whether to go on to the share sheet.
+Future<bool> _confirmPartlyRestorable(
+  BuildContext context,
+  RestorableFiles restorable,
+) async {
+  // The mark (U+200E) keeps the dot of .db before it in Arabic text.
+  final (title, text) = switch (restorable) {
+    (database: true, json: _) => (
+      'احتفظ بملف \u200E.db',
+      'ملف \u200E.json كبير، والتطبيق مش هيقدر يرجّعه. ملف \u200E.db فيه نفس البيانات '
+          'وهو اللي هيرجع.',
+    ),
+    (database: false, json: true) => (
+      'احتفظ بملف \u200E.json',
+      'ما قدرناش نتأكد إن ملف \u200E.db هيرجع. ملف \u200E.json فيه نفس البيانات وهو '
+          'اللي هيرجع.',
+    ),
+    (database: false, json: false) => (
+      'النسخة دي ممكن ما ترجعش',
+      'ما قدرناش نتأكد إن التطبيق هيقدر يرجّع الملفات دي. بياناتك على '
+          'الموبايل زي ما هي، بس ما تعتمدش على النسخة دي لو هتمسح التطبيق.',
+    ),
+  };
+  final none = !restorable.database && !restorable.json;
+  final goOn = none ? 'شاركها برضه' : 'كمّل';
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(
+        title,
+        textDirection: TextDirection.rtl,
+        textAlign: TextAlign.left,
+      ),
+      content: Text(
+        text,
+        textDirection: TextDirection.rtl,
+        textAlign: TextAlign.left,
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, false),
+          child: const Text(
+            'رجوع',
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.left,
+          ),
+        ),
+        FilledButton(
+          key: const ValueKey('share-anyway'),
+          onPressed: () => Navigator.pop(dialogContext, true),
+          child: Text(
+            goOn,
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.left,
+          ),
+        ),
+      ],
+    ),
+  );
+  return confirmed == true;
 }
 
 /// Checks [file], shows what it holds, asks for confirmation and replaces

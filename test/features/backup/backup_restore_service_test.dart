@@ -972,9 +972,9 @@ void main() {
       isA<RestoreFailure>().having((e) => e.reason, 'reason', reason),
     );
 
-    test('the real limits: 50 MB for a picked file, 1 GiB for the app\'s '
+    test('the real limits: 256 MB for a picked file, 1 GiB for the app\'s '
         'own copies', () {
-      expect(BackupRestoreService.maxFileBytes, 50 * 1024 * 1024);
+      expect(BackupRestoreService.maxFileBytes, 256 * 1024 * 1024);
       expect(BackupRestoreService.maxAppCopyBytes, 1024 * 1024 * 1024);
     });
 
@@ -1116,6 +1116,61 @@ void main() {
       );
       expect(await _dump(live), before);
     }
+  });
+
+  group('which files of a new export can be restored', () {
+    void grow(File file, int length) => file.openSync(mode: FileMode.append)
+      ..truncateSync(length)
+      ..closeSync();
+
+    test('both, and nothing is left behind or changed', () async {
+      final before = await _dump(live);
+      expect(await service.restorableFiles(export), (
+        database: true,
+        json: true,
+      ));
+      expect(await _dump(live), before);
+      final staging = Directory('${dir.path}/staging');
+      expect(staging.listSync(recursive: true).whereType<File>(), isEmpty);
+    });
+
+    test('only the .db when the JSON is too big', () async {
+      grow(export.jsonFile, JsonImportLimits.maxBytes + 1);
+      expect(await service.restorableFiles(export), (
+        database: true,
+        json: false,
+      ));
+    });
+
+    test('only the JSON when the .db is too big or damaged', () async {
+      final smallLimit = BackupRestoreService(
+        database: live,
+        waitForPendingSaves: () async {},
+        stagingDirectory: () async => Directory('${dir.path}/staging'),
+        safetyDirectory: () async => Directory('${dir.path}/safety'),
+        maxPickedBytes: await export.jsonFile.length(),
+      );
+      expect(await smallLimit.restorableFiles(export), (
+        database: false,
+        json: true,
+      ));
+      final raw = sqlite.sqlite3.open(export.databaseFile.path);
+      raw.execute("UPDATE matches SET engine_version = 'bad'");
+      raw.close();
+      expect(await service.restorableFiles(export), (
+        database: false,
+        json: true,
+      ));
+    });
+
+    test('neither when both are damaged', () async {
+      await export.databaseFile.writeAsString('x');
+      await export.jsonFile.writeAsString('{"format":');
+      expect(await service.restorableFiles(export), (
+        database: false,
+        json: false,
+      ));
+    });
   });
 
   group('hardening', () {
@@ -1524,8 +1579,8 @@ void main() {
       }
     });
 
-    test('a .db over 50 MB is refused before it is opened', () {
-      expect(BackupRestoreService.maxFileBytes, 50 * 1024 * 1024);
+    test('a .db over 256 MB is refused before it is opened', () {
+      expect(BackupRestoreService.maxFileBytes, 256 * 1024 * 1024);
       final big = File('${dir.path}/huge.db')
         ..writeAsBytesSync(utf8.encode('SQLite format 3\x00'));
       final handle = big.openSync(mode: FileMode.append);

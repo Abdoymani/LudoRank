@@ -16,8 +16,9 @@ abstract final class JsonImportLimits {
   /// The biggest JSON file accepted (the whole file is read into memory,
   /// then decoded into maps several times its size). A recorded match has
   /// about 500 actions of 33 bytes each ([MatchActionsJson]) and takes about
-  /// 22 KB in all, so this holds about 1,400 of them: years of play. The
-  /// .db file of the same export holds as many in its 50 MB.
+  /// 24 KB in all, so this holds about 1,400 of them: years of play. After
+  /// that the .db file is the one to restore (its limit is higher), and the
+  /// export says so.
   static const int maxBytes = 32 * 1024 * 1024;
 
   /// The most items in each list of the export, by its key.

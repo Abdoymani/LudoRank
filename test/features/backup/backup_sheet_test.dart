@@ -36,6 +36,7 @@ class _FakeExport extends DataExportService {
 
 class _FakeRestore extends BackupRestoreService {
   RestoreFailure? inspectFailure;
+  RestorableFiles restorable = (database: true, json: true);
   RestoreFailure? applyFailure;
   final inspected = <String>[];
   var applied = 0;
@@ -73,6 +74,10 @@ class _FakeRestore extends BackupRestoreService {
       fromJson: false,
     );
   }
+
+  @override
+  Future<RestorableFiles> restorableFiles(DataExport export) async =>
+      restorable;
 
   @override
   Future<File> apply(RestorePreview preview) async {
@@ -189,6 +194,40 @@ void main() {
     expect(settings.lastBackupAt, _now);
     expect(changes, 1);
   });
+
+  for (final (files, title, counted) in [
+    ((database: true, json: false), 'احتفظ بملف \u200E.db', true),
+    ((database: false, json: true), 'احتفظ بملف \u200E.json', true),
+    ((database: false, json: false), 'النسخة دي ممكن ما ترجعش', false),
+  ]) {
+    testWidgets('an export that cannot all be restored says so before it is '
+        'shared: $files', (tester) async {
+      restorer.restorable = files;
+      await openSheet(tester);
+      // The sheet's spinner turns behind the dialog: it never settles.
+      Future<void> export() async {
+        await tester.tap(find.byKey(const ValueKey('backup-export')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+
+      await export();
+      expect(find.text(title), findsOneWidget);
+      expect(shared, isEmpty);
+
+      await tester.tap(find.text('رجوع'));
+      await tester.pumpAndSettle();
+      expect(shared, isEmpty);
+      expect(settings.lastBackupAt, isNull);
+
+      await export();
+      await tester.tap(find.byKey(const ValueKey('share-anyway')));
+      await tester.pumpAndSettle();
+      expect(shared, hasLength(1));
+      // One that may not come back does not stop the reminder.
+      expect(settings.lastBackupAt, counted ? _now : isNull);
+    });
+  }
 
   testWidgets('a closed share sheet is not counted as a backup', (
     tester,
