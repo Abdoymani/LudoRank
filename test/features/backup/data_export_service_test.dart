@@ -227,6 +227,51 @@ void main() {
     }
   });
 
+  test('an export written in many parts holds every recorded action, in '
+      'order', () async {
+    final match = (await db.select(db.matches).get()).first;
+    const count = 5000;
+    await db.batch((batch) {
+      batch.insertAll(db.matchActions, [
+        for (var seq = count; seq >= 1; seq--)
+          MatchActionsCompanion.insert(
+            matchId: match.id,
+            seq: seq,
+            kind: 'حركة',
+            move: Value('[$seq,"🎲"]'),
+          ),
+      ]);
+      batch.insertAll(db.players, [
+        for (var i = 0; i < 2000; i++)
+          PlayersCompanion.insert(
+            id: 'extra-$i',
+            name: 'لاعب 🎲 $i',
+            normalizedName: 'لاعب $i',
+            createdAt: _now,
+            updatedAt: _now,
+          ),
+      ]);
+    });
+    final players = await db.select(db.players).get();
+
+    final json =
+        jsonDecode(await (await service.export()).jsonFile.readAsString())
+            as Map<String, dynamic>;
+
+    expect(json['counts']['matchActions'], count);
+    final item = (json['matchActions'] as List).single as Map;
+    expect(item['matchId'], match.id);
+    expect(item['actions'], [
+      for (var seq = 1; seq <= count; seq++)
+        [seq, 'حركة', null, null, '[$seq,"🎲"]', false, 0],
+    ]);
+    expect(json['counts']['players'], players.length);
+    expect(
+      {for (final row in json['players'] as List) row['id']: row['name']},
+      {for (final player in players) player.id: player.name},
+    );
+  });
+
   test('the .db copy opens with the same data and no WAL', () async {
     final export = await service.export();
     expect(File('${export.databaseFile.path}-wal').existsSync(), isFalse);
