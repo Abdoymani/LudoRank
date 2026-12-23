@@ -593,6 +593,8 @@ void main() {
           expect(() => from(last, actions).endsOn(last), throwsStateError);
         }
         expect(() => from(first, [mark]).endsOn(first), throwsStateError);
+        final emptied = last.copyWith(record: MatchRecord.empty);
+        expect(() => from(emptied, const []).endsOn(emptied), throwsStateError);
         // Before the first roll nothing has happened: that is healthy.
         expect(from(first, const []).endsOn(first), isTrue);
 
@@ -708,6 +710,10 @@ void main() {
         waitForPendingSaves: () async {},
         stagingDirectory: () async => dir,
         safetyDirectory: () async => dir,
+      );
+      await app.database.customStatement('DELETE FROM match_actions');
+      await app.database.customStatement(
+        'UPDATE matches SET game_state_json = NULL, initial_state_json = NULL',
       );
       await restore.apply(
         await restore.inspect(
