@@ -98,8 +98,8 @@ final class SourceDatabaseCheck {
     return version;
   }
 
-  /// Runs [_checkSchema] on the copy at [stagingPath], which must still
-  /// have the schema [version] read from the backup.
+  /// Runs [_checkSchema] and [_checkText] on the copy at [stagingPath],
+  /// which must still have the schema [version] read from the backup.
   void _checkCopy(String stagingPath, int version) {
     final sqlite.Database raw;
     try {
@@ -116,12 +116,39 @@ final class SourceDatabaseCheck {
         );
       }
       _checkSchema(raw);
+      _checkText(raw);
     } on RestoreFailure {
       rethrow;
     } on sqlite.SqliteException catch (e) {
       throw RestoreFailure(RestoreFailureReason.damaged, e.toString());
     } finally {
       raw.close();
+    }
+  }
+
+  /// Reads every row once: text that is not UTF-8 passes SQLite's own
+  /// checks, but the app could not read its row after the restore, and
+  /// every export and every list with that row would fail.
+  void _checkText(sqlite.Database raw) {
+    for (final table in allowedTableNames) {
+      if (raw.select(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+        [table],
+      ).isEmpty) {
+        continue; // Newer than the backup.
+      }
+      final statement = raw.prepare('SELECT * FROM "$table"');
+      try {
+        final rows = statement.selectCursor();
+        while (rows.moveNext()) {}
+      } on FormatException catch (e) {
+        throw RestoreFailure(
+          RestoreFailureReason.damaged,
+          '$table: unreadable text (${e.message})',
+        );
+      } finally {
+        statement.close();
+      }
     }
   }
 
