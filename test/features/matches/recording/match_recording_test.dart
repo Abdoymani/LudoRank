@@ -841,8 +841,8 @@ void main() {
     await expectInStep();
   });
 
-  test('the auto-move switch turned at every moment loses no turn and '
-      'repeats none', () async {
+  test('the auto-move switch turned between actions, and while a roll is '
+      'saved, loses no turn and repeats none', () async {
     var on = true;
     final provider = MatchGameProvider(
       service: driver.service,
