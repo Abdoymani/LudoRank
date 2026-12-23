@@ -841,6 +841,45 @@ void main() {
     await expectInStep();
   });
 
+  test('the auto-move switch turned at every moment loses no turn and '
+      'repeats none', () async {
+    var on = true;
+    final provider = MatchGameProvider(
+      service: driver.service,
+      isAutoMoveOn: () => on,
+    );
+    addTearDown(provider.dispose);
+    final id = driver.matchId = await driver.addMatch();
+    final players = await app.database.select(app.database.players).get();
+    await provider.startMatch(
+      matchId: id,
+      playerNames: {for (final p in players) p.id: p.name},
+      random: SeededRandom(11),
+    );
+    final byItself = <bool>[];
+    var done = 0;
+    while (!provider.isGameFinished) {
+      final before = provider.state!;
+      on = !on; // Between two actions.
+      if (provider.canRollDice) {
+        final roll = provider.rollDice();
+        on = !on; // While the roll is being saved.
+        await roll;
+      } else if (provider.pendingAutoMove != null) {
+        byItself.add(true);
+        await provider.executePendingAutoMove();
+      } else {
+        byItself.add(false);
+        await provider.executeMove(provider.availableMoves.first);
+      }
+      done++;
+      expect(provider.state, isNot(before));
+      expect(await countActions(id), done);
+    }
+    expect(byItself.toSet(), {true, false});
+    expect((await driver.recording())!.replay().last, provider.state);
+  });
+
   test('the computer: its rolls and moves are automatic', () async {
     await driver.start(await driver.addMatch(people: 1, computers: 1), seed: 9);
     for (var i = 0; i < 40; i++) {
