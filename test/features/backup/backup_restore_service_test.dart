@@ -379,6 +379,40 @@ void main() {
       });
     }
 
+    test('a damaged number in a recording stops neither the matches nor '
+        'the JSON backup; one in a match is still an error', () async {
+      await exportWithNewData();
+      for (final sql in [
+        "UPDATE matches SET engine_version = 'bad' WHERE id = 'm1'",
+        "UPDATE matches SET engine_version = x'00' WHERE id = 'm2'",
+        for (final column in ['seq', 'seat', 'dice', 'play_seconds'])
+          "UPDATE match_actions SET $column = 'bad' "
+              "WHERE match_id = 'm1' AND seq = 1",
+      ]) {
+        await source.customStatement(sql);
+      }
+
+      final matches = await source.matchDao.getAllMatches();
+      expect(matches.map((m) => m.engineVersion), [-1, -1]);
+      final files = await DataExportService(
+        database: source,
+        waitForPendingSaves: () async {},
+        outputDirectory: () async => Directory('${dir.path}/damaged'),
+        now: () => _now,
+      ).export();
+      await service.apply(await service.inspect(files.jsonFile));
+      Future<Object> dump(AppDatabase db) async => [
+        for (final rows in (await _dump(db)).values)
+          for (final row in rows) {...row}..remove('engine_version'),
+      ];
+      expect(await dump(live), await dump(source));
+
+      await source.customStatement(
+        "UPDATE matches SET players_count = 'bad' WHERE id = 'm1'",
+      );
+      await expectLater(source.matchDao.getAllMatches(), throwsFormatException);
+    });
+
     test('an export from schema 13 restores without teams, rules or '
         'recordings', () async {
       final data =
@@ -1050,6 +1084,38 @@ void main() {
       );
       expect(await service.weeklyBackups(), isEmpty);
     });
+  });
+
+  test('a .db with text that cannot be read is refused, and nothing '
+      'changes', () async {
+    final before = await _dump(live);
+    for (final (table, column) in [
+      ('tournaments', 'name'),
+      ('matches', 'game_state_json'),
+    ]) {
+      final file = await export.databaseFile.copy('${dir.path}/$table.db');
+      final raw = sqlite.sqlite3.open(file.path);
+      raw.execute(
+        "UPDATE $table SET $column = CAST(x'41ff42' AS TEXT) "
+        "WHERE id = (SELECT min(id) FROM $table)",
+      );
+      // SQLite itself sees nothing wrong with it.
+      expect(raw.select('PRAGMA integrity_check').single.values, ['ok']);
+      raw.close();
+
+      await expectLater(
+        service.inspect(file),
+        throwsA(
+          isA<RestoreFailure>().having(
+            (e) => e.reason,
+            'reason',
+            RestoreFailureReason.damaged,
+          ),
+        ),
+        reason: '$table.$column',
+      );
+      expect(await _dump(live), before);
+    }
   });
 
   group('hardening', () {
