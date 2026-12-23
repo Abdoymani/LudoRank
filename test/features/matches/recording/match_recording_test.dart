@@ -508,6 +508,18 @@ void main() {
     test('another engine version recorded it', () {
       return playAfter(['UPDATE matches SET engine_version = 2']);
     });
+    for (final value in ["'bad'", "x'00'", '1.5', "''", '99']) {
+      test('its engine version is $value', () {
+        return playAfter(['UPDATE matches SET engine_version = $value']);
+      });
+    }
+    for (final column in ['seq', 'seat', 'dice', 'play_seconds']) {
+      test('the $column of an action is text', () {
+        return playAfter([
+          "UPDATE match_actions SET $column = 'bad' WHERE seq = 3",
+        ]);
+      });
+    }
     test('its seconds add up to more than a number can hold', () {
       return playAfter([
         'UPDATE match_actions SET play_seconds = 9223372036854775807 '

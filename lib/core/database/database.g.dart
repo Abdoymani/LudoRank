@@ -2027,7 +2027,7 @@ class $MatchesTable extends Matches with TableInfo<$MatchesTable, MatchData> {
     'engine_version',
     aliasedName,
     true,
-    type: DriftSqlType.int,
+    type: const RecordedInt(),
     requiredDuringInsert: false,
   );
   @override
@@ -2273,7 +2273,7 @@ class $MatchesTable extends Matches with TableInfo<$MatchesTable, MatchData> {
         data['${effectivePrefix}initial_state_json'],
       ),
       engineVersion: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
+        const RecordedInt(),
         data['${effectivePrefix}engine_version'],
       ),
     );
@@ -2399,7 +2399,7 @@ class MatchData extends DataClass implements Insertable<MatchData> {
       map['initial_state_json'] = Variable<String>(initialStateJson);
     }
     if (!nullToAbsent || engineVersion != null) {
-      map['engine_version'] = Variable<int>(engineVersion);
+      map['engine_version'] = Variable<int>(engineVersion, const RecordedInt());
     }
     return map;
   }
@@ -2841,7 +2841,10 @@ class MatchesCompanion extends UpdateCompanion<MatchData> {
       map['initial_state_json'] = Variable<String>(initialStateJson.value);
     }
     if (engineVersion.present) {
-      map['engine_version'] = Variable<int>(engineVersion.value);
+      map['engine_version'] = Variable<int>(
+        engineVersion.value,
+        const RecordedInt(),
+      );
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -3946,7 +3949,7 @@ class $MatchActionsTable extends MatchActions
     'seq',
     aliasedName,
     false,
-    type: DriftSqlType.int,
+    type: const RecordedInt(),
     requiredDuringInsert: true,
   );
   static const VerificationMeta _kindMeta = const VerificationMeta('kind');
@@ -3964,7 +3967,7 @@ class $MatchActionsTable extends MatchActions
     'seat',
     aliasedName,
     true,
-    type: DriftSqlType.int,
+    type: const RecordedInt(),
     requiredDuringInsert: false,
   );
   static const VerificationMeta _diceMeta = const VerificationMeta('dice');
@@ -3973,7 +3976,7 @@ class $MatchActionsTable extends MatchActions
     'dice',
     aliasedName,
     true,
-    type: DriftSqlType.int,
+    type: const RecordedInt(),
     requiredDuringInsert: false,
   );
   static const VerificationMeta _moveMeta = const VerificationMeta('move');
@@ -4008,7 +4011,7 @@ class $MatchActionsTable extends MatchActions
     'play_seconds',
     aliasedName,
     false,
-    type: DriftSqlType.int,
+    type: const RecordedInt(),
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
@@ -4106,7 +4109,7 @@ class $MatchActionsTable extends MatchActions
         data['${effectivePrefix}match_id'],
       )!,
       seq: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
+        const RecordedInt(),
         data['${effectivePrefix}seq'],
       )!,
       kind: attachedDatabase.typeMapping.read(
@@ -4114,11 +4117,11 @@ class $MatchActionsTable extends MatchActions
         data['${effectivePrefix}kind'],
       )!,
       seat: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
+        const RecordedInt(),
         data['${effectivePrefix}seat'],
       ),
       dice: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
+        const RecordedInt(),
         data['${effectivePrefix}dice'],
       ),
       move: attachedDatabase.typeMapping.read(
@@ -4130,7 +4133,7 @@ class $MatchActionsTable extends MatchActions
         data['${effectivePrefix}automatic'],
       )!,
       playSeconds: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
+        const RecordedInt(),
         data['${effectivePrefix}play_seconds'],
       )!,
     );
@@ -4187,19 +4190,19 @@ class MatchActionData extends DataClass implements Insertable<MatchActionData> {
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['match_id'] = Variable<String>(matchId);
-    map['seq'] = Variable<int>(seq);
+    map['seq'] = Variable<int>(seq, const RecordedInt());
     map['kind'] = Variable<String>(kind);
     if (!nullToAbsent || seat != null) {
-      map['seat'] = Variable<int>(seat);
+      map['seat'] = Variable<int>(seat, const RecordedInt());
     }
     if (!nullToAbsent || dice != null) {
-      map['dice'] = Variable<int>(dice);
+      map['dice'] = Variable<int>(dice, const RecordedInt());
     }
     if (!nullToAbsent || move != null) {
       map['move'] = Variable<String>(move);
     }
     map['automatic'] = Variable<bool>(automatic);
-    map['play_seconds'] = Variable<int>(playSeconds);
+    map['play_seconds'] = Variable<int>(playSeconds, const RecordedInt());
     return map;
   }
 
@@ -4395,16 +4398,16 @@ class MatchActionsCompanion extends UpdateCompanion<MatchActionData> {
       map['match_id'] = Variable<String>(matchId.value);
     }
     if (seq.present) {
-      map['seq'] = Variable<int>(seq.value);
+      map['seq'] = Variable<int>(seq.value, const RecordedInt());
     }
     if (kind.present) {
       map['kind'] = Variable<String>(kind.value);
     }
     if (seat.present) {
-      map['seat'] = Variable<int>(seat.value);
+      map['seat'] = Variable<int>(seat.value, const RecordedInt());
     }
     if (dice.present) {
-      map['dice'] = Variable<int>(dice.value);
+      map['dice'] = Variable<int>(dice.value, const RecordedInt());
     }
     if (move.present) {
       map['move'] = Variable<String>(move.value);
@@ -4413,7 +4416,10 @@ class MatchActionsCompanion extends UpdateCompanion<MatchActionData> {
       map['automatic'] = Variable<bool>(automatic.value);
     }
     if (playSeconds.present) {
-      map['play_seconds'] = Variable<int>(playSeconds.value);
+      map['play_seconds'] = Variable<int>(
+        playSeconds.value,
+        const RecordedInt(),
+      );
     }
     return map;
   }
