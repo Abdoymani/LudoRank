@@ -159,16 +159,21 @@ class BackupRestoreService {
   ];
 
   /// Opens a copy made from a backup (the staging file), with the same
-  /// lock-down as the backup itself.
-  static AppDatabase _openCopy(File file) =>
-      AppDatabase.forTesting(NativeDatabase(file, setup: hardenConnection));
+  /// lock-down as the backup itself, in a background isolate: the checks
+  /// read all of it, which would freeze the screen for seconds.
+  static AppDatabase _openCopy(File file) => AppDatabase.forTesting(
+    NativeDatabase.createInBackground(file, setup: hardenConnection),
+  );
 
   // ==========================================================
   // INSPECT
   // ==========================================================
 
   /// Checks [source] and returns what it holds. Throws [RestoreFailure].
-  Future<RestorePreview> inspect(File source) async {
+  Future<RestorePreview> inspect(File source) => _inspect(source, 'restore');
+
+  /// [folder] is where the checked copy goes, inside the staging directory.
+  Future<RestorePreview> _inspect(File source, String folder) async {
     final int length;
     final List<int> header;
     try {
@@ -192,7 +197,7 @@ class BackupRestoreService {
       throw const RestoreFailure(RestoreFailureReason.tooLarge);
     }
 
-    final staging = await _freshStagingFile();
+    final staging = await _freshStagingFile(folder);
 
     try {
       if (isSqlite) {
@@ -216,7 +221,9 @@ class BackupRestoreService {
   Future<RestorableFiles> restorableFiles(DataExport export) async {
     Future<bool> passes(File file) async {
       try {
-        await discard(await inspect(file));
+        // Not the folder of [inspect]: a restore may be waiting for the
+        // user's answer with its own copy there.
+        await discard(await _inspect(file, 'export-check'));
         return true;
       } on RestoreFailure catch (e) {
         debugPrint('This export cannot be restored: $e');
@@ -525,11 +532,14 @@ class BackupRestoreService {
       if (result != 'ok') {
         throw RestoreFailure(RestoreFailureReason.damaged, result);
       }
-      final broken = await db.customSelect('PRAGMA foreign_key_check').get();
+      // One is enough: a hostile file can have millions.
+      final broken = await db
+          .customSelect('SELECT 1 FROM pragma_foreign_key_check LIMIT 1')
+          .get();
       if (broken.isNotEmpty) {
-        throw RestoreFailure(
+        throw const RestoreFailure(
           RestoreFailureReason.damaged,
-          'foreign keys: ${broken.length}',
+          'foreign keys',
         );
       }
       await _checkColumnsAndTypes(db);
@@ -935,8 +945,8 @@ class BackupRestoreService {
   // FILES
   // ==========================================================
 
-  Future<File> _freshStagingFile() async {
-    final dir = Directory(p.join((await _stagingDirectory()).path, 'restore'));
+  Future<File> _freshStagingFile(String folder) async {
+    final dir = Directory(p.join((await _stagingDirectory()).path, folder));
     if (await dir.exists()) await dir.delete(recursive: true);
     await dir.create(recursive: true);
     return File(p.join(dir.path, 'staging.db'));

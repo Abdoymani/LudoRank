@@ -131,19 +131,31 @@ bool shouldRemindBackup({
   return _daysBetween(lastBackupAt, now) >= backupReminderDays;
 }
 
+/// An export is being written or checked.
+bool _exporting = false;
+
 /// Writes the export, checks that it can be restored (and says so when it
 /// cannot), and opens the share sheet. Returns whether the files were
 /// shared. The backup time is saved only when one of them can be restored:
-/// otherwise the reminder must go on.
+/// otherwise the reminder must go on. Does nothing while another export is
+/// being written: they share a folder.
 Future<bool> exportAndShare(
   BuildContext context,
   BackupDependencies deps, {
   Rect? origin,
 }) async {
+  if (_exporting) return false;
   final messenger = ScaffoldMessenger.of(context);
   try {
-    final export = await deps.exportService().export();
-    final restorable = await deps.restoreService().restorableFiles(export);
+    final DataExport export;
+    final RestorableFiles restorable;
+    _exporting = true;
+    try {
+      export = await deps.exportService().export();
+      restorable = await deps.restoreService().restorableFiles(export);
+    } finally {
+      _exporting = false;
+    }
     if (!restorable.database || !restorable.json) {
       if (!context.mounted) return false;
       if (!await _confirmPartlyRestorable(context, restorable)) return false;
@@ -596,7 +608,12 @@ class _BackupSheetState extends State<BackupSheet> {
     final origin = box == null || !box.hasSize
         ? null
         : box.localToGlobal(Offset.zero) & box.size;
-    final shared = await exportAndShare(context, widget.deps, origin: origin);
+    // On the page's context: closing the sheet must not lose the warning.
+    final shared = await exportAndShare(
+      widget.pageContext,
+      widget.deps,
+      origin: origin,
+    );
     if (!mounted) return;
     setState(() => _busy = false);
     if (shared) widget.onChanged?.call();

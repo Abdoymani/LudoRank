@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/native.dart';
@@ -76,8 +77,13 @@ class _FakeRestore extends BackupRestoreService {
   }
 
   @override
-  Future<RestorableFiles> restorableFiles(DataExport export) async =>
-      restorable;
+  Future<RestorableFiles> restorableFiles(DataExport export) async {
+    await checking?.future;
+    return restorable;
+  }
+
+  /// Holds the check until it completes.
+  Completer<void>? checking;
 
   @override
   Future<File> apply(RestorePreview preview) async {
@@ -228,6 +234,30 @@ void main() {
       expect(settings.lastBackupAt, counted ? _now : isNull);
     });
   }
+
+  testWidgets('closing the sheet while the files are checked keeps the '
+      'warning, and a second export does not start meanwhile', (tester) async {
+    restorer
+      ..restorable = (database: false, json: false)
+      ..checking = Completer();
+    await openSheet(tester);
+    await tester.tap(find.byKey(const ValueKey('backup-export')));
+    await tester.pump();
+    Navigator.of(tester.element(find.byType(BackupSheet))).pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(BackupSheet), findsNothing);
+
+    await tester.tap(find.byTooltip('النسخ الاحتياطي'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('backup-export')));
+    await tester.pumpAndSettle();
+    expect(exporter.calls, 1);
+
+    restorer.checking!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('النسخة دي ممكن ما ترجعش'), findsOneWidget);
+    expect(shared, isEmpty);
+  });
 
   testWidgets('a closed share sheet is not counted as a backup', (
     tester,

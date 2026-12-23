@@ -1134,6 +1134,21 @@ void main() {
       expect(staging.listSync(recursive: true).whereType<File>(), isEmpty);
     });
 
+    test('while a restore waits for an answer: it still restores what it '
+        'showed', () async {
+      final expected = await _dump(source);
+      final preview = await service.inspect(export.databaseFile);
+      final newer = await DataExportService(
+        database: live,
+        waitForPendingSaves: () async {},
+        outputDirectory: () async => Directory('${dir.path}/live-export'),
+        now: () => _now,
+      ).export();
+      await service.restorableFiles(newer);
+      await service.apply(preview);
+      expect(await _dump(live), expected);
+    });
+
     test('only the .db when the JSON is too big', () async {
       grow(export.jsonFile, JsonImportLimits.maxBytes + 1);
       expect(await service.restorableFiles(export), (
