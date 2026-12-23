@@ -1046,6 +1046,38 @@ void main() {
     });
   });
 
+  test('a .db with text that cannot be read is refused, and nothing '
+      'changes', () async {
+    final before = await _dump(live);
+    for (final (table, column) in [
+      ('tournaments', 'name'),
+      ('matches', 'game_state_json'),
+    ]) {
+      final file = await export.databaseFile.copy('${dir.path}/$table.db');
+      final raw = sqlite.sqlite3.open(file.path);
+      raw.execute(
+        "UPDATE $table SET $column = CAST(x'41ff42' AS TEXT) "
+        "WHERE id = (SELECT min(id) FROM $table)",
+      );
+      // SQLite itself sees nothing wrong with it.
+      expect(raw.select('PRAGMA integrity_check').single.values, ['ok']);
+      raw.close();
+
+      await expectLater(
+        service.inspect(file),
+        throwsA(
+          isA<RestoreFailure>().having(
+            (e) => e.reason,
+            'reason',
+            RestoreFailureReason.damaged,
+          ),
+        ),
+        reason: '$table.$column',
+      );
+      expect(await _dump(live), before);
+    }
+  });
+
   group('hardening', () {
     Future<RestoreFailure> failureFor(File file) async {
       try {
