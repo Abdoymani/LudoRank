@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'package:ludo_rank/core/database/tables/recorded_int.dart';
 
 import 'tournaments_table.dart';
 
@@ -73,7 +74,7 @@ class Matches extends Table {
   /// match_actions they replay the match. Null = it was not recorded.
   TextColumn get initialStateJson => text().nullable()();
 
-  IntColumn get engineVersion => integer().nullable()();
+  IntColumn get engineVersion => customType(const RecordedInt()).nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
