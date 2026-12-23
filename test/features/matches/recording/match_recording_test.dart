@@ -10,6 +10,7 @@ import 'package:ludo_rank/features/ludo_game/domain/models/ludo_game_state.dart'
 import 'package:ludo_rank/features/ludo_game/domain/models/match_record.dart';
 import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/move_option.dart';
+import 'package:ludo_rank/features/ludo_game/domain/services/ludo_game_engine.dart';
 import 'package:ludo_rank/features/matches/data/data_sources/local/match_dao.dart';
 import 'package:ludo_rank/features/matches/data/repositories/match_actions_repository_impl.dart';
 import 'package:ludo_rank/features/matches/data/repositories/match_game_state_repository_impl.dart';
@@ -554,6 +555,86 @@ void main() {
     });
   });
 
+  group('a recording that does not begin with a new match', () {
+    for (final (name, limit) in [
+      ('ended by its limit', const MatchLimit(rounds: 8)),
+      ('ended by a winner', MatchLimit.none),
+    ]) {
+      test('but on its last board ($name) is dropped', () async {
+        await driver.start(await driver.addMatch(limit: limit), seed: 6);
+        final first = driver.controller.session!.state;
+        while (true) {
+          driver.act();
+          if (driver.controller.session!.isFinished) break;
+          await driver.save();
+        }
+        // The result was not saved: the match opens again on its last board.
+        await driver.service.saveFinalSnapshot(
+          session: driver.controller.session!,
+        );
+        final last = driver.controller.session!.state;
+        expect(last.endedByLimit, !limit.isNone);
+        expect(last.record.playSeconds, 0);
+        expect((await driver.recording())!.endsOn(last), isTrue);
+
+        MatchRecording from(
+          LudoGameState board,
+          List<RecordedAction> actions,
+        ) => MatchRecording(
+          initialState: board,
+          engineVersion: LudoGameEngine.engineVersion,
+          actions: actions,
+        );
+        final mark = RecordedAction(kind: RecordedActionKind.limitEnd);
+        for (final actions in [
+          <RecordedAction>[],
+          [mark],
+        ]) {
+          expect(() => from(last, actions).endsOn(last), throwsStateError);
+        }
+        expect(() => from(first, [mark]).endsOn(first), throwsStateError);
+        // Before the first roll nothing has happened: that is healthy.
+        expect(from(first, const []).endsOn(first), isTrue);
+
+        await app.database.customStatement('DELETE FROM match_actions');
+        await app.database.customStatement(
+          'UPDATE matches SET initial_state_json = game_state_json',
+        );
+        await driver.resume();
+        expect(driver.controller.session!.state, last);
+        expect(driver.controller.session!.recorder, isNull);
+        await driver.save();
+        expect((await stored(driver.matchId)).start, isNull);
+      });
+    }
+
+    test('but in its middle is dropped, and the match goes on', () async {
+      await driver.start(await driver.addMatch(), seed: 6);
+      for (var i = 0; i < 10; i++) {
+        driver.act();
+        await driver.save();
+      }
+      await app.database.customStatement('DELETE FROM match_actions');
+      await app.database.customStatement(
+        'UPDATE matches SET initial_state_json = game_state_json',
+      );
+      await driver.resume();
+      expect(driver.controller.session!.recorder, isNull);
+      driver.act();
+      await driver.save();
+      expect(await savedBoard(), driver.controller.session!.state);
+    });
+
+    test('is not one opened again before its first roll', () async {
+      await driver.start(await driver.addMatch(), seed: 6);
+      await driver.resume();
+      expect(driver.controller.session!.recorder, isNotNull);
+      driver.act();
+      await driver.save();
+      await expectInStep();
+    });
+  });
+
   group('a recording is not read when', () {
     Future<void> expectUnreadable(String change) async {
       await driver.start(await driver.addMatch(), seed: 6);
@@ -588,36 +669,63 @@ void main() {
     }
   });
 
-  test('a broken recording never stops a JSON backup from coming '
-      'back', () async {
-    await driver.start(await driver.addMatch(), seed: 6);
-    for (var i = 0; i < 6; i++) {
-      driver.act();
-      await driver.save();
-    }
-    final board = await savedBoard();
-    await app.database.customStatement(
-      "UPDATE match_actions SET dice = 9 WHERE kind = 'roll'",
-    );
-    final dir = await Directory.systemTemp.createTemp('recording');
-    addTearDown(() => dir.delete(recursive: true));
-    final files = await DataExportService(
-      database: app.database,
-      waitForPendingSaves: () async {},
-      outputDirectory: () async => dir,
-      now: () => DateTime(2026),
-    ).export();
-    final restore = BackupRestoreService(
-      database: app.database,
-      waitForPendingSaves: () async {},
-      stagingDirectory: () async => dir,
-      safetyDirectory: () async => dir,
-    );
-    await restore.apply(await restore.inspect(files.jsonFile));
-    await driver.resume();
-    expect(driver.controller.session!.recorder, isNull);
-    expect(driver.controller.session!.state, board);
-  });
+  for (final kind in ['.db', 'JSON']) {
+    test('one broken recording never stops a $kind backup from coming back, '
+        'nor its match, nor the recording of another', () async {
+      final boards = <String, LudoGameState?>{};
+      Future<String> play() async {
+        await driver.start(await driver.addMatch(), seed: 6);
+        for (var i = 0; i < 6; i++) {
+          driver.act();
+          await driver.save();
+        }
+        boards[driver.matchId] = await savedBoard();
+        return driver.matchId;
+      }
+
+      final healthy = await play();
+      final wrongDice = await play();
+      final lateStart = await play();
+      for (final sql in [
+        "UPDATE match_actions SET dice = 9 WHERE kind = 'roll' "
+            "AND match_id = '$wrongDice'",
+        "DELETE FROM match_actions WHERE match_id = '$lateStart'",
+        'UPDATE matches SET initial_state_json = game_state_json '
+            "WHERE id = '$lateStart'",
+      ]) {
+        await app.database.customStatement(sql);
+      }
+      final dir = await Directory.systemTemp.createTemp('recording');
+      addTearDown(() => dir.delete(recursive: true));
+      final files = await DataExportService(
+        database: app.database,
+        waitForPendingSaves: () async {},
+        outputDirectory: () async => dir,
+        now: () => DateTime(2026),
+      ).export();
+      final restore = BackupRestoreService(
+        database: app.database,
+        waitForPendingSaves: () async {},
+        stagingDirectory: () async => dir,
+        safetyDirectory: () async => dir,
+      );
+      await restore.apply(
+        await restore.inspect(
+          kind == 'JSON' ? files.jsonFile : files.databaseFile,
+        ),
+      );
+      for (final MapEntry(key: id, value: board) in boards.entries) {
+        driver.matchId = id;
+        await driver.resume();
+        final session = driver.controller.session!;
+        expect(session.state, board);
+        expect(session.recorder, id == healthy ? isNotNull : isNull);
+        driver.act();
+        await driver.save();
+        expect(await savedBoard(), session.state);
+      }
+    });
+  }
 
   test('who moved: a tap, auto-move or the computer', () async {
     final provider = MatchGameProvider(service: driver.service);

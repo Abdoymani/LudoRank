@@ -5,6 +5,7 @@ import 'package:equatable/equatable.dart';
 import 'package:ludo_rank/features/ludo_game/domain/entities/ludo_player.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/engine_action.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/ludo_game_state.dart';
+import 'package:ludo_rank/features/ludo_game/domain/models/match_record.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/move_option.dart';
 import 'package:ludo_rank/features/ludo_game/domain/services/ludo_game_engine.dart';
 
@@ -144,17 +145,19 @@ class MatchRecording {
   /// Plays the match again and returns the board after each roll, move and
   /// withdrawal, in order.
   ///
-  /// Throws [StateError] when the actions do not fit the board, a roll or a
-  /// move is not from the player whose turn it was, the end by the limit is
-  /// marked where it did not happen (or not marked where it did), or the
-  /// match was played with another engine version.
+  /// Throws [StateError] when the first board is not of a new match, the
+  /// actions do not fit the board, a roll or a move is not from the player
+  /// whose turn it was, the end by the limit is marked where it did not
+  /// happen (or not marked where it did), or the match was played with
+  /// another engine version.
   List<LudoGameState> replay() {
     if (engineVersion != LudoGameEngine.engineVersion) {
       throw StateError('recorded with engine version $engineVersion');
     }
-    // Later seconds are counted from here, by the actions.
-    if (initialState.record.playSeconds != 0) {
-      throw StateError('the first board already has play time');
+    // Something happened before it (a turn, play time, the end): the actions
+    // are not the whole match.
+    if (initialState.record != MatchRecord.empty || initialState.isFinished) {
+      throw StateError('the first board is not of a new match');
     }
     final engineActions = <EngineAction>[];
     // What happened on the board, and its place in [engineActions]: play
