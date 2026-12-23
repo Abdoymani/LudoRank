@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/drift.dart' show TableInfo, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ludo_rank/core/database/database.dart';
@@ -215,6 +215,98 @@ void main() {
     await live.close();
     live = open();
     expect(await dump(live), before);
+  });
+
+  /// The rows of [list] in the file, whatever they are grouped by.
+  List<Map<String, dynamic>> rowsOf(Map<String, dynamic> data, String list) =>
+      (data[list] as List).cast<Map<String, dynamic>>();
+
+  test('a row that lost a field its export always had is refused, in every '
+      'schema', () async {
+    final before = await dump(live);
+    final exports = [
+      for (var schema = 6; schema <= 13; schema++) fixture(schema),
+      await currentExport(),
+    ];
+    for (final text in exports) {
+      final whole = jsonDecode(text) as Map<String, dynamic>;
+      for (final list in listsOf(whole)) {
+        for (final field in rowsOf(whole, list).last.keys) {
+          // Schema 8 dropped it: nothing is lost with it.
+          if (list == 'tournaments' && field == 'rounds') continue;
+          final data = jsonDecode(text) as Map<String, dynamic>;
+          rowsOf(data, list).last.remove(field);
+          await expectRefused(
+            data,
+            'schema ${whole['schemaVersion']}: $list without $field',
+          );
+        }
+      }
+    }
+    expect(await dump(live), before);
+    expect(await service.safetyBackups(), isEmpty);
+    await live.close();
+    live = open();
+    expect(await dump(live), before);
+  });
+
+  test('a field that is null comes back null or is refused, never as another '
+      'value', () async {
+    final text = await currentExport();
+    final whole = jsonDecode(text) as Map<String, dynamic>;
+    final accepted = <String>{};
+    for (final list in listsOf(whole)) {
+      for (final field in rowsOf(whole, list).first.keys) {
+        final data = jsonDecode(text) as Map<String, dynamic>;
+        rowsOf(data, list).first[field] = null;
+        try {
+          await service.inspect(await write(data));
+          accepted.add('$list.$field');
+        } on RestoreFailure catch (e) {
+          expect(e.reason, RestoreFailureReason.damaged);
+        }
+      }
+    }
+    // The columns that may be empty in the database, and only those: a
+    // match that is not finished has no rank, one without a limit no limit.
+    final nullable = {
+      for (final (list, table) in <(String, TableInfo)>[
+        ('players', live.players),
+        ('tournaments', live.tournaments),
+        ('tournamentPlayers', live.tournamentPlayers),
+        ('matches', live.matches),
+        ('matchPlayers', live.matchPlayers),
+        ('matchPlayerStats', live.matchPlayerStats),
+      ])
+        for (final column in table.$columns)
+          if (column.$nullable)
+            '$list.${column.name.replaceAllMapped(RegExp('_(.)'), (m) => m[1]!.toUpperCase())}',
+    };
+    expect(accepted, nullable);
+    expect(accepted, contains('matchPlayers.rank'));
+  });
+
+  test('fields that an old export never had get the value of that '
+      'time', () async {
+    await service.apply(
+      await service.inspect(await write(jsonDecode(fixture(6)))),
+    );
+    for (final t in await live.select(live.tournaments).get()) {
+      expect((t.gameModes, t.notes), ('fast', null));
+    }
+    for (final m in await live.select(live.matches).get()) {
+      expect(
+        (m.gameMode, m.startingSeat, m.isFinal, m.seatColors),
+        ('fast', 1, false, null),
+      );
+      expect(
+        (m.limitMinutes, m.limitRounds, m.summaryJson),
+        (null, null, null),
+      );
+    }
+    for (final p in await live.select(live.matchPlayers).get()) {
+      expect(p.withdrawn, isFalse);
+    }
   });
 
   test('every list of an export has a limit and a first schema', () async {

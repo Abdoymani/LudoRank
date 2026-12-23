@@ -51,28 +51,36 @@ abstract final class JsonExportLists {
   };
 }
 
-/// Values for tournament fields that older exports do not have.
-abstract final class TournamentJsonDefaults {
-  static const Map<String, Object?> values = {'gameModes': 'fast'};
-}
-
-/// Values for match fields that older exports do not have.
-abstract final class MatchJsonDefaults {
-  static const Map<String, Object?> values = {
-    'gameMode': 'fast',
-    // Exports before schema 10: every match started with seat 1.
-    'startingSeat': 1,
-    // Exports before schema 11 had no finals.
-    'isFinal': false,
-    // Exports before schema 13: every match had the default colours.
-    'seatColors': null,
-  };
-}
-
-/// Values for match player fields that older exports do not have.
-abstract final class MatchPlayerJsonDefaults {
-  static const Map<String, Object?> values = {
-    // Exports before schema 12: nobody had withdrawn.
-    'withdrawn': false,
+/// The fields that a list's rows got after the first export, by the list's
+/// key, and what each means for a row written before it existed.
+abstract final class JsonExportFields {
+  /// Every other field was in every export there ever was. An export always
+  /// writes all the fields of its schema, an empty one as null (a match
+  /// still being played has no `rank`). So a field that is not there was
+  /// lost: it is never read as its [before] value, nor as null.
+  ///
+  /// When a column is added to an exported table, add it here with the new
+  /// schema.
+  static const Map<String, Map<String, ({int since, Object? before})>> added = {
+    'tournaments': {
+      'gameModes': (since: 7, before: 'fast'),
+      'notes': (since: 12, before: null),
+    },
+    'matches': {
+      'gameMode': (since: 7, before: 'fast'),
+      'limitRounds': (since: 9, before: null),
+      'limitMinutes': (since: 9, before: null),
+      'summaryJson': (since: 9, before: null),
+      // Every match started with seat 1.
+      'startingSeat': (since: 10, before: 1),
+      // There were no finals.
+      'isFinal': (since: 11, before: false),
+      // Every match had the default colours.
+      'seatColors': (since: 13, before: null),
+    },
+    'matchPlayers': {
+      // Nobody had withdrawn.
+      'withdrawn': (since: 12, before: false),
+    },
   };
 }
