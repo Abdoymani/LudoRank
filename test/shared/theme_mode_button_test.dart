@@ -124,18 +124,27 @@ void main() {
     expect(find.text('كل الأصوات'), findsNothing);
   });
 
-  testWidgets('the auto-move switch is on at first and is saved', (
-    tester,
-  ) async {
-    await _pump(tester, withSettings: true);
+  for (final (name, key, first, saved) in [
+    ('auto-move', 'auto-move-switch', true, (AppSettings s) => s.autoMove),
+    (
+      'recording',
+      'record-matches-switch',
+      false,
+      (AppSettings s) => s.recordMatches,
+    ),
+  ]) {
+    testWidgets('the $name switch is ${first ? 'on' : 'off'} at first and is '
+        'saved', (tester) async {
+      await _pump(tester, withSettings: true);
 
-    final tile = find.byKey(const ValueKey('auto-move-switch'));
-    bool shown() => tester.widget<SwitchListTile>(tile).value;
-    expect(shown(), isTrue);
-    await tester.ensureVisible(tile);
-    await tester.tap(tile);
-    await tester.pumpAndSettle();
-    expect(shown(), isFalse);
-    expect((await AppSettings.load()).autoMove, isFalse);
-  });
+      final tile = find.byKey(ValueKey(key));
+      bool shown() => tester.widget<SwitchListTile>(tile).value;
+      expect(shown(), first);
+      await tester.ensureVisible(tile);
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+      expect(shown(), !first);
+      expect(saved(await AppSettings.load()), !first);
+    });
+  }
 }

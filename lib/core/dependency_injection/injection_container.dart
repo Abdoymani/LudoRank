@@ -219,6 +219,7 @@ Future<void> initDependencies({
       matchPlayerRepository: sl<MatchPlayerRepository>(),
       gameStateRepository: sl<MatchGameStateRepository>(),
       actionsRepository: sl<MatchActionsRepository>(),
+      isRecordingOn: () => sl<AppSettings>().recordMatches,
       transactionRunner: DriftTransactionRunner(sl<AppDatabase>()),
       log: debugPrint,
     ),

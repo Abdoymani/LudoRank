@@ -4,6 +4,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ludo_rank/core/database/database.dart' show AppDatabase;
 import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
+import 'package:ludo_rank/core/settings/app_settings.dart';
 import 'package:ludo_rank/features/backup/data/backup_restore_service.dart';
 import 'package:ludo_rank/features/backup/data/data_export_service.dart';
 import 'package:ludo_rank/features/ludo_game/domain/models/ludo_game_state.dart';
@@ -380,6 +381,56 @@ void main() {
       expect(
         (await driver.recording())!.endsOn(driver.controller.session!.state),
         isTrue,
+      );
+    });
+  });
+
+  group('the recording switch', () {
+    Future<void> setSwitch(bool on) => sl<AppSettings>().setRecordMatches(on);
+
+    Future<void> play({int? actions}) async {
+      for (var i = 0; i != actions; i++) {
+        if (driver.controller.session!.isFinished) return;
+        driver.act();
+        await driver.save();
+      }
+    }
+
+    test('is off on a new phone', () {
+      expect(sl<AppSettings>().recordMatches, isFalse);
+    });
+
+    test('off: a new match is played, resumed and finished without a '
+        'recording', () async {
+      final id = await driver.addMatch();
+      await setSwitch(false);
+      await driver.start(id, seed: 6);
+      await play(actions: 10);
+      // Turned on in the middle: this match goes on as it began.
+      await setSwitch(true);
+      final board = await savedBoard();
+      await driver.resume();
+      expect(driver.controller.session!.state, board);
+      expect(driver.controller.session!.recorder, isNull);
+      await play();
+      expect(await countActions(id), 0);
+      expect(await stored(id), (board: null, start: null, version: null));
+      final places = await (app.database.select(
+        app.database.matchPlayers,
+      )..where((p) => p.matchId.equals(id))).get();
+      expect(places.map((p) => p.points), unorderedEquals([2, 1]));
+    });
+
+    test('turned off after the start: the match is recorded to its '
+        'end', () async {
+      await driver.start(await driver.addMatch(), seed: 6);
+      await play(actions: 10);
+      await setSwitch(false);
+      await driver.resume();
+      await play();
+      expect(
+        (await driver.recording())!.replay().last,
+        driver.controller.session!.state,
       );
     });
   });
@@ -788,6 +839,45 @@ void main() {
     ]);
     expect(rows.where((r) => r.kind == 'roll' && r.automatic), isEmpty);
     await expectInStep();
+  });
+
+  test('the auto-move switch turned between actions, and while a roll is '
+      'saved, loses no turn and repeats none', () async {
+    var on = true;
+    final provider = MatchGameProvider(
+      service: driver.service,
+      isAutoMoveOn: () => on,
+    );
+    addTearDown(provider.dispose);
+    final id = driver.matchId = await driver.addMatch();
+    final players = await app.database.select(app.database.players).get();
+    await provider.startMatch(
+      matchId: id,
+      playerNames: {for (final p in players) p.id: p.name},
+      random: SeededRandom(11),
+    );
+    final byItself = <bool>[];
+    var done = 0;
+    while (!provider.isGameFinished) {
+      final before = provider.state!;
+      on = !on; // Between two actions.
+      if (provider.canRollDice) {
+        final roll = provider.rollDice();
+        on = !on; // While the roll is being saved.
+        await roll;
+      } else if (provider.pendingAutoMove != null) {
+        byItself.add(true);
+        await provider.executePendingAutoMove();
+      } else {
+        byItself.add(false);
+        await provider.executeMove(provider.availableMoves.first);
+      }
+      done++;
+      expect(provider.state, isNot(before));
+      expect(await countActions(id), done);
+    }
+    expect(byItself.toSet(), {true, false});
+    expect((await driver.recording())!.replay().last, provider.state);
   });
 
   test('the computer: its rolls and moves are automatic', () async {

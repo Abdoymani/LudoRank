@@ -21,8 +21,9 @@ class MatchGameSession {
   final List<MatchPlayer> matchPlayers;
   final LudoGameEngine engine;
 
-  /// Null when this match is not recorded (it started before matches were,
-  /// or its recording does not lead to its board).
+  /// Null when this match is not recorded: the recording switch was off when
+  /// it started, it started before matches were recorded, or its recording
+  /// does not lead to its board.
   final MatchRecorder? recorder;
 
   MatchGameSession({
