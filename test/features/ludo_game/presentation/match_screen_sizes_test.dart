@@ -174,4 +174,21 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  for (final size in sizes) {
+    for (final scale in textScales) {
+      testWidgets('the third-six notice fits, $size, text x$scale', (
+        tester,
+      ) async {
+        await harness.setUp(players: fourPlayers(), dice: [6, 6, 6]);
+        await harness.pump(tester, size: size, textScale: scale);
+        for (var i = 0; i < 3; i++) {
+          await harness.roll(tester);
+        }
+        expect(find.text('تالت 6 في نفس الدور: الدور اتلغى'), findsOneWidget);
+        // An overflow fails the test by itself.
+        await tester.pump(const Duration(seconds: 2));
+      });
+    }
+  }
 }

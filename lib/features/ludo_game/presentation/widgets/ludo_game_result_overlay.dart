@@ -237,7 +237,9 @@ class _LudoGameResultOverlayState extends State<LudoGameResultOverlay>
                       Text(
                         isSaved
                             ? 'ترتيب اللاعبين والنقط اتحفظوا.'
-                            : 'اللعبة خلصت، بس النتيجة لسه ما اتحفظتش.',
+                            : isLoading
+                            ? 'اللعبة خلصت، بس النتيجة لسه ما اتحفظتش.'
+                            : 'اللعبة خلصت، بس النتيجة لسه ما اتحفظتش. احفظها قبل ما تخرج.',
                         textAlign: TextAlign.center,
                         textDirection: TextDirection.rtl,
                       ),

@@ -824,6 +824,8 @@ void main() {
 
         // الخطأ ظاهر، والتحميل انتهى، ولا توجد نتيجة محفوظة في المزود.
         expect(provider.error, contains('مشكلة في حفظ نتيجة المباراة'));
+        // Leaving may lose the last move: retry first.
+        expect(provider.error, contains('قبل ما تخرج'));
         expect(provider.isLoading, isFalse);
         expect(provider.completedPlayers, isEmpty);
 
@@ -1203,6 +1205,9 @@ class FakeMatchGameService extends MatchGameService {
 
   List<MatchPlayer>? completeMatchResult;
 
+  /// Holds [completeMatch] until it completes.
+  Completer<void>? completeCompleter;
+
   int startMatchCallCount = 0;
 
   int completeMatchCallCount = 0;
@@ -1248,6 +1253,7 @@ class FakeMatchGameService extends MatchGameService {
   @override
   Future<List<MatchPlayer>> completeMatch(MatchGameSession session) async {
     completeMatchCallCount++;
+    await completeCompleter?.future;
 
     final result = completeMatchResult;
 

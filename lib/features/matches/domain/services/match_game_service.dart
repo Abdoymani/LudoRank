@@ -90,6 +90,22 @@ class MatchGameService {
     required String matchId,
     required Map<String, String> playerNames,
     Random? random,
+  }) {
+    // One transaction, like the result and [CancelMatch]: a match cancelled
+    // while it loads is never put back to Playing.
+    return transactionRunner.run(
+      () => _startMatch(
+        matchId: matchId,
+        playerNames: playerNames,
+        random: random,
+      ),
+    );
+  }
+
+  Future<MatchGameSession> _startMatch({
+    required String matchId,
+    required Map<String, String> playerNames,
+    Random? random,
   }) async {
     final match = await matchRepository.getById(matchId);
 
@@ -322,6 +338,18 @@ class MatchGameService {
       throw StateError('GameResult ليس مكتملًا.');
     }
 
+    // The status is read in the same transaction that changes it, so a
+    // match cancelled at the same moment (see [CancelMatch]) is refused
+    // here instead of ending up cancelled with points.
+    return transactionRunner.run(
+      () => _saveResult(session: session, result: result),
+    );
+  }
+
+  Future<List<MatchPlayer>> _saveResult({
+    required MatchGameSession session,
+    required GameResult result,
+  }) async {
     final match = await matchRepository.getById(session.match.id);
 
     if (match == null) {
@@ -375,19 +403,14 @@ class MatchGameService {
     // Points, ranks, the finished status and the snapshot removal are saved
     // together: a crash leaves either the playing match (with its final
     // snapshot) or the finished match, never points on a playing match.
-    await transactionRunner.run(() async {
-      await matchPlayerRepository.updateMatchPlayers(updatedPlayers);
-      await matchRepository.update(finishedMatch);
-      // The final decides the champion: the tournament ends with it.
-      if (match.isFinal) {
-        await tournamentLifecycle?.finishAfterFinal(match.tournamentId);
-      }
-      await recordRepository?.saveRecord(
-        matchId: match.id,
-        state: session.state,
-      );
-      await gameStateRepository.clearGameState(match.id);
-    });
+    await matchPlayerRepository.updateMatchPlayers(updatedPlayers);
+    await matchRepository.update(finishedMatch);
+    // The final decides the champion: the tournament ends with it.
+    if (match.isFinal) {
+      await tournamentLifecycle?.finishAfterFinal(match.tournamentId);
+    }
+    await recordRepository?.saveRecord(matchId: match.id, state: session.state);
+    await gameStateRepository.clearGameState(match.id);
 
     return List.unmodifiable(updatedPlayers);
   }
