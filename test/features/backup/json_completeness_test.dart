@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:drift/drift.dart' show TableInfo, driftRuntimeOptions;
+import 'package:drift/drift.dart' show TableInfo, Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ludo_rank/core/database/database.dart';
@@ -100,6 +100,32 @@ void main() {
     await restore.apply(
       await restore.inspect(await write(jsonDecode(fixture(13)))),
     );
+    // What the newest old export does not have.
+    await source
+        .into(source.tournamentTeams)
+        .insert(
+          TournamentTeamsCompanion.insert(
+            id: 'team',
+            tournamentId: 't1',
+            name: 'فريق',
+            createdAt: DateTime(2026),
+          ),
+        );
+    for (final (match, actions) in [('m1', 3), ('m2', 2)]) {
+      for (var seq = 1; seq <= actions; seq++) {
+        await source
+            .into(source.matchActions)
+            .insert(
+              MatchActionsCompanion.insert(
+                matchId: match,
+                seq: seq,
+                kind: 'roll',
+                seat: const Value(1),
+                dice: const Value(3),
+              ),
+            );
+      }
+    }
     final files = await DataExportService(
       database: source,
       waitForPendingSaves: () async {},
@@ -209,6 +235,21 @@ void main() {
       });
     }
 
+    // The actions are counted inside their matches: two matches, 5 actions.
+    expect((jsonDecode(text) as Map)['counts']['matchActions'], 5);
+    await refused('actions counted as matches', (_, c) {
+      c['matchActions'] = 2;
+    });
+    await refused('the actions of one match gone', (data, _) {
+      (data['matchActions'] as List).removeLast();
+    });
+    await refused('the last action of a match gone', (data, _) {
+      ((data['matchActions'] as List).first['actions'] as List).removeLast();
+    });
+    await refused('a match without its actions', (data, _) {
+      ((data['matchActions'] as List).first as Map).remove('actions');
+    });
+
     // Nothing was replaced, on disk either, and no safety copy was made.
     expect(await dump(live), before);
     expect(await service.safetyBackups(), isEmpty);
@@ -273,6 +314,7 @@ void main() {
       for (final (list, table) in <(String, TableInfo)>[
         ('players', live.players),
         ('tournaments', live.tournaments),
+        ('tournamentTeams', live.tournamentTeams),
         ('tournamentPlayers', live.tournamentPlayers),
         ('matches', live.matches),
         ('matchPlayers', live.matchPlayers),
@@ -292,7 +334,10 @@ void main() {
       await service.inspect(await write(jsonDecode(fixture(6)))),
     );
     for (final t in await live.select(live.tournaments).get()) {
-      expect((t.gameModes, t.notes), ('fast', null));
+      expect(
+        (t.gameModes, t.notes, t.teamMode, t.rulesJson),
+        ('fast', null, false, null),
+      );
     }
     for (final m in await live.select(live.matches).get()) {
       expect(

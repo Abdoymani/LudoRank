@@ -102,6 +102,28 @@ void main() {
       expect(match.status, 'playing');
     });
 
+    test('saving and clearing the board both move updated_at', () async {
+      final old = DateTime(2026, 1, 1);
+      Future<DateTime> updatedAtAfter(Future<int> Function() write) async {
+        await dao.updateMatch(
+          MatchesCompanion(id: const Value('match-1'), updatedAt: Value(old)),
+        );
+        await write();
+        return (await dao.getMatchById('match-1'))!.updatedAt;
+      }
+
+      expect(
+        await updatedAtAfter(
+          () => dao.saveGameStateJson(matchId: 'match-1', gameStateJson: '{}'),
+        ),
+        isNot(old),
+      );
+      expect(
+        await updatedAtAfter(() => dao.clearGameStateJson('match-1')),
+        isNot(old),
+      );
+    });
+
     test('returns zero when clearing a missing match', () async {
       final updatedRows = await dao.clearGameStateJson('missing-match');
 

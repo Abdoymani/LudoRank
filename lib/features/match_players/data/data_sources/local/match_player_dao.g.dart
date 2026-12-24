@@ -7,6 +7,7 @@ mixin _$MatchPlayerDaoMixin on DatabaseAccessor<AppDatabase> {
   $TournamentsTable get tournaments => attachedDatabase.tournaments;
   $MatchesTable get matches => attachedDatabase.matches;
   $PlayersTable get players => attachedDatabase.players;
+  $TournamentTeamsTable get tournamentTeams => attachedDatabase.tournamentTeams;
   $MatchPlayersTable get matchPlayers => attachedDatabase.matchPlayers;
   MatchPlayerDaoManager get managers => MatchPlayerDaoManager(this);
 }
@@ -20,6 +21,11 @@ class MatchPlayerDaoManager {
       $$MatchesTableTableManager(_db.attachedDatabase, _db.matches);
   $$PlayersTableTableManager get players =>
       $$PlayersTableTableManager(_db.attachedDatabase, _db.players);
+  $$TournamentTeamsTableTableManager get tournamentTeams =>
+      $$TournamentTeamsTableTableManager(
+        _db.attachedDatabase,
+        _db.tournamentTeams,
+      );
   $$MatchPlayersTableTableManager get matchPlayers =>
       $$MatchPlayersTableTableManager(_db.attachedDatabase, _db.matchPlayers);
 }

@@ -283,6 +283,220 @@ void main() {
     expect(rows.every((r) => !r.withdrawn), isTrue);
   });
 
+  group('schema 14 data', () {
+    const newTables = ['tournament_teams', 'match_actions'];
+
+    Future<Map<String, Object?>> dumpAll(AppDatabase db) async => {
+      ...await _dump(db),
+      for (final table in newTables)
+        table: [
+          for (final row
+              in await db
+                  .customSelect('SELECT * FROM $table ORDER BY 1, 2')
+                  .get())
+            row.data,
+        ],
+    };
+
+    Future<DataExport> exportWithNewData() async {
+      await source.batch((batch) {
+        batch.insertAll(source.tournamentTeams, [
+          for (final id in ['a', 'b'])
+            TournamentTeamsCompanion.insert(
+              id: 'team-$id',
+              tournamentId: 't1',
+              name: 'فريق $id',
+              createdAt: _now,
+            ),
+        ]);
+        batch.insertAll(source.matchActions, [
+          for (final match in ['m2', 'm1']) ...[
+            MatchActionsCompanion.insert(
+              matchId: match,
+              seq: 1,
+              kind: 'roll',
+              seat: const Value(2),
+              dice: const Value(6),
+              playSeconds: const Value(4),
+            ),
+            MatchActionsCompanion.insert(
+              matchId: match,
+              seq: 2,
+              kind: 'move',
+              seat: const Value(2),
+              move: const Value('{"exit":"t1","roll":1}'),
+              automatic: const Value(true),
+            ),
+            MatchActionsCompanion.insert(
+              matchId: match,
+              seq: 3,
+              kind: 'limit_end',
+              playSeconds: const Value(9),
+            ),
+          ],
+        ]);
+      });
+      await source.customStatement(
+        "UPDATE tournaments SET team_mode = 1, rules_json = '{\"a\":1}'",
+      );
+      await source.customStatement(
+        "UPDATE tournament_players SET team_id = 'team-a'",
+      );
+      await source.customStatement(
+        "UPDATE match_players SET team_id = 'team-b'",
+      );
+      await source.customStatement(
+        "UPDATE matches SET initial_state_json = '{}', engine_version = 1",
+      );
+      return DataExportService(
+        database: source,
+        waitForPendingSaves: () async {},
+        outputDirectory: () async => Directory('${dir.path}/out14'),
+        now: () => _now,
+      ).export();
+    }
+
+    for (final kind in ['.db', 'JSON']) {
+      test('survives a $kind backup and its restore', () async {
+        final files = await exportWithNewData();
+        final file = kind == 'JSON' ? files.jsonFile : files.databaseFile;
+
+        // Twice: the second restore replaces rows of the new tables too.
+        await service.apply(await service.inspect(file));
+        await service.apply(await service.inspect(file));
+
+        final expected = await dumpAll(source);
+        for (final table in newTables) {
+          expect(expected[table], isNotEmpty, reason: table);
+        }
+        expect(await dumpAll(live), expected);
+      });
+    }
+
+    test('a damaged number in a recording stops neither the matches nor '
+        'the JSON backup; one in a match is still an error', () async {
+      await exportWithNewData();
+      for (final sql in [
+        "UPDATE matches SET engine_version = 'bad' WHERE id = 'm1'",
+        "UPDATE matches SET engine_version = x'00' WHERE id = 'm2'",
+        for (final column in ['seq', 'seat', 'dice', 'play_seconds'])
+          "UPDATE match_actions SET $column = 'bad' "
+              "WHERE match_id = 'm1' AND seq = 1",
+      ]) {
+        await source.customStatement(sql);
+      }
+
+      final matches = await source.matchDao.getAllMatches();
+      expect(matches.map((m) => m.engineVersion), [-1, -1]);
+      final files = await DataExportService(
+        database: source,
+        waitForPendingSaves: () async {},
+        outputDirectory: () async => Directory('${dir.path}/damaged'),
+        now: () => _now,
+      ).export();
+      await service.apply(await service.inspect(files.jsonFile));
+      Future<Object> dump(AppDatabase db) async => [
+        for (final rows in (await _dump(db)).values)
+          for (final row in rows) {...row}..remove('engine_version'),
+      ];
+      expect(await dump(live), await dump(source));
+
+      await source.customStatement(
+        "UPDATE matches SET players_count = 'bad' WHERE id = 'm1'",
+      );
+      await expectLater(source.matchDao.getAllMatches(), throwsFormatException);
+    });
+
+    test('an export from schema 13 restores without teams, rules or '
+        'recordings', () async {
+      final data =
+          jsonDecode(await export.jsonFile.readAsString())
+              as Map<String, dynamic>;
+      data['schemaVersion'] = 13;
+      data.remove('tournamentTeams');
+      data.remove('matchActions');
+      (data['counts'] as Map)
+        ..remove('tournamentTeams')
+        ..remove('matchActions');
+      for (final (list, fields) in [
+        ('tournaments', ['teamMode', 'rulesJson']),
+        ('tournamentPlayers', ['teamId']),
+        ('matches', ['initialStateJson', 'engineVersion']),
+        ('matchPlayers', ['teamId']),
+      ]) {
+        for (final row in data[list] as List) {
+          for (final field in fields) {
+            expect((row as Map).containsKey(field), isTrue, reason: field);
+            row.remove(field);
+          }
+        }
+      }
+      final old = File('${dir.path}/old13.json')
+        ..writeAsStringSync(jsonEncode(data));
+
+      final preview = await service.inspect(old);
+      expect(preview.sourceSchemaVersion, 13);
+      await service.apply(preview);
+
+      expect(await dumpAll(live), await dumpAll(source));
+    });
+
+    test('an export that lost an action or a team is refused', () async {
+      final files = await exportWithNewData();
+      for (final change in <void Function(Map<String, dynamic>)>[
+        (data) =>
+            (((data['matchActions'] as List).first as Map)['actions'] as List)
+                .removeLast(),
+        (data) => data.remove('matchActions'),
+        (data) => data.remove('tournamentTeams'),
+      ]) {
+        final data =
+            jsonDecode(await files.jsonFile.readAsString())
+                as Map<String, dynamic>;
+        change(data);
+        final file = File('${dir.path}/incomplete.json')
+          ..writeAsStringSync(jsonEncode(data));
+        await expectLater(
+          service.inspect(file),
+          throwsA(
+            isA<RestoreFailure>().having(
+              (e) => e.reason,
+              'reason',
+              RestoreFailureReason.damaged,
+            ),
+          ),
+        );
+      }
+    });
+
+    test('an action of another shape is refused as damaged', () async {
+      final files = await exportWithNewData();
+      for (final broken in [
+        [1, 'roll'],
+        ['1', 'roll', 1, 6, null, false, 0],
+        'roll',
+      ]) {
+        final data =
+            jsonDecode(await files.jsonFile.readAsString())
+                as Map<String, dynamic>;
+        (((data['matchActions'] as List).first as Map)['actions'] as List)[0] =
+            broken;
+        final file = File('${dir.path}/broken.json')
+          ..writeAsStringSync(jsonEncode(data));
+        await expectLater(
+          service.inspect(file),
+          throwsA(
+            isA<RestoreFailure>().having(
+              (f) => f.reason,
+              'reason',
+              RestoreFailureReason.damaged,
+            ),
+          ),
+        );
+      }
+    });
+  });
+
   test('tournament notes and archived players survive a JSON export and '
       'its restore', () async {
     await source.customStatement(

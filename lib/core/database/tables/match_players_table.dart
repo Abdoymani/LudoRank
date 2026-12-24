@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:ludo_rank/core/database/tables/matches_table.dart';
 import 'package:ludo_rank/core/database/tables/players_table.dart';
+import 'package:ludo_rank/core/database/tables/tournament_teams_table.dart';
 
 @TableIndex(name: 'idx_match_players_match', columns: {#matchId})
 @TableIndex(name: 'idx_match_players_player', columns: {#playerId})
@@ -38,6 +39,10 @@ class MatchPlayers extends Table {
   /// with that place's normal points. Only this match; they stay in the
   /// tournament.
   BoolColumn get withdrawn => boolean().withDefault(const Constant(false))();
+
+  /// The pair this seat played for (schema 14). Kept per match because a
+  /// computer partner is not in tournament_players. Null = no teams.
+  TextColumn get teamId => text().nullable().references(TournamentTeams, #id)();
 
   @override
   Set<Column> get primaryKey => {id};

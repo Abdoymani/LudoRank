@@ -4,20 +4,20 @@ part of 'backup_restore_service.dart';
 
 /// The limits for a JSON export being restored, all in one place.
 ///
-/// Far above what a club ever plays (a few hundred matches a year), so a
-/// real export never comes close; they only stop a file that would fill
-/// the phone's memory. The .db path has [BackupRestoreService.maxFileBytes]
+/// The row limits are far above what a club ever plays (a few hundred
+/// matches a year), so a real export never comes close; they only stop a
+/// file that would fill the phone's memory. The .db path has [BackupRestoreService.maxFileBytes]
 /// (and [BackupRestoreService.maxAppCopyBytes] for the app's own copies)
 /// instead (SQLite reads it page by page).
 ///
-/// When a new list is added to the export (for example a per-match log of
-/// every move, planned for a later schema), add its limit here and
-/// revisit [maxBytes]: a log like that is much bigger than the lists
-/// today.
+/// When a new list is added to the export, add its limit here and check
+/// that [maxBytes] still fits years of play.
 abstract final class JsonImportLimits {
   /// The biggest JSON file accepted (the whole file is read into memory,
-  /// then decoded into maps several times its size). Revisit with the
-  /// per-match action log (schema 14).
+  /// then decoded into maps several times its size). An action takes 30 to
+  /// 90 bytes in the export ([MatchActionsJson]), so a long match of 1,000
+  /// actions is about 65 KB: this holds about 500 of those. Settle it
+  /// before matches are recorded (nothing writes actions yet).
   static const int maxBytes = 32 * 1024 * 1024;
 
   /// The most items in each list of the export, by its key.
@@ -29,6 +29,10 @@ abstract final class JsonImportLimits {
     // Up to 4 players in each match.
     'matchPlayers': 800000,
     'matchPlayerStats': 800000,
+    'tournamentTeams': 100000,
+    // One item per recorded match; how many actions they hold together is
+    // limited by [maxBytes].
+    'matchActions': 200000,
   };
 }
 
@@ -48,6 +52,8 @@ abstract final class JsonExportLists {
     'matches': 1,
     'matchPlayers': 1,
     'matchPlayerStats': 9,
+    'tournamentTeams': 14,
+    'matchActions': 14,
   };
 }
 
@@ -65,7 +71,11 @@ abstract final class JsonExportFields {
     'tournaments': {
       'gameModes': (since: 7, before: 'fast'),
       'notes': (since: 12, before: null),
+      // There were no team tournaments.
+      'teamMode': (since: 14, before: false),
+      'rulesJson': (since: 14, before: null),
     },
+    'tournamentPlayers': {'teamId': (since: 14, before: null)},
     'matches': {
       'gameMode': (since: 7, before: 'fast'),
       'limitRounds': (since: 9, before: null),
@@ -77,10 +87,13 @@ abstract final class JsonExportFields {
       'isFinal': (since: 11, before: false),
       // Every match had the default colours.
       'seatColors': (since: 13, before: null),
+      'initialStateJson': (since: 14, before: null),
+      'engineVersion': (since: 14, before: null),
     },
     'matchPlayers': {
       // Nobody had withdrawn.
       'withdrawn': (since: 12, before: false),
+      'teamId': (since: 14, before: null),
     },
   };
 }

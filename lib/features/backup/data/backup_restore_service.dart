@@ -10,6 +10,7 @@ import 'package:sqlite3/sqlite3.dart' as sqlite;
 
 import 'package:ludo_rank/core/database/database.dart';
 import 'package:ludo_rank/features/backup/data/data_export_service.dart';
+import 'package:ludo_rank/features/backup/data/match_actions_json.dart';
 import 'package:ludo_rank/core/database/status_values.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
 
@@ -59,7 +60,7 @@ class BackupRestoreService {
 
   /// Tables that older schemas had and the current one does not, so a
   /// backup from those versions is not refused. Empty today: every table
-  /// schema 1 to 13 ever had is still in Drift's schema (the test
+  /// schema 1 to 14 ever had is still in Drift's schema (the test
   /// "every table in drift_schemas/ is allowed" checks this). When a
   /// table is dropped or renamed, add its old name here.
   static const Set<String> legacyTableNames = {};
@@ -148,10 +149,12 @@ class BackupRestoreService {
   List<TableInfo> _tablesOf(AppDatabase db) => [
     db.players,
     db.tournaments,
+    db.tournamentTeams,
     db.tournamentPlayers,
     db.matches,
     db.matchPlayers,
     db.matchPlayerStats,
+    db.matchActions,
   ];
 
   /// Opens a copy made from a backup (the staging file), with the same
@@ -342,7 +345,13 @@ class BackupRestoreService {
       }
       final list = data[key];
       final expected = counts[key];
-      final actual = list is List ? list.length : null;
+      final actual = switch (list) {
+        final List items when key == 'matchActions' => MatchActionsJson.count(
+          items,
+        ),
+        final List items => items.length,
+        _ => null,
+      };
       if (actual == null || expected != actual) {
         throw RestoreFailure(
           RestoreFailureReason.damaged,
@@ -437,6 +446,8 @@ class BackupRestoreService {
 
       read('players', db.players, Player.fromJson);
       read('tournaments', db.tournaments, Tournament.fromJson);
+      // Exports before schema 14 have no teams.
+      read('tournamentTeams', db.tournamentTeams, TournamentTeamData.fromJson);
       read(
         'tournamentPlayers',
         db.tournamentPlayers,
@@ -450,6 +461,14 @@ class BackupRestoreService {
         db.matchPlayerStats,
         MatchPlayerStatsData.fromJson,
       );
+      // Exports before schema 14 have no recorded matches.
+      rows.add((
+        db.matchActions,
+        [
+          for (final json in list('matchActions'))
+            ...MatchActionsJson.decode(json),
+        ],
+      ));
 
       await db.transaction(() async {
         await db.batch((batch) {

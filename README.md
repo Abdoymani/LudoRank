@@ -90,7 +90,7 @@ lib/
   core/
     audio/             الأصوات: GameSound + SoundController (الكتم والتشغيل)
     settings/          AppSettings: الثيم والصوت وآخر اختيارات (shared_preferences)
-    database/          Drift: الجداول، المايجريشن، database.dart (schema 13)
+    database/          Drift: الجداول، المايجريشن، database.dart (schema 14)
     theme/             الألوان والخلفيات والثيم
     dependency_injection/  تسجيل كل الخدمات (get_it)
   features/
@@ -105,7 +105,7 @@ lib/
     splash/            شاشة البداية
   shared/widgets/      مكونات مشتركة (AppScaffold، الخلفية، المظهر…)
 test/                  الاختبارات (محرك اللعبة، قاعدة البيانات، البطولات…)
-drift_schemas/         شكل قاعدة البيانات في كل نسخة (2 لـ 13) لاختبار الترقيات
+drift_schemas/         شكل قاعدة البيانات في كل نسخة (2 لـ 14) لاختبار الترقيات
 tool/                  سكربتات مساعدة (توليد الأصوات، وفحوصات الـ CI والـ release في `tool/ci/`)
 docs/                  التوثيق
 .github/workflows/     الـ CI

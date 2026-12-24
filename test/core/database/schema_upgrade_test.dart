@@ -1,6 +1,6 @@
-// Upgrades of real-shaped schema 6-12 databases to the current schema
-// (13). Schemas 6 and 7 still have tournaments.rounds and no tournaments.notes: the 7 -> 8
-// rebuild must not try to copy the new column.
+// Upgrades of real-shaped schema 6-13 databases to the current schema.
+// Schemas 6 and 7 still have tournaments.rounds and no tournaments.notes:
+// the 7 -> 8 rebuild must not try to copy the new column.
 import 'dart:io';
 
 import 'package:drift/native.dart';
@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ludo_rank/core/database/database.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 
-/// Builds a database shaped like schema [version] (6..12) from today's
+/// Builds a database shaped like schema [version] (6..13) from today's
 /// fresh schema by removing what later versions added.
 Future<String> _oldDb(Directory dir, int version) async {
   final path = '${dir.path}/v$version.db';
@@ -16,7 +16,15 @@ Future<String> _oldDb(Directory dir, int version) async {
   await fresh.customSelect('SELECT 1').get();
   await fresh.close();
   final raw = sqlite.sqlite3.open(path);
-  raw.execute('ALTER TABLE matches DROP COLUMN seat_colors');
+  raw.execute('DROP TABLE match_actions');
+  raw.execute('ALTER TABLE tournaments DROP COLUMN team_mode');
+  raw.execute('ALTER TABLE tournaments DROP COLUMN rules_json');
+  raw.execute('ALTER TABLE tournament_players DROP COLUMN team_id');
+  raw.execute('ALTER TABLE match_players DROP COLUMN team_id');
+  raw.execute('ALTER TABLE matches DROP COLUMN initial_state_json');
+  raw.execute('ALTER TABLE matches DROP COLUMN engine_version');
+  raw.execute('DROP TABLE tournament_teams');
+  if (version < 13) raw.execute('ALTER TABLE matches DROP COLUMN seat_colors');
   if (version < 12) {
     raw.execute('ALTER TABLE tournaments DROP COLUMN notes');
     raw.execute('ALTER TABLE match_players DROP COLUMN withdrawn');
@@ -71,8 +79,8 @@ Future<String> _oldDb(Directory dir, int version) async {
 }
 
 void main() {
-  for (final version in [6, 7, 8, 9, 10, 11, 12]) {
-    test('schema $version -> 13 keeps data and adds new columns', () async {
+  for (final version in [6, 7, 8, 9, 10, 11, 12, 13]) {
+    test('schema $version upgrade keeps data and adds new columns', () async {
       final dir = await Directory.systemTemp.createTemp('ludorank_v12_');
       addTearDown(() => dir.delete(recursive: true));
       final path = await _oldDb(dir, version);
@@ -95,7 +103,7 @@ void main() {
       expect(cols.read<int>('notnull'), 1);
       expect(await db.customSelect('PRAGMA foreign_key_check').get(), isEmpty);
       final v = await db.customSelect('PRAGMA user_version').getSingle();
-      expect(v.read<int>('user_version'), 13);
+      expect(v.read<int>('user_version'), db.schemaVersion);
       final m = await db.select(db.matches).getSingle();
       expect(m.seatColors, isNull, reason: 'old matches keep green/blue');
     });
@@ -123,8 +131,8 @@ void main() {
     expect(mp2.withdrawn, isTrue);
   });
 
-  for (final version in [8, 11, 12]) {
-    test('schema $version -> 13 table_info equals a fresh install', () async {
+  for (final version in [8, 11, 12, 13]) {
+    test('schema $version upgrade table_info equals a fresh install', () async {
       final dir = await Directory.systemTemp.createTemp('ludorank_v12_');
       addTearDown(() => dir.delete(recursive: true));
       final path = await _oldDb(dir, version);
@@ -135,10 +143,12 @@ void main() {
       for (final table in [
         'players',
         'tournaments',
+        'tournament_teams',
         'tournament_players',
         'matches',
         'match_players',
         'match_player_stats',
+        'match_actions',
       ]) {
         Future<List<String>> info(AppDatabase d) async => [
           for (final r

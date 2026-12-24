@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 import 'package:ludo_rank/core/database/tables/players_table.dart';
+import 'package:ludo_rank/core/database/tables/tournament_teams_table.dart';
 import 'package:ludo_rank/core/database/tables/tournaments_table.dart';
 
 /// لا يمكن إضافة نفس اللاعب لنفس البطولة مرتين
@@ -18,6 +19,9 @@ class TournamentPlayers extends Table {
   TextColumn get playerId => text().references(Players, #id)();
 
   DateTimeColumn get joinedAt => dateTime().withDefault(currentDateAndTime)();
+
+  /// The player's pair in a team tournament (schema 14). Null = none.
+  TextColumn get teamId => text().nullable().references(TournamentTeams, #id)();
 
   @override
   Set<Column> get primaryKey => {id};

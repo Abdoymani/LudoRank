@@ -180,10 +180,12 @@ void main() {
     expect(json['counts'], {
       'players': 3,
       'tournaments': 1,
+      'tournamentTeams': 0,
       'tournamentPlayers': 3,
       'matches': 2,
       'matchPlayers': 4,
       'matchPlayerStats': 0,
+      'matchActions': 0,
     });
     expect(players.map((p) => p['id']), ['p1', 'p2', 'p3']);
     expect(players.first['name'], 'أحمد');

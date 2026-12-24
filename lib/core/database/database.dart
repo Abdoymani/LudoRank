@@ -3,11 +3,14 @@ import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 
+import 'package:ludo_rank/core/database/tables/match_actions_table.dart';
 import 'package:ludo_rank/core/database/tables/match_player_stats_table.dart';
 import 'package:ludo_rank/core/database/tables/match_players_table.dart';
 import 'package:ludo_rank/core/database/tables/matches_table.dart';
 import 'package:ludo_rank/core/database/tables/players_table.dart';
+import 'package:ludo_rank/core/database/tables/recorded_int.dart';
 import 'package:ludo_rank/core/database/tables/tournament_players_table.dart';
+import 'package:ludo_rank/core/database/tables/tournament_teams_table.dart';
 import 'package:ludo_rank/core/database/tables/tournaments_table.dart';
 
 import 'package:ludo_rank/features/match_players/data/data_sources/local/match_player_dao.dart';
@@ -27,10 +30,12 @@ part 'database.g.dart';
   tables: [
     Players,
     Tournaments,
+    TournamentTeams,
     TournamentPlayers,
     Matches,
     MatchPlayers,
     MatchPlayerStats,
+    MatchActions,
   ],
   daos: [
     PlayerDao,
@@ -63,7 +68,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 13;
+  int get schemaVersion => 14;
 
   /// Writes every committed change from the WAL file into the main file
   /// and empties the WAL (see DatabaseCheckpointer).
@@ -189,6 +194,25 @@ class AppDatabase extends _$AppDatabase {
     // old fixed colours, which every existing match keeps.
     if (from < 13) {
       await _addColumnIfMissing(m, matches, matches.seatColors);
+    }
+
+    // Migration 13 -> 14: room for replays (match_actions and the board
+    // they start from), a tournament's own rules, and team tournaments.
+    // Nothing older has any of them. (The rebuilds above may have added
+    // the team_id columns before tournament_teams exists: foreign keys
+    // are off until beforeOpen.)
+    if (from < 14) {
+      for (final table in <TableInfo>[tournamentTeams, matchActions]) {
+        if (!await _hasTable(table.actualTableName)) {
+          await m.createTable(table);
+        }
+      }
+      await _addColumnIfMissing(m, tournaments, tournaments.teamMode);
+      await _addColumnIfMissing(m, tournaments, tournaments.rulesJson);
+      await _addColumnIfMissing(m, tournamentPlayers, tournamentPlayers.teamId);
+      await _addColumnIfMissing(m, matchPlayers, matchPlayers.teamId);
+      await _addColumnIfMissing(m, matches, matches.initialStateJson);
+      await _addColumnIfMissing(m, matches, matches.engineVersion);
     }
   }
 
@@ -447,8 +471,9 @@ class AppDatabase extends _$AppDatabase {
       )
     ''');
 
-    // 2. Rebuild the table so it gets PRIMARY KEY (id).
-    await m.alterTable(TableMigration(tournamentPlayers));
+    // 2. Rebuild the table so it gets PRIMARY KEY (id). (_rebuildTable:
+    //    the definition has team_id, schema 14, which this table lacks.)
+    await _rebuildTable(m, tournamentPlayers);
 
     // 3. Number existing matches per tournament by creation order.
     await customStatement('''
