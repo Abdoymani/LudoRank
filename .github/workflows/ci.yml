@@ -26,6 +26,12 @@ concurrency:
 permissions:
   contents: read
 
+# `shell: bash` adds pipefail: without it a step like `script | tee file` is
+# green even when the script failed.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   check:
     name: Format, analyze, test
@@ -37,8 +43,9 @@ jobs:
         with:
           persist-credentials: false
 
-      # Pinned to the version android/ is built for (AGP 9.3.3, Gradle 9.5.0,
-      # Kotlin 2.4.20). Bump it together with those.
+      # Pinned to the version android/ is built for. Bump it together with
+      # AGP and Kotlin (android/settings.gradle.kts) and Gradle
+      # (android/gradle/wrapper/gradle-wrapper.properties).
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
@@ -64,7 +71,8 @@ jobs:
       - name: Test the release APK check
         run: tool/ci/check_release_apk_test.sh
 
-      # The release script, with sample pubspecs, tags and changelogs.
+      # The release script with sample pubspecs, tags and changelogs, and the
+      # release job's plan step below with a fake `gh`.
       - name: Test the release version script
         run: tool/ci/release_version_test.sh
 
@@ -145,8 +153,9 @@ jobs:
             pubspec.lock
             .github/workflows/ci.yml
 
-      # Pinned to the version android/ is built for (AGP 9.3.3, Gradle 9.5.0,
-      # Kotlin 2.4.20). Bump it together with those.
+      # Pinned to the version android/ is built for. Bump it together with
+      # AGP and Kotlin (android/settings.gradle.kts) and Gradle
+      # (android/gradle/wrapper/gradle-wrapper.properties).
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
@@ -263,13 +272,16 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-  # Makes the GitHub Release when the version in pubspec.yaml is higher than
-  # the last vX.Y.Z tag: tag vX.Y.Z on this commit, the three signed APKs
+  # Makes the GitHub Release when this push raised the version in pubspec.yaml
+  # above the last vX.Y.Z tag: tag vX.Y.Z on this commit, the three signed APKs
   # (renamed ludorank-vX.Y.Z-<cpu>.apk), their SHA-256 sums, the symbols
   # (to read crash reports from that version after the 90-day artifact is
   # gone) and notes from the version's section in docs/09_Changelog.md plus
   # the pull requests merged since the last release. Any other main build:
-  # nothing. How to release: docs/11_Team_Workflow.md.
+  # nothing. The tag, APKs, symbols and notes always come from the same commit
+  # (this run's). A later merge with the same version never releases it; if
+  # this run fails, re-run it.
+  # How to release: docs/11_Team_Workflow.md.
   # Only main in iso-abdo/LudoRank (the release-signed APKs), and the only
   # job with write access (contents: write, to create the tag and release).
   release:
@@ -282,10 +294,13 @@ jobs:
     permissions:
       contents: write
     # One release job at a time, so two quick merges can't both try to
-    # create the same tag. Never cancelled.
+    # create the same tag. `queue: max` keeps every waiting job: by default a
+    # new one cancels the one already waiting, and its version would be lost.
+    # (Up to 100 wait; GitHub does not promise their order.)
     concurrency:
       group: github-release
       cancel-in-progress: false
+      queue: max
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -295,9 +310,17 @@ jobs:
 
       - name: Is this a new version?
         id: plan
+        env:
+          # The tip of main before this push. Empty for a manual run.
+          BEFORE: ${{ github.event.before }}
         run: |
           gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v" --jq '.[].ref' > "$RUNNER_TEMP/tags"
-          tool/ci/release_version.sh plan "$RUNNER_TEMP/tags" | tee -a "$GITHUB_OUTPUT"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.draft | not) | .tag_name' > "$RUNNER_TEMP/releases"
+          : > "$RUNNER_TEMP/previous-pubspec.yaml"
+          if [ -n "$BEFORE" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/contents/pubspec.yaml?ref=$BEFORE" -H 'Accept: application/vnd.github.raw' > "$RUNNER_TEMP/previous-pubspec.yaml"
+          fi
+          tool/ci/release_version.sh plan "$RUNNER_TEMP/tags" "$RUNNER_TEMP/releases" "$RUNNER_TEMP/previous-pubspec.yaml" | tee -a "$GITHUB_OUTPUT"
 
       - if: steps.plan.outputs.release == 'true'
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
