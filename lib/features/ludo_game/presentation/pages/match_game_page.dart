@@ -124,9 +124,7 @@ class _MatchGamePageState extends State<MatchGamePage> {
   int _covers = 0;
 
   void _updateRunning() {
-    provider.setClockRunning(
-      _appVisible && _covers == 0 && !provider.isLeaving,
-    );
+    provider.setRunning(_appVisible && _covers == 0 && !provider.isLeaving);
   }
 
   void _setLeaving(bool leaving) {

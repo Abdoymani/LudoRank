@@ -289,7 +289,7 @@ class Script {
   /// The page is on screen: the clock runs and the computer may act.
   void showScreen() {
     log('screen shown');
-    provider.setClockRunning(true);
+    provider.setRunning(true);
     settle();
   }
 
