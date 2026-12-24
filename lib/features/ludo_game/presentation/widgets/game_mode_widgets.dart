@@ -310,6 +310,7 @@ extension GameModeLook on GameMode {
     GameMode.classic => Icons.grid_view_rounded,
     GameMode.twoTokens => Icons.looks_two_rounded,
     GameMode.hunter => Icons.gps_fixed_rounded,
+    GameMode.master => Icons.workspace_premium_rounded,
   };
 
   Color get color => switch (this) {
@@ -317,6 +318,7 @@ extension GameModeLook on GameMode {
     GameMode.classic => const Color(0xFF4D91F7),
     GameMode.twoTokens => const Color(0xFF22B07D),
     GameMode.hunter => const Color(0xFFE5484D),
+    GameMode.master => const Color(0xFF9B6CF0),
   };
 
   /// The mode's colour, darkened on light backgrounds so text on a tinted

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
 import 'package:ludo_rank/core/settings/app_settings.dart';
 
 import 'package:ludo_rank/features/home/presentation/pages/all_matches_page.dart';
+import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
 import 'package:ludo_rank/features/ludo_game/presentation/pages/match_game_page.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
 import 'package:ludo_rank/features/matches/presentation/pages/tournament_matches_page.dart';
@@ -74,6 +76,26 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('دوري الجمعة'), findsOneWidget);
     expect(find.text('مسودة'), findsOneWidget);
+  });
+
+  testWidgets('the modes card shows every mode name whole on a small phone', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await app.pump(tester);
+    await tester.pumpAndSettle();
+
+    for (final mode in GameMode.values) {
+      final name = tester.renderObject<RenderParagraph>(
+        find.descendant(
+          of: find.text(mode.name),
+          matching: find.byType(RichText),
+        ),
+      );
+      expect(name.didExceedMaxLines, isFalse, reason: mode.name);
+    }
   });
 
   testWidgets('shows the last tournament with its counts and opens it', (

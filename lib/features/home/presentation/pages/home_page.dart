@@ -364,23 +364,28 @@ class _ModesGuideCard extends StatelessWidget {
                       textAlign: TextAlign.left,
                     ),
                     const SizedBox(height: 2),
-                    Row(
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 2,
                       children: [
-                        for (final mode in GameMode.values) ...[
-                          Icon(mode.icon, size: 16, color: mode.color),
-                          const SizedBox(width: 3),
-                          Flexible(
-                            child: Text(
-                              mode.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodySmall,
-                              textDirection: textDirectionOf(mode.name),
-                              textAlign: TextAlign.left,
-                            ),
+                        for (final mode in GameMode.values)
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(mode.icon, size: 16, color: mode.color),
+                              const SizedBox(width: 3),
+                              Flexible(
+                                child: Text(
+                                  mode.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall,
+                                  textDirection: textDirectionOf(mode.name),
+                                  textAlign: TextAlign.left,
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: 8),
-                        ],
                       ],
                     ),
                   ],

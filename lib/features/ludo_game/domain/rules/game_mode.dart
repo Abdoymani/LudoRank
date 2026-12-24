@@ -35,6 +35,13 @@ enum GameMode {
     summary: 'أكلتين تفتح البيت، وقطعتين يوصلوا.',
     rules: GameRules.hunter,
     legacyRules: [GameRules.hunterV1],
+  ),
+  master(
+    id: 'master',
+    name: 'الأستاذ',
+    description: 'زي الكلاسيك، بس لازم تاكل مرة عشان البيت يتفتح.',
+    summary: 'كلاسيك، وأكلة تفتح البيت.',
+    rules: GameRules.master,
   );
 
   const GameMode({
