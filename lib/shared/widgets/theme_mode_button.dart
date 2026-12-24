@@ -1,15 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:ludo_rank/shared/widgets/arabic_text.dart';
 import 'package:provider/provider.dart';
 
 import 'package:ludo_rank/app/theme_controller.dart';
 import 'package:ludo_rank/core/audio/sound_controller.dart';
+import 'package:ludo_rank/core/settings/app_settings.dart';
 import 'package:ludo_rank/core/theme/app_background.dart';
 import 'package:ludo_rank/core/theme/app_theme_preset.dart';
 import 'package:ludo_rank/shared/widgets/app_backdrop.dart';
 
 /// App bar button that opens the look sheet: light/dark, colour,
-/// background and the sound switches (all saved across restarts and
+/// background, auto-move and the sound switches (all saved across restarts and
 /// applied live).
 class ThemeModeButton extends StatelessWidget {
   /// Told true when the sheet opens and false when it closes (the match
@@ -30,10 +33,10 @@ class ThemeModeButton extends StatelessWidget {
     ThemeMode.dark: Icons.dark_mode_rounded,
   };
 
-  /// The app's sound controller, if this part of the tree has one.
-  static SoundController? _soundsOf(BuildContext context) {
+  /// The app's [T], if this part of the tree has one.
+  static T? _find<T>(BuildContext context) {
     try {
-      return Provider.of<SoundController>(context, listen: false);
+      return Provider.of<T>(context, listen: false);
     } on ProviderNotFoundException {
       return null;
     }
@@ -57,7 +60,10 @@ class ThemeModeButton extends StatelessWidget {
             useSafeArea: true,
             builder: (_) => ChangeNotifierProvider.value(
               value: context.read<ThemeController>(),
-              child: ThemeSheet(sounds: _soundsOf(context)),
+              child: ThemeSheet(
+                sounds: _find<SoundController>(context),
+                settings: _find<AppSettings>(context),
+              ),
             ),
           );
         } finally {
@@ -73,7 +79,10 @@ class ThemeSheet extends StatelessWidget {
   /// Shows the sound switches when given.
   final SoundController? sounds;
 
-  const ThemeSheet({super.key, this.sounds});
+  /// Shows the auto-move switch when given.
+  final AppSettings? settings;
+
+  const ThemeSheet({super.key, this.sounds, this.settings});
 
   @override
   Widget build(BuildContext context) {
@@ -178,6 +187,12 @@ class ThemeSheet extends StatelessWidget {
               ),
             ),
           ),
+          if (settings case final settings?) ...[
+            const SizedBox(height: 8),
+            const Divider(),
+            const SizedBox(height: 12),
+            _PlaySection(settings: settings),
+          ],
           if (sounds case final sounds?) ...[
             const SizedBox(height: 8),
             const Divider(),
@@ -186,6 +201,54 @@ class ThemeSheet extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// How the match is played on this phone.
+class _PlaySection extends StatefulWidget {
+  final AppSettings settings;
+
+  const _PlaySection({required this.settings});
+
+  @override
+  State<_PlaySection> createState() => _PlaySectionState();
+}
+
+class _PlaySectionState extends State<_PlaySection> {
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'اللعب',
+          style: Theme.of(context).textTheme.titleSmall,
+          textDirection: TextDirection.rtl,
+          textAlign: TextAlign.left,
+        ),
+        SwitchListTile(
+          key: const ValueKey('auto-move-switch'),
+          contentPadding: EdgeInsets.zero,
+          secondary: const Icon(Icons.fast_forward_rounded),
+          title: const Text(
+            'النقل التلقائي',
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.left,
+          ),
+          subtitle: const Text(
+            'لو مفيش غير حركة واحدة، تتلعب لوحدها',
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.left,
+          ),
+          value: widget.settings.autoMove,
+          onChanged: (value) {
+            // The value is in memory at once; the write goes on behind.
+            unawaited(widget.settings.setAutoMove(value));
+            setState(() {});
+          },
+        ),
+      ],
     );
   }
 }

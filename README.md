@@ -53,7 +53,7 @@
 | إدارة الحالة | Provider |
 | حقن الاعتماديات | get_it |
 | التنقل | go_router |
-| الإعدادات (الثيم والصوت) | shared_preferences |
+| الإعدادات (الثيم والصوت والنقل التلقائي) | shared_preferences |
 | الأصوات | audioplayers (ملفات WAV متولّدة بـ `tool/generate_sounds.py`) |
 
 ## التشغيل بسرعة
@@ -89,7 +89,7 @@ lib/
   app/                 تطبيق، راوتر، ثيم
   core/
     audio/             الأصوات: GameSound + SoundController (الكتم والتشغيل)
-    settings/          AppSettings: الثيم والصوت وآخر اختيارات (shared_preferences)
+    settings/          AppSettings: الثيم والصوت والنقل التلقائي وآخر اختيارات (shared_preferences)
     database/          Drift: الجداول، المايجريشن، database.dart (schema 14)
     theme/             الألوان والخلفيات والثيم
     dependency_injection/  تسجيل كل الخدمات (get_it)

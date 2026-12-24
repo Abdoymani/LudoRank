@@ -128,6 +128,9 @@ class MatchScreenHarness {
   final Duration autoMoveDelay;
   final Duration diceAnimationDuration;
 
+  /// The phone's auto-move switch.
+  bool autoMove = true;
+
   /// What the game asked to play (sounds and vibrations).
   final RecordingSounds played = RecordingSounds();
 
@@ -188,6 +191,7 @@ class MatchScreenHarness {
         autoMoveDelay: autoMoveDelay,
         diceAnimationDuration: diceAnimationDuration,
         sounds: played,
+        isAutoMoveOn: () => autoMove,
       );
     });
     sl.registerSingleton<CancelMatch>(

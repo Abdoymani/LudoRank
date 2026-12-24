@@ -72,9 +72,11 @@ void main() {
     List<int> dice, {
     Duration autoMoveDelay = Duration.zero,
     Duration diceAnimationDuration = Duration.zero,
+    bool Function()? autoMove,
   }) async {
     final provider = MatchGameProvider(
       service: service,
+      isAutoMoveOn: autoMove ?? () => true,
       autoMoveDelay: autoMoveDelay,
       diceAnimationDuration: diceAnimationDuration,
     );
@@ -305,6 +307,27 @@ void main() {
       expect(provider.availableMoves.length, greaterThan(1));
       expect(provider.pendingAutoMove, isNull);
     });
+  });
+
+  test('with auto-move off the only legal move waits for the player, and the '
+      'switch works while the match is open', () async {
+    var on = false;
+    final provider = await started([
+      ...setupDice,
+      3, 1, // player 1, then player 2 with no move
+      2,
+    ], autoMove: () => on);
+    await oneTokenOnBoard(provider);
+
+    await provider.rollDice();
+    expect(provider.pendingAutoMove, isNull);
+    await provider.executeMove(provider.availableMoves.single);
+    await provider.rollDice();
+
+    on = true;
+    await provider.rollDice();
+    expect(provider.pendingAutoMove, isNotNull);
+    provider.dispose();
   });
 
   test('resume restores the automatic move after a roll', () async {

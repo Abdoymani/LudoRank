@@ -22,6 +22,7 @@ class AppProviders {
     ChangeNotifierProvider<ThemeController>(
       create: (_) => ThemeController(settings: sl<AppSettings>()),
     ),
+    Provider<AppSettings>.value(value: sl<AppSettings>()),
     // Singleton owned by get_it, so `.value` (the provider must not dispose it).
     ChangeNotifierProvider<SoundController>.value(value: sl<SoundController>()),
     ChangeNotifierProvider<HomeProvider>(create: (_) => sl<HomeProvider>()),
