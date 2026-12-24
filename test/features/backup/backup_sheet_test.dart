@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/native.dart';
@@ -36,6 +37,7 @@ class _FakeExport extends DataExportService {
 
 class _FakeRestore extends BackupRestoreService {
   RestoreFailure? inspectFailure;
+  RestorableFiles restorable = (database: true, json: true);
   RestoreFailure? applyFailure;
   final inspected = <String>[];
   var applied = 0;
@@ -50,9 +52,13 @@ class _FakeRestore extends BackupRestoreService {
         safetyDirectory: () async => Directory.systemTemp,
       );
 
+  /// Holds [inspect] until it completes.
+  Completer<void>? inspecting;
+
   @override
   Future<RestorePreview> inspect(File source) async {
     inspected.add(source.path);
+    await inspecting?.future;
     if (inspectFailure != null) throw inspectFailure!;
     return RestorePreview(
       stagingFile: File('staging.db'),
@@ -73,6 +79,15 @@ class _FakeRestore extends BackupRestoreService {
       fromJson: false,
     );
   }
+
+  @override
+  Future<RestorableFiles> restorableFiles(DataExport export) async {
+    await checking?.future;
+    return restorable;
+  }
+
+  /// Holds the check until it completes.
+  Completer<void>? checking;
 
   @override
   Future<File> apply(RestorePreview preview) async {
@@ -187,6 +202,100 @@ void main() {
     expect(exporter.calls, 1);
     expect(shared, hasLength(1));
     expect(settings.lastBackupAt, _now);
+    expect(changes, 1);
+  });
+
+  for (final (files, title, counted) in [
+    ((database: true, json: false), 'احتفظ بملف \u200E.db', true),
+    ((database: false, json: true), 'احتفظ بملف \u200E.json', true),
+    ((database: false, json: false), 'النسخة دي ممكن ما ترجعش', false),
+  ]) {
+    testWidgets('an export that cannot all be restored says so before it is '
+        'shared: $files', (tester) async {
+      restorer.restorable = files;
+      await openSheet(tester);
+      // The sheet's spinner turns behind the dialog: it never settles.
+      Future<void> export() async {
+        await tester.tap(find.byKey(const ValueKey('backup-export')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+
+      await export();
+      expect(find.text(title), findsOneWidget);
+      expect(shared, isEmpty);
+
+      await tester.tap(find.text('رجوع'));
+      await tester.pumpAndSettle();
+      expect(shared, isEmpty);
+      expect(settings.lastBackupAt, isNull);
+
+      await export();
+      await tester.tap(find.byKey(const ValueKey('share-anyway')));
+      await tester.pumpAndSettle();
+      expect(shared, hasLength(1));
+      // One that may not come back does not stop the reminder.
+      expect(settings.lastBackupAt, counted ? _now : isNull);
+    });
+  }
+
+  testWidgets('closing the sheet while the files are checked keeps the '
+      'warning, and a second export does not start meanwhile', (tester) async {
+    restorer
+      ..restorable = (database: false, json: false)
+      ..checking = Completer();
+    await openSheet(tester);
+    await tester.tap(find.byKey(const ValueKey('backup-export')));
+    await tester.pump();
+    Navigator.of(tester.element(find.byType(BackupSheet))).pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(BackupSheet), findsNothing);
+
+    await tester.tap(find.byTooltip('النسخ الاحتياطي'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('backup-export')));
+    await tester.pumpAndSettle();
+    expect(exporter.calls, 1);
+
+    restorer.checking!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('النسخة دي ممكن ما ترجعش'), findsOneWidget);
+    expect(shared, isEmpty);
+  });
+
+  testWidgets('a warning that comes during a restore check: both can be '
+      'answered, and no dialog stays behind', (tester) async {
+    restorer
+      ..restorable = (database: false, json: false)
+      ..checking = Completer()
+      ..inspecting = Completer();
+    await openSheet(tester);
+    await tester.tap(find.byKey(const ValueKey('backup-export')));
+    await tester.pump();
+    Navigator.of(tester.element(find.byType(BackupSheet))).pop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('النسخ الاحتياطي'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('backup-restore')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('بنفحص الملف...'), findsOneWidget);
+
+    restorer.checking!.complete();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    restorer.inspecting!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('بنفحص الملف...'), findsNothing);
+    expect(find.text('استرجاع النسخة؟'), findsOneWidget);
+    await tester.tap(find.text('رجوع').last);
+    await tester.pumpAndSettle();
+    expect(find.text('النسخة دي ممكن ما ترجعش'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('share-anyway')));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(shared, hasLength(1));
+    expect(restorer.discarded, 1);
     expect(changes, 1);
   });
 

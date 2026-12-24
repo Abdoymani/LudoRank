@@ -131,18 +131,37 @@ bool shouldRemindBackup({
   return _daysBetween(lastBackupAt, now) >= backupReminderDays;
 }
 
-/// Writes the export and opens the share sheet. Saves the backup time
-/// when the files were shared. Returns whether they were.
+/// An export is being written or checked.
+bool _exporting = false;
+
+/// Writes the export, checks that it can be restored (and says so when it
+/// cannot), and opens the share sheet. Returns whether the files were
+/// shared. The backup time is saved only when one of them can be restored:
+/// otherwise the reminder must go on. Does nothing while another export is
+/// being written: they share a folder.
 Future<bool> exportAndShare(
   BuildContext context,
   BackupDependencies deps, {
   Rect? origin,
 }) async {
+  if (_exporting) return false;
   final messenger = ScaffoldMessenger.of(context);
   try {
-    final export = await deps.exportService().export();
+    final DataExport export;
+    final RestorableFiles restorable;
+    _exporting = true;
+    try {
+      export = await deps.exportService().export();
+      restorable = await deps.restoreService().restorableFiles(export);
+    } finally {
+      _exporting = false;
+    }
+    if (!restorable.database || !restorable.json) {
+      if (!context.mounted) return false;
+      if (!await _confirmPartlyRestorable(context, restorable)) return false;
+    }
     final shared = await deps.share(export, origin);
-    if (shared) {
+    if (shared && (restorable.database || restorable.json)) {
       await deps.settings.setLastBackupAt(deps.now());
       playUiSound(GameSound.uiSuccess);
     }
@@ -164,6 +183,69 @@ Future<bool> exportAndShare(
   }
 }
 
+/// Says which file of a new export to keep, or that neither may come back.
+/// Returns whether to go on to the share sheet.
+Future<bool> _confirmPartlyRestorable(
+  BuildContext context,
+  RestorableFiles restorable,
+) async {
+  // The mark (U+200E) keeps the dot of .db before it in Arabic text.
+  final (title, text) = switch (restorable) {
+    (database: true, json: _) => (
+      'احتفظ بملف \u200E.db',
+      'ملف \u200E.json كبير، والتطبيق مش هيقدر يرجّعه. ملف \u200E.db فيه نفس البيانات '
+          'وهو اللي هيرجع.',
+    ),
+    (database: false, json: true) => (
+      'احتفظ بملف \u200E.json',
+      'ما قدرناش نتأكد إن ملف \u200E.db هيرجع. ملف \u200E.json فيه نفس البيانات وهو '
+          'اللي هيرجع.',
+    ),
+    (database: false, json: false) => (
+      'النسخة دي ممكن ما ترجعش',
+      'ما قدرناش نتأكد إن التطبيق هيقدر يرجّع الملفات دي. بياناتك على '
+          'الموبايل زي ما هي، بس ما تعتمدش على النسخة دي لو هتمسح التطبيق.',
+    ),
+  };
+  final none = !restorable.database && !restorable.json;
+  final goOn = none ? 'شاركها برضه' : 'كمّل';
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(
+        title,
+        textDirection: TextDirection.rtl,
+        textAlign: TextAlign.left,
+      ),
+      content: Text(
+        text,
+        textDirection: TextDirection.rtl,
+        textAlign: TextAlign.left,
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, false),
+          child: const Text(
+            'رجوع',
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.left,
+          ),
+        ),
+        FilledButton(
+          key: const ValueKey('share-anyway'),
+          onPressed: () => Navigator.pop(dialogContext, true),
+          child: Text(
+            goOn,
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.left,
+          ),
+        ),
+      ],
+    ),
+  );
+  return confirmed == true;
+}
+
 /// Checks [file], shows what it holds, asks for confirmation and replaces
 /// the data. Returns true when the data was replaced.
 Future<bool> restoreFromFile(
@@ -172,7 +254,6 @@ Future<bool> restoreFromFile(
   File file,
 ) async {
   final service = deps.restoreService();
-  final navigator = Navigator.of(context);
   final messenger = ScaffoldMessenger.of(context);
 
   void showMessage(String text) {
@@ -190,22 +271,22 @@ Future<bool> restoreFromFile(
   }
 
   // 1. Check the file (the live data is not touched).
-  _showBusy(context, 'بنفحص الملف...');
+  var closeBusy = _showBusy(context, 'بنفحص الملف...');
   RestorePreview preview;
   try {
     preview = await service.inspect(file);
   } on RestoreFailure catch (e) {
     debugPrint('Backup check failed: $e');
-    navigator.pop();
+    closeBusy();
     showMessage(e.message);
     return false;
   } catch (e) {
     debugPrint('Backup check failed: $e');
-    navigator.pop();
+    closeBusy();
     showMessage(const RestoreFailure(RestoreFailureReason.damaged).message);
     return false;
   }
-  navigator.pop();
+  closeBusy();
 
   if (!context.mounted) {
     await service.discard(preview);
@@ -224,25 +305,29 @@ Future<bool> restoreFromFile(
   }
 
   // 3. Keep the current data, then replace it in one transaction.
-  _showBusy(context, 'بنسترجع النسخة...');
+  closeBusy = _showBusy(context, 'بنسترجع النسخة...');
   try {
     await service.apply(preview);
   } on RestoreFailure catch (e) {
     debugPrint('Restore failed: $e');
-    navigator.pop();
+    closeBusy();
     showMessage(e.message);
     await service.discard(preview);
     return false;
   }
-  navigator.pop();
+  closeBusy();
 
   playUiSound(GameSound.uiSuccess);
   showMessage('النسخة رجعت. بياناتك القديمة اتحفظت لو احتجت ترجعها.');
   return true;
 }
 
-void _showBusy(BuildContext context, String text) {
-  showDialog<void>(
+/// Shows [text] over the page until the returned function is called. It
+/// removes this dialog and no other: the warning of an export that ran
+/// meanwhile can be on top of it.
+VoidCallback _showBusy(BuildContext context, String text) {
+  final navigator = Navigator.of(context, rootNavigator: true);
+  final route = DialogRoute<void>(
     context: context,
     barrierDismissible: false,
     builder: (_) => PopScope(
@@ -267,6 +352,10 @@ void _showBusy(BuildContext context, String text) {
       ),
     ),
   );
+  navigator.push(route);
+  return () {
+    if (route.isActive) navigator.removeRoute(route);
+  };
 }
 
 String _formatDate(DateTime time) {
@@ -526,10 +615,15 @@ class _BackupSheetState extends State<BackupSheet> {
     final origin = box == null || !box.hasSize
         ? null
         : box.localToGlobal(Offset.zero) & box.size;
-    final shared = await exportAndShare(context, widget.deps, origin: origin);
-    if (!mounted) return;
-    setState(() => _busy = false);
-    if (shared) widget.onChanged?.call();
+    final onChanged = widget.onChanged;
+    // On the page's context: closing the sheet must not lose the warning.
+    final shared = await exportAndShare(
+      widget.pageContext,
+      widget.deps,
+      origin: origin,
+    );
+    if (mounted) setState(() => _busy = false);
+    if (shared) onChanged?.call();
   }
 
   /// The last error-log result, shown under its buttons. A snackbar would
