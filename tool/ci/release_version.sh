@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # The app's version (pubspec.yaml) decides when CI makes a GitHub Release.
 #
-# A release is made when the version in pubspec.yaml (without the +build
-# part) is higher than the highest vX.Y.Z tag: merging a pull request that
-# raises the version releases it, every other merge to main builds as usual.
+# A release is made by the push that raises the version in pubspec.yaml
+# (without the +build part) above the highest vX.Y.Z tag: merging a pull
+# request that raises it releases that merge, every other merge to main
+# builds as usual, even while that release is still on its way.
 # Its notes are its own section in docs/09_Changelog.md, under a heading
 # `## vX.Y.Z...` (until the next `## ` heading).
 #
@@ -12,9 +13,13 @@
 #       Pull requests. Fails if the version is not X.Y.Z, is lower than the
 #       base branch's or the highest tag's, or is about to be released without
 #       a changelog section.
-#   tool/ci/release_version.sh plan <tags-file>
+#   tool/ci/release_version.sh plan <tags-file> <releases-file> <previous-pubspec>
 #       Release job. Prints release=true|false, version=, tag=,
-#       previous_tag= (lines for $GITHUB_OUTPUT).
+#       previous_tag= (lines for $GITHUB_OUTPUT). Fails if the highest tag
+#       has no published release (<releases-file>: the tag name of every
+#       published release, one per line). <previous-pubspec>: pubspec.yaml as
+#       it was before this push; empty for a manual run (no push, so never a
+#       release).
 #   tool/ci/release_version.sh notes <version>
 #       Prints the changelog section of that version.
 #
@@ -111,6 +116,11 @@ cmd_check() {
     return 0
   fi
 
+  if [ -n "${base:-}" ] && [ "$base" = "$version" ]; then
+    echo "The base branch already has version $version: merging makes no release (the push that raised it does)."
+    return 0
+  fi
+
   if [ -z "$(changelog_section "$version")" ]; then
     echo "::error file=$CHANGELOG::merging releases v$version: add its section to $CHANGELOG (a '## v$version: ...' heading with what changed under it)" >&2
     return 1
@@ -119,14 +129,29 @@ cmd_check() {
 }
 
 cmd_plan() {
-  local tags_file=$1 version latest
+  local tags_file=$1 releases_file=$2 previous_pubspec=$3 version latest previous
   version=$(current_version)
   latest=$(latest_tag <"$tags_file")
 
+  # Made by hand, or left by a release that failed half way. Never "already
+  # released": that would skip this version (and any lower one) for good,
+  # with a green run.
+  if [ -n "$latest" ] && ! grep -qxF "$latest" "$releases_file"; then
+    echo "::error::tag $latest exists but has no published release. Delete the tag, then re-run all the jobs of the run that raised the version" >&2
+    return 1
+  fi
   if [ -n "$latest" ] && ! version_gt "$version" "${latest#v}"; then
     if [ "v$version" != "$latest" ]; then
       echo "::warning::version $version is lower than the last release $latest: no release" >&2
     fi
+    printf 'release=false\nversion=%s\ntag=v%s\nprevious_tag=%s\n' "$version" "$version" "$latest"
+    return 0
+  fi
+  # Raised by an earlier push whose release is not out (yet, or its run
+  # failed). That run releases it, so nothing merged later gets in.
+  previous=$(pubspec_version <"$previous_pubspec")
+  if [ -z "$previous" ] || ! version_gt "$version" "$previous"; then
+    echo "::warning::v$version is not released yet, and this push did not raise the version: no release here. If the run of the push that raised it failed, re-run that run" >&2
     printf 'release=false\nversion=%s\ntag=v%s\nprevious_tag=%s\n' "$version" "$version" "$latest"
     return 0
   fi
@@ -140,7 +165,7 @@ cmd_plan() {
 main() {
   case "${1:-}" in
     check) [ $# -ge 2 ] || { echo "usage: $0 check <tags-file> [<base-pubspec>]" >&2; return 2; }; cmd_check "$2" "${3:-}" ;;
-    plan) [ $# -eq 2 ] || { echo "usage: $0 plan <tags-file>" >&2; return 2; }; cmd_plan "$2" ;;
+    plan) [ $# -eq 4 ] || { echo "usage: $0 plan <tags-file> <releases-file> <previous-pubspec>" >&2; return 2; }; cmd_plan "$2" "$3" "$4" ;;
     notes) [ $# -eq 2 ] || { echo "usage: $0 notes <version>" >&2; return 2; }; changelog_section "$2" ;;
     *) echo "usage: $0 check|plan|notes ..." >&2; return 2 ;;
   esac
