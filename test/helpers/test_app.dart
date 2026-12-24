@@ -1,4 +1,4 @@
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/drift.dart' show QueryExecutor, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +11,7 @@ import 'package:ludo_rank/app/app_routes.dart';
 import 'package:ludo_rank/core/database/database.dart' show AppDatabase;
 import 'package:ludo_rank/core/ui/keep_screen_on.dart';
 import 'package:ludo_rank/core/dependency_injection/injection_container.dart';
+import 'package:ludo_rank/features/ludo_game/domain/models/match_record.dart';
 import 'package:ludo_rank/features/ludo_game/domain/rules/game_mode.dart';
 import 'package:ludo_rank/features/match_players/domain/entities/match_player.dart';
 import 'package:ludo_rank/features/match_players/domain/repositories/match_player_repository.dart';
@@ -33,12 +34,13 @@ class TestApp {
 
   String _nextId(String prefix) => '$prefix${++_ids}';
 
-  Future<void> setUp() async {
+  /// [on] is where the database is kept (default: in memory).
+  Future<void> setUp({QueryExecutor? on}) async {
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
     setKeepScreenOnImpl = (_) async {};
     await sl.reset();
     SharedPreferences.setMockInitialValues({'sound_enabled': false});
-    database = AppDatabase.forTesting(NativeDatabase.memory());
+    database = AppDatabase.forTesting(on ?? NativeDatabase.memory());
     await initDependencies(database: database, preloadSounds: false);
   }
 
@@ -136,6 +138,8 @@ class TestApp {
     DateTime? updatedAt,
     GameMode gameMode = GameMode.fast,
     bool isFinal = false,
+    MatchLimit limit = MatchLimit.none,
+    int startingSeat = 1,
   }) async {
     final id = _nextId('m');
     final time = updatedAt ?? DateTime(2026, 1, 2);
@@ -149,6 +153,8 @@ class TestApp {
         updatedAt: time,
         gameModeId: gameMode.id,
         isFinal: isFinal,
+        limit: limit,
+        startingSeat: startingSeat,
       ),
     );
     await sl<MatchPlayerRepository>().addPlayers([

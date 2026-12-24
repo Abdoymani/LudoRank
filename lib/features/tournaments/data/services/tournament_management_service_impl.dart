@@ -162,21 +162,28 @@ class TournamentManagementServiceImpl implements TournamentManagementService {
       }
 
       final now = _now();
-      await (_db.update(_db.matches)..where(
-            (m) =>
-                m.tournamentId.equals(tournamentId) &
-                m.status.isIn([
-                  MatchStatus.pending.dbValue,
-                  MatchStatus.playing.dbValue,
-                ]),
-          ))
-          .write(
-            MatchesCompanion(
-              status: Value(MatchStatus.cancelled.dbValue),
-              gameStateJson: const Value(null),
-              updatedAt: Value(now),
-            ),
-          );
+      final open =
+          _db.matches.tournamentId.equals(tournamentId) &
+          _db.matches.status.isIn([
+            MatchStatus.pending.dbValue,
+            MatchStatus.playing.dbValue,
+          ]);
+      // Like CancelMatch: neither a board nor a recording stays.
+      final openIds = _db.selectOnly(_db.matches)
+        ..addColumns([_db.matches.id])
+        ..where(open);
+      await (_db.delete(
+        _db.matchActions,
+      )..where((a) => a.matchId.isInQuery(openIds))).go();
+      await (_db.update(_db.matches)..where((_) => open)).write(
+        MatchesCompanion(
+          status: Value(MatchStatus.cancelled.dbValue),
+          gameStateJson: const Value(null),
+          initialStateJson: const Value(null),
+          engineVersion: const Value(null),
+          updatedAt: Value(now),
+        ),
+      );
 
       final updated = tournament.copyWith(
         status: TournamentStatus.cancelled,

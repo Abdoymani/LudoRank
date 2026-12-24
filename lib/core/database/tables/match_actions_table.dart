@@ -3,8 +3,8 @@ import 'package:ludo_rank/core/database/tables/matches_table.dart';
 import 'package:ludo_rank/core/database/tables/recorded_int.dart';
 
 /// Everything that happened in a match, in order, so it can be replayed
-/// from matches.initial_state_json (schema 14). Empty until matches are
-/// recorded; older matches never have rows here.
+/// from matches.initial_state_json (schema 14): see MatchRecording. Matches
+/// that started before recording never have rows here.
 ///
 /// Rows are only ever added, one per action, so saving a roll never
 /// rewrites the whole log. WITHOUT ROWID: the key is the storage order.
@@ -15,10 +15,7 @@ class MatchActions extends Table {
   /// 1, 2, 3, ... within the match.
   IntColumn get seq => customType(const RecordedInt())();
 
-  /// roll
-  /// move
-  /// withdraw
-  /// limit_end (a mark only: the engine ends the match by itself)
+  /// A RecordedActionKind.dbValue: roll, move, withdraw or limit_end.
   TextColumn get kind => text()();
 
   /// The seat that acted, not the player id. Null for limit_end: nobody
@@ -28,7 +25,8 @@ class MatchActions extends Table {
   /// What the die showed (roll only).
   IntColumn get dice => customType(const RecordedInt()).nullable()();
 
-  /// Which token moved and with which roll, as compact JSON (move only).
+  /// Which token moved and with which roll, as compact JSON (move only):
+  /// see RecordedMove.encode.
   TextColumn get move => text().nullable()();
 
   /// Done by the computer or by auto-move, not by the player's tap.

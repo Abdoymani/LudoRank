@@ -44,6 +44,10 @@ abstract final class MatchActionsJson {
 
   /// The rows of one item. Throws [FormatException] or [TypeError] when
   /// it is not shaped as [encode] writes it.
+  ///
+  /// Whether an action makes sense is checked when the recording is read
+  /// (MatchActionsRepository.load), as for a .db backup: one bad recording
+  /// must not stop all the other data from coming back.
   static Iterable<MatchActionData> decode(Map<String, dynamic> match) sync* {
     final matchId = match['matchId'] as String;
     final actions = match['actions'] as List;

@@ -324,14 +324,20 @@ void main() {
               seq: 2,
               kind: 'move',
               seat: const Value(2),
-              move: const Value('{"exit":"t1","roll":1}'),
+              move: const Value('[1,1]'),
               automatic: const Value(true),
             ),
             MatchActionsCompanion.insert(
               matchId: match,
               seq: 3,
-              kind: 'limit_end',
+              kind: 'withdraw',
+              seat: const Value(1),
               playSeconds: const Value(9),
+            ),
+            MatchActionsCompanion.insert(
+              matchId: match,
+              seq: 4,
+              kind: 'limit_end',
             ),
           ],
         ]);

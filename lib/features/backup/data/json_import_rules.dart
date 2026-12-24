@@ -14,10 +14,10 @@ part of 'backup_restore_service.dart';
 /// that [maxBytes] still fits years of play.
 abstract final class JsonImportLimits {
   /// The biggest JSON file accepted (the whole file is read into memory,
-  /// then decoded into maps several times its size). An action takes 30 to
-  /// 90 bytes in the export ([MatchActionsJson]), so a long match of 1,000
-  /// actions is about 65 KB: this holds about 500 of those. Settle it
-  /// before matches are recorded (nothing writes actions yet).
+  /// then decoded into maps several times its size). A recorded match has
+  /// about 500 actions of 33 bytes each ([MatchActionsJson]) and takes about
+  /// 22 KB in all, so this holds about 1,400 of them: years of play. The
+  /// .db file of the same export holds as many in its 50 MB.
   static const int maxBytes = 32 * 1024 * 1024;
 
   /// The most items in each list of the export, by its key.
