@@ -170,7 +170,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('game-mode-classic')));
     await tester.pump();
-    expect(selected, {GameMode.fast, GameMode.twoTokens, GameMode.hunter});
+    expect(selected, GameMode.values.toSet()..remove(GameMode.classic));
   });
 
   group('schema 6 -> 7', () {

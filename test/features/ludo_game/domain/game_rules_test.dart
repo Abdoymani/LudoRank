@@ -63,6 +63,20 @@ void main() {
       expect(r.finishOpen(0), isTrue);
     });
 
+    test('Master: Classic, but one capture opens the home lane for good', () {
+      const r = GameRules.master;
+      expect([r.homeLaneOpen(0), r.homeLaneOpen(1)], [false, true]);
+      expect(r.captureCap, 1);
+      expect(r.loseCaptureWhenCaptured, isFalse);
+      expect(r.hasFinishLock, isFalse);
+      expect(r.capturesMatter, isFalse);
+      // Everything else is Classic.
+      expect(
+        GameRules.fromJson({...r.toJson(), 'capturesToOpenHomeLane': 0}),
+        GameRules.classic,
+      );
+    });
+
     test('json round-trip, strict on bad data', () {
       for (final mode in GameMode.values) {
         expect(GameRules.fromJson(mode.rules.toJson()), mode.rules);
@@ -92,6 +106,7 @@ void main() {
         'classic',
         'two_tokens',
         'hunter',
+        'master',
       ]);
       expect(GameMode.fromId('hunter'), GameMode.hunter);
       expect(GameMode.fromId('arrows'), isNull);

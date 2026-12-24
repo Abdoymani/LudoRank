@@ -56,6 +56,13 @@ void main() {
       withdrawal: false,
       minutes: 5,
     ),
+    'master_two_people': (
+      mode: GameMode.master,
+      people: 2,
+      computers: 0,
+      withdrawal: false,
+      minutes: null,
+    ),
   };
 
   test('every game mode has one', () {

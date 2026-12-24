@@ -98,6 +98,17 @@ class GameRules extends Equatable {
     bonusRollOnTokenHome: false,
   );
 
+  /// Master (الأستاذ): Classic, but the home lane opens only after one
+  /// capture. Being captured takes nothing away.
+  static const GameRules master = GameRules(
+    startTokensOut: 0,
+    capturesToOpenHomeLane: 1,
+    capturesToFinish: 0,
+    loseCaptureWhenCaptured: false,
+    tokensToFinish: 4,
+    bonusRollOnTokenHome: true,
+  );
+
   static const int tokensPerPlayer = 4;
   static const int maxStartTokensOut = 2;
   static const int maxCapturesToUnlock = 2;
