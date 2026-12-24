@@ -28,6 +28,8 @@ import 'package:ludo_rank/features/tournaments/presentation/widgets/tournament_c
 import 'package:ludo_rank/shared/widgets/app_scaffold.dart';
 
 part 'tournament_details_dialogs.dart';
+part 'tournament_details_lists.dart';
+part 'tournament_details_summary.dart';
 
 enum _TournamentAction { rename, editModes, notes, cancel, delete }
 
@@ -64,8 +66,6 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
   Set<String> _playedIds = const {};
 
   bool _finishing = false;
-
-  bool _participantsExpanded = false;
 
   @override
   void initState() {
@@ -607,91 +607,6 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
     await Future.wait([_loadStandings(), _loadPermissions()]);
   }
 
-  /// The final: a button to make it, or where it stands, or the champion.
-  Widget _buildFinalSection() {
-    return ListenableBuilder(
-      listenable: Listenable.merge([tournamentProvider, standingsProvider]),
-      builder: (context, _) {
-        final snapshot = standingsProvider.snapshot;
-        final status = tournamentProvider.currentTournament?.status;
-        if (snapshot == null) return const SizedBox.shrink();
-        final finalMatch = snapshot.finalMatch;
-        final winner = snapshot.finalWinnerId;
-        const gold = Color(0xFFE0A526);
-
-        if (finalMatch != null) {
-          final done = finalMatch.status == MatchStatus.finished;
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 16),
-            child: Container(
-              key: const ValueKey('tournament-final'),
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: gold.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: gold.withValues(alpha: 0.55)),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.emoji_events_rounded, color: gold, size: 32),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          done && winner != null
-                              ? 'بطل البطولة: ${_nameOf(winner)}'
-                              : 'النهائي',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w900,
-                            fontSize: 16,
-                          ),
-                          textDirection: textDirectionOf(
-                            done && winner != null
-                                ? 'بطل البطولة: ${_nameOf(winner)}'
-                                : 'النهائي',
-                          ),
-                          textAlign: TextAlign.left,
-                        ),
-                        Text(
-                          done
-                              ? 'كسب النهائي، والبطولة خلصت بيه'
-                              : 'اتعمل ولسه ما خلصش، العبوه من المباريات. '
-                                    'أول ما يخلص البطولة بتخلص.',
-                          style: Theme.of(context).textTheme.bodySmall,
-                          textDirection: TextDirection.rtl,
-                          textAlign: TextAlign.left,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        }
-
-        if (status != TournamentStatus.running || _ranked().length < 2) {
-          return const SizedBox.shrink();
-        }
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 16),
-          child: OutlinedButton.icon(
-            key: const ValueKey('create-final'),
-            onPressed: _createFinal,
-            icon: const Icon(Icons.emoji_events_outlined, color: gold),
-            label: const Text(
-              'اعمل نهائي (اختياري)',
-              textDirection: TextDirection.rtl,
-              textAlign: TextAlign.left,
-            ),
-          ),
-        );
-      },
-    );
-  }
-
   Future<void> _finishTournament() async {
     final messenger = ScaffoldMessenger.of(context);
 
@@ -793,149 +708,6 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
     }
   }
 
-  Widget _buildHeader() {
-    return ListenableBuilder(
-      listenable: Listenable.merge([tournamentProvider, standingsProvider]),
-      builder: (context, _) {
-        final theme = Theme.of(context);
-        final scheme = theme.colorScheme;
-        final tournament = tournamentProvider.currentTournament;
-        final status = tournament?.status;
-        final snapshot = standingsProvider.snapshot;
-        final total = snapshot?.countedMatches ?? 0;
-        final completed = snapshot?.completedMatches ?? 0;
-
-        return Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                scheme.primary.withValues(alpha: 0.26),
-                scheme.primary.withValues(alpha: 0.06),
-              ],
-            ),
-            border: Border.all(color: scheme.primary.withValues(alpha: 0.35)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 50,
-                    height: 50,
-                    decoration: BoxDecoration(
-                      color: scheme.primary,
-                      borderRadius: BorderRadius.circular(15),
-                    ),
-                    child: Icon(
-                      Icons.emoji_events_rounded,
-                      color: scheme.onPrimary,
-                      size: 28,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      tournament?.name ?? 'تفاصيل البطولة',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                      textDirection: textDirectionOf(
-                        tournament?.name ?? 'تفاصيل البطولة',
-                      ),
-                      textAlign: TextAlign.left,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  if (status != null)
-                    TournamentStatusChip(status: status)
-                  else if (tournamentProvider.isLoading)
-                    const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                ],
-              ),
-              if (tournament != null) ...[
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: GameModeLabels(modes: tournament.gameModes),
-                    ),
-                    GameModesGuideButton(highlight: tournament.gameModes),
-                  ],
-                ),
-                if (tournament.notes != null) ...[
-                  const SizedBox(height: 10),
-                  _NotesCard(notes: tournament.notes!, onTap: _editNotes),
-                ],
-              ],
-              if (total > 0) ...[
-                const SizedBox(height: 10),
-                ProgressLine(
-                  value: completed / total,
-                  caption: 'خلص $completed من $total',
-                ),
-              ],
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildSummaryStats() {
-    return ListenableBuilder(
-      listenable: Listenable.merge([
-        tournamentPlayerProvider,
-        standingsProvider,
-      ]),
-      builder: (context, _) {
-        final snapshot = standingsProvider.snapshot;
-        final participantCount = tournamentPlayerProvider.players.length;
-        final totalMatches = snapshot?.countedMatches;
-        final completedMatches = snapshot?.completedMatches;
-
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: StatTile(
-                icon: Icons.people_alt_rounded,
-                label: 'اللاعبين',
-                value: '$participantCount',
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: StatTile(
-                icon: Icons.sports_esports_rounded,
-                label: 'كل المباريات',
-                value: totalMatches?.toString() ?? '—',
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: StatTile(
-                icon: Icons.check_circle_outline_rounded,
-                label: 'خلصت',
-                value: completedMatches?.toString() ?? '—',
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
   Widget _buildActionButtons() {
     return ListenableBuilder(
       listenable: tournamentProvider,
@@ -1012,346 +784,11 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
     );
   }
 
-  Widget _buildStandingsSection() {
-    return ListenableBuilder(
-      listenable: standingsProvider,
-      builder: (context, _) {
-        final snapshot = standingsProvider.snapshot;
-        final colors = Theme.of(context).colorScheme;
-
-        return Card(
-          margin: EdgeInsets.zero,
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SectionTitle(
-                  icon: Icons.leaderboard_rounded,
-                  title: 'ترتيب البطولة',
-                  trailing: snapshot == null
-                      ? null
-                      : Text(
-                          '${snapshot.completedMatches} خلصت',
-                          style: Theme.of(context).textTheme.bodySmall,
-                          textDirection: TextDirection.rtl,
-                          textAlign: TextAlign.left,
-                        ),
-                ),
-                const SizedBox(height: 12),
-                const Divider(height: 1),
-                const SizedBox(height: 8),
-
-                if (standingsProvider.isLoading)
-                  const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Center(child: CircularProgressIndicator()),
-                  )
-                else if (standingsProvider.error != null)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Column(
-                      children: [
-                        const Icon(Icons.cloud_off_rounded, size: 34),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'حصلت مشكلة في تحميل ترتيب البطولة',
-                          textDirection: TextDirection.rtl,
-                          textAlign: TextAlign.left,
-                        ),
-                        const SizedBox(height: 8),
-                        TextButton.icon(
-                          onPressed: _loadStandings,
-                          icon: const Icon(Icons.refresh),
-                          label: const Text(
-                            'إعادة المحاولة',
-                            textDirection: TextDirection.rtl,
-                            textAlign: TextAlign.left,
-                          ),
-                        ),
-                      ],
-                    ),
-                  )
-                else if (snapshot == null)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 16),
-                    child: Text(
-                      'مفيش بيانات للترتيب دلوقتي.',
-                      textAlign: TextAlign.center,
-                      textDirection: TextDirection.rtl,
-                    ),
-                  )
-                else if (snapshot.completedMatches == 0)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 20),
-                    child: Column(
-                      children: [
-                        Icon(Icons.emoji_events_outlined, size: 38),
-                        SizedBox(height: 8),
-                        Text(
-                          'لسه مفيش مباريات مكتملة',
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                          textDirection: TextDirection.rtl,
-                          textAlign: TextAlign.left,
-                        ),
-                        SizedBox(height: 4),
-                        Text(
-                          'الترتيب هيظهر بعد تسجيل أول نتيجة.',
-                          textAlign: TextAlign.center,
-                          textDirection: TextDirection.rtl,
-                        ),
-                      ],
-                    ),
-                  )
-                else if (snapshot.standings.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 16),
-                    child: Text(
-                      'لسه مفيش لاعبين في البطولة.',
-                      textAlign: TextAlign.center,
-                      textDirection: TextDirection.rtl,
-                    ),
-                  )
-                else ...[
-                  ...snapshot.standings.asMap().entries.map((entry) {
-                    final index = entry.key;
-                    final standing = entry.value;
-                    final sharesPosition =
-                        standing.tiedWithNext ||
-                        (index > 0 &&
-                            snapshot.standings[index - 1].tiedWithNext);
-                    final playerName = playerProvider.getPlayerName(
-                      standing.playerId,
-                    );
-                    final medal = MedalColors.forPosition(standing.position);
-                    final isFirst = standing.position == 1;
-
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 6),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 10,
-                      ),
-                      decoration: BoxDecoration(
-                        color: medal?.withValues(alpha: isFirst ? 0.14 : 0.07),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color:
-                              medal?.withValues(alpha: isFirst ? 0.55 : 0.3) ??
-                              Colors.transparent,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          RankBadge(position: standing.position),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  playerName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: isFirst
-                                        ? FontWeight.bold
-                                        : FontWeight.w600,
-                                  ),
-                                  textDirection: textDirectionOf(playerName),
-                                  textAlign: TextAlign.left,
-                                ),
-                                const SizedBox(height: 6),
-                                Wrap(
-                                  spacing: 6,
-                                  runSpacing: 4,
-                                  children: [
-                                    StatPill(
-                                      icon: Icons.sports_esports_rounded,
-                                      text: matchesLabel(
-                                        standing.matchesPlayed,
-                                      ),
-                                    ),
-                                    StatPill(
-                                      icon: Icons.emoji_events_outlined,
-                                      text: '${standing.wins} فوز',
-                                    ),
-                                    StatPill(
-                                      icon: Icons.military_tech_outlined,
-                                      text:
-                                          'أفضل مركز '
-                                          '${standing.bestRank?.toString() ?? "—"}',
-                                    ),
-                                    if (standing.aheadBy != null)
-                                      StatPill(
-                                        icon: Icons.trending_up_rounded,
-                                        text: tieBreakerLabel(
-                                          standing.aheadBy!,
-                                        ),
-                                        color: accentInk(context),
-                                      ),
-                                    if (sharesPosition)
-                                      const StatPill(
-                                        icon: Icons.drag_handle_rounded,
-                                        text: 'متعادل',
-                                      ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                '${standing.points}',
-                                style: Theme.of(context).textTheme.titleLarge
-                                    ?.copyWith(
-                                      fontWeight: FontWeight.w900,
-                                      color: isFirst ? colors.primary : null,
-                                    ),
-                              ),
-                              Text(
-                                'نقطة',
-                                style: Theme.of(context).textTheme.bodySmall,
-                                textDirection: TextDirection.rtl,
-                                textAlign: TextAlign.left,
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    );
-                  }),
-                  const SizedBox(height: 4),
-                  Text(
-                    'الترتيب بمجموع النقط. لو النقط متساوية: عدد المكسب، '
-                    'وبعدين أحسن مركز، وبعدين المواجهة المباشرة. '
-                    'مباريات الكمبيوتر بتدّي نقط بس.',
-                    style: Theme.of(context).textTheme.bodySmall,
-                    textDirection: TextDirection.rtl,
-                    textAlign: TextAlign.left,
-                  ),
-                ],
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
   bool _canRemove(TournamentPlayer player) {
     final status = tournamentProvider.currentTournament?.status;
     return status != null &&
         TournamentStatusTransitions.isOpen(status) &&
         !_playedIds.contains(player.playerId);
-  }
-
-  Widget _buildParticipantsSection() {
-    return ListenableBuilder(
-      // Names and the archived label come from the players.
-      listenable: Listenable.merge([tournamentPlayerProvider, playerProvider]),
-      builder: (context, _) {
-        final players = tournamentPlayerProvider.players;
-
-        return Card(
-          margin: EdgeInsets.zero,
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            children: [
-              ExpansionTile(
-                key: PageStorageKey(
-                  'tournament-participants-${widget.tournamentId}',
-                ),
-                initiallyExpanded: _participantsExpanded,
-                onExpansionChanged: (expanded) {
-                  setState(() {
-                    _participantsExpanded = expanded;
-                  });
-                },
-                leading: Icon(Icons.groups_rounded, color: accentInk(context)),
-                shape: const Border(),
-                collapsedShape: const Border(),
-                title: Text(
-                  'اللاعبين (${players.length})',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                  textDirection: TextDirection.rtl,
-                  textAlign: TextAlign.left,
-                ),
-                subtitle: const Text(
-                  'اضغط لعرض أسماء اللاعبين',
-                  textDirection: TextDirection.rtl,
-                  textAlign: TextAlign.left,
-                ),
-                childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                children: [
-                  if (tournamentPlayerProvider.isLoading)
-                    const Padding(
-                      padding: EdgeInsets.all(20),
-                      child: CircularProgressIndicator(),
-                    )
-                  else if (players.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Text(
-                        'لسه مفيش لاعبين في البطولة. استخدم زر إضافة لاعبين.',
-                        textAlign: TextAlign.center,
-                        textDirection: TextDirection.rtl,
-                      ),
-                    )
-                  else
-                    ...players.asMap().entries.map((entry) {
-                      final index = entry.key;
-                      final player = entry.value;
-
-                      return ListTile(
-                        dense: true,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 4,
-                        ),
-                        leading: CircleAvatar(
-                          radius: 17,
-                          child: Text('${index + 1}'),
-                        ),
-                        title: Text(
-                          playerProvider.getPlayerName(player.playerId),
-                          textDirection: textDirectionOf(
-                            playerProvider.getPlayerName(player.playerId),
-                          ),
-                          textAlign: TextAlign.left,
-                        ),
-                        subtitle:
-                            playerProvider
-                                    .getPlayerById(player.playerId)
-                                    ?.isActive ==
-                                false
-                            ? const Align(
-                                alignment: Alignment.centerLeft,
-                                child: ArchivedLabel(),
-                              )
-                            : null,
-                        trailing: _canRemove(player)
-                            ? IconButton(
-                                key: ValueKey('remove-${player.playerId}'),
-                                tooltip: 'شيل من البطولة',
-                                icon: const Icon(
-                                  Icons.person_remove_alt_1_outlined,
-                                ),
-                                onPressed: () => _removeParticipant(player),
-                              )
-                            : null,
-                      );
-                    }),
-                ],
-              ),
-            ],
-          ),
-        );
-      },
-    );
   }
 
   @override
@@ -1364,22 +801,45 @@ class _TournamentDetailsPageState extends State<TournamentDetailsPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _buildHeader(),
+            _HeaderSection(
+              tournamentProvider: tournamentProvider,
+              standingsProvider: standingsProvider,
+              onEditNotes: _editNotes,
+            ),
             const SizedBox(height: 12),
 
-            _buildSummaryStats(),
+            _SummaryStats(
+              tournamentPlayerProvider: tournamentPlayerProvider,
+              standingsProvider: standingsProvider,
+            ),
             const SizedBox(height: 12),
 
             // الأزرار موجودة مباشرة بعد الهيدر والإحصائيات.
             _buildActionButtons(),
             const SizedBox(height: 16),
 
-            _buildFinalSection(),
+            _FinalSection(
+              tournamentProvider: tournamentProvider,
+              standingsProvider: standingsProvider,
+              playerProvider: playerProvider,
+              canCreateFinal: () => _ranked().length >= 2,
+              onCreateFinal: _createFinal,
+            ),
 
-            _buildStandingsSection(),
+            _StandingsSection(
+              standingsProvider: standingsProvider,
+              playerProvider: playerProvider,
+              onRetry: _loadStandings,
+            ),
             const SizedBox(height: 12),
 
-            _buildParticipantsSection(),
+            _ParticipantsSection(
+              tournamentId: widget.tournamentId,
+              tournamentPlayerProvider: tournamentPlayerProvider,
+              playerProvider: playerProvider,
+              canRemove: _canRemove,
+              onRemove: _removeParticipant,
+            ),
             const SizedBox(height: 8),
           ],
         ),
