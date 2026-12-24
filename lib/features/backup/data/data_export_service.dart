@@ -28,6 +28,9 @@ class DataExportService {
   /// Marks a JSON file as a LudoRank export.
   static const format = 'ludorank-export';
 
+  /// How much JSON is gathered before it is written to the file.
+  static const _partLength = 64 * 1024;
+
   final AppDatabase _database;
 
   /// Waits for board saves still being written (see DatabaseCheckpointer).
@@ -68,109 +71,169 @@ class DataExportService {
     // one consistent snapshot, even while the app keeps the database open.
     await _database.customStatement('VACUUM INTO ?', [databaseFile.path]);
 
-    final data = await buildJson(exportedAt: exportedAt);
-    // Not indented: match_actions would grow several times over.
-    await jsonFile.writeAsString(jsonEncode(data), flush: true);
+    final file = await jsonFile.open(mode: FileMode.write);
+    try {
+      await _writeJson(file, exportedAt: exportedAt);
+      await file.flush();
+    } finally {
+      await file.close();
+    }
 
     return DataExport(databaseFile: databaseFile, jsonFile: jsonFile);
   }
 
-  /// The JSON content of an export, read in one transaction so the
-  /// lists agree with each other.
-  Future<Map<String, Object?>> buildJson({required DateTime exportedAt}) {
+  /// Writes the JSON content of an export, read in one transaction so the
+  /// lists agree with each other. A part is written as soon as it is ready:
+  /// held in memory together, the recorded matches would take many times
+  /// the size of the file. Not indented: match_actions would grow several
+  /// times over.
+  Future<void> _writeJson(
+    RandomAccessFile file, {
+    required DateTime exportedAt,
+  }) {
     const serializer = _ExportValueSerializer();
     final db = _database;
 
-    List<Map<String, Object?>> json(List<DataClass> rows) {
-      return [for (final row in rows) row.toJson(serializer: serializer)];
-    }
-
     return db.transaction(() async {
-      final players = json(
-        await (db.select(db.players)..orderBy([
-              (t) => OrderingTerm.asc(t.createdAt),
-              (t) => OrderingTerm.asc(t.id),
-            ]))
-            .get(),
-      );
-      final tournaments = json(
-        await (db.select(db.tournaments)..orderBy([
-              (t) => OrderingTerm.asc(t.createdAt),
-              (t) => OrderingTerm.asc(t.id),
-            ]))
-            .get(),
-      );
-      final tournamentTeams = json(
-        await (db.select(db.tournamentTeams)..orderBy([
-              (t) => OrderingTerm.asc(t.tournamentId),
-              (t) => OrderingTerm.asc(t.createdAt),
-              (t) => OrderingTerm.asc(t.id),
-            ]))
-            .get(),
-      );
-      final tournamentPlayers = json(
-        await (db.select(db.tournamentPlayers)..orderBy([
-              (t) => OrderingTerm.asc(t.tournamentId),
-              (t) => OrderingTerm.asc(t.joinedAt),
-              (t) => OrderingTerm.asc(t.id),
-            ]))
-            .get(),
-      );
-      final matches = json(
-        await (db.select(db.matches)..orderBy([
-              (t) => OrderingTerm.asc(t.tournamentId),
-              (t) => OrderingTerm.asc(t.matchNumber),
-            ]))
-            .get(),
-      );
-      final matchPlayers = json(
-        await (db.select(db.matchPlayers)..orderBy([
-              (t) => OrderingTerm.asc(t.matchId),
-              (t) => OrderingTerm.asc(t.seat),
-            ]))
-            .get(),
-      );
+      Future<int> count(TableInfo<Table, Object?> table) async {
+        final all = countAll();
+        final row = await (db.selectOnly(table)..addColumns([all])).getSingle();
+        return row.read(all)!;
+      }
 
-      final matchPlayerStats = json(
-        await (db.select(db.matchPlayerStats)..orderBy([
-              (t) => OrderingTerm.asc(t.matchId),
-              (t) => OrderingTerm.asc(t.playerId),
-            ]))
-            .get(),
-      );
+      final part = StringBuffer();
+      Future<void> writePart({int from = 0}) async {
+        if (part.length < from) return;
+        await file.writeString(part.toString());
+        part.clear();
+      }
 
-      final matchActions =
-          await (db.select(db.matchActions)..orderBy([
-                (t) => OrderingTerm.asc(t.matchId),
-                (t) => OrderingTerm.asc(t.seq),
-              ]))
-              .get();
+      Future<void> writeList(String key, Stream<Object?> items) async {
+        part.write(',${jsonEncode(key)}:[');
+        var separator = '';
+        await for (final item in items) {
+          part
+            ..write(separator)
+            ..write(jsonEncode(item));
+          separator = ',';
+          await writePart(from: _partLength);
+        }
+        part.write(']');
+      }
 
-      return <String, Object?>{
+      Stream<Object?> rows(Selectable<DataClass> query) async* {
+        for (final row in await query.get()) {
+          yield row.toJson(serializer: serializer);
+        }
+      }
+
+      final head = jsonEncode({
         'format': format,
         'schemaVersion': db.schemaVersion,
         'exportedAt': exportedAt.toUtc().toIso8601String(),
         'counts': {
-          'players': players.length,
-          'tournaments': tournaments.length,
-          'tournamentTeams': tournamentTeams.length,
-          'tournamentPlayers': tournamentPlayers.length,
-          'matches': matches.length,
-          'matchPlayers': matchPlayers.length,
-          'matchPlayerStats': matchPlayerStats.length,
+          'players': await count(db.players),
+          'tournaments': await count(db.tournaments),
+          'tournamentTeams': await count(db.tournamentTeams),
+          'tournamentPlayers': await count(db.tournamentPlayers),
+          'matches': await count(db.matches),
+          'matchPlayers': await count(db.matchPlayers),
+          'matchPlayerStats': await count(db.matchPlayerStats),
           // Actions, though the list below has one item per match.
-          'matchActions': matchActions.length,
+          'matchActions': await count(db.matchActions),
         },
-        'players': players,
-        'tournaments': tournaments,
-        'tournamentTeams': tournamentTeams,
-        'tournamentPlayers': tournamentPlayers,
-        'matches': matches,
-        'matchPlayers': matchPlayers,
-        'matchPlayerStats': matchPlayerStats,
-        'matchActions': MatchActionsJson.encode(matchActions),
-      };
+      });
+      // Left open: the lists follow in the same object.
+      part.write(head.substring(0, head.length - 1));
+
+      await writeList(
+        'players',
+        rows(
+          db.select(db.players)..orderBy([
+            (t) => OrderingTerm.asc(t.createdAt),
+            (t) => OrderingTerm.asc(t.id),
+          ]),
+        ),
+      );
+      await writeList(
+        'tournaments',
+        rows(
+          db.select(db.tournaments)..orderBy([
+            (t) => OrderingTerm.asc(t.createdAt),
+            (t) => OrderingTerm.asc(t.id),
+          ]),
+        ),
+      );
+      await writeList(
+        'tournamentTeams',
+        rows(
+          db.select(db.tournamentTeams)..orderBy([
+            (t) => OrderingTerm.asc(t.tournamentId),
+            (t) => OrderingTerm.asc(t.createdAt),
+            (t) => OrderingTerm.asc(t.id),
+          ]),
+        ),
+      );
+      await writeList(
+        'tournamentPlayers',
+        rows(
+          db.select(db.tournamentPlayers)..orderBy([
+            (t) => OrderingTerm.asc(t.tournamentId),
+            (t) => OrderingTerm.asc(t.joinedAt),
+            (t) => OrderingTerm.asc(t.id),
+          ]),
+        ),
+      );
+      await writeList(
+        'matches',
+        rows(
+          db.select(db.matches)..orderBy([
+            (t) => OrderingTerm.asc(t.tournamentId),
+            (t) => OrderingTerm.asc(t.matchNumber),
+          ]),
+        ),
+      );
+      await writeList(
+        'matchPlayers',
+        rows(
+          db.select(db.matchPlayers)..orderBy([
+            (t) => OrderingTerm.asc(t.matchId),
+            (t) => OrderingTerm.asc(t.seat),
+          ]),
+        ),
+      );
+      await writeList(
+        'matchPlayerStats',
+        rows(
+          db.select(db.matchPlayerStats)..orderBy([
+            (t) => OrderingTerm.asc(t.matchId),
+            (t) => OrderingTerm.asc(t.playerId),
+          ]),
+        ),
+      );
+      await writeList('matchActions', _recordedMatches());
+      part.write('}');
+      await writePart();
     });
+  }
+
+  /// The items of the matchActions list, one match at a time.
+  Stream<Object?> _recordedMatches() async* {
+    final actions = _database.matchActions;
+    final ids =
+        await (_database.selectOnly(actions, distinct: true)
+              ..addColumns([actions.matchId])
+              ..orderBy([OrderingTerm.asc(actions.matchId)]))
+            .map((row) => row.read(actions.matchId)!)
+            .get();
+    for (final id in ids) {
+      final rows =
+          await (_database.select(actions)
+                ..where((t) => t.matchId.equals(id))
+                ..orderBy([(t) => OrderingTerm.asc(t.seq)]))
+              .get();
+      yield* Stream.fromIterable(MatchActionsJson.encode(rows));
+    }
   }
 
   /// 2026-11-27T10:30:05Z -> 20261127-103005
