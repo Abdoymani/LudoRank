@@ -1,0 +1,120 @@
+{
+  "format": "ludorank-export",
+  "schemaVersion": 6,
+  "exportedAt": "2026-01-02T00:00:00.000Z",
+  "counts": {
+    "players": 2,
+    "tournaments": 1,
+    "tournamentPlayers": 2,
+    "matches": 2,
+    "matchPlayers": 4
+  },
+  "players": [
+    {
+      "id": "p1",
+      "name": "أحمد",
+      "normalizedName": "أحمد",
+      "nickname": null,
+      "avatar": null,
+      "notes": null,
+      "isActive": true,
+      "createdAt": "2026-01-01T10:00:00.000Z",
+      "updatedAt": "2026-01-01T10:00:00.000Z"
+    },
+    {
+      "id": "p2",
+      "name": "منى",
+      "normalizedName": "منى",
+      "nickname": null,
+      "avatar": null,
+      "notes": null,
+      "isActive": true,
+      "createdAt": "2026-01-01T10:00:00.000Z",
+      "updatedAt": "2026-01-01T10:00:00.000Z"
+    }
+  ],
+  "tournaments": [
+    {
+      "id": "t1",
+      "name": "دوري",
+      "rounds": 1,
+      "status": "running",
+      "createdAt": "2026-01-01T10:00:00.000Z",
+      "updatedAt": "2026-01-01T10:00:00.000Z"
+    }
+  ],
+  "tournamentPlayers": [
+    {
+      "id": "tp-p1",
+      "tournamentId": "t1",
+      "playerId": "p1",
+      "joinedAt": "2026-01-01T10:00:00.000Z"
+    },
+    {
+      "id": "tp-p2",
+      "tournamentId": "t1",
+      "playerId": "p2",
+      "joinedAt": "2026-01-01T10:00:00.000Z"
+    }
+  ],
+  "matches": [
+    {
+      "id": "m1",
+      "tournamentId": "t1",
+      "matchNumber": 1,
+      "status": "finished",
+      "createdAt": "2026-01-01T10:00:00.000Z",
+      "updatedAt": "2026-01-01T10:00:00.000Z",
+      "playersCount": 2,
+      "gameStateJson": null
+    },
+    {
+      "id": "m2",
+      "tournamentId": "t1",
+      "matchNumber": 2,
+      "status": "playing",
+      "createdAt": "2026-01-01T10:00:00.000Z",
+      "updatedAt": "2026-01-01T10:00:00.000Z",
+      "playersCount": 2,
+      "gameStateJson": null
+    }
+  ],
+  "matchPlayers": [
+    {
+      "id": "m1-p1",
+      "matchId": "m1",
+      "playerId": "p1",
+      "seat": 1,
+      "rank": 1,
+      "points": 2,
+      "finished": true
+    },
+    {
+      "id": "m1-p2",
+      "matchId": "m1",
+      "playerId": "p2",
+      "seat": 2,
+      "rank": 2,
+      "points": 1,
+      "finished": false
+    },
+    {
+      "id": "m2-p1",
+      "matchId": "m2",
+      "playerId": "p1",
+      "seat": 1,
+      "rank": null,
+      "points": 0,
+      "finished": false
+    },
+    {
+      "id": "m2-p2",
+      "matchId": "m2",
+      "playerId": "p2",
+      "seat": 2,
+      "rank": null,
+      "points": 0,
+      "finished": false
+    }
+  ]
+}

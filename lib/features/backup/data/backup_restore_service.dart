@@ -13,134 +13,9 @@ import 'package:ludo_rank/features/backup/data/data_export_service.dart';
 import 'package:ludo_rank/core/database/status_values.dart';
 import 'package:ludo_rank/features/matches/domain/entities/match_status.dart';
 
-/// Why a backup file cannot be restored. Each reason has its own Arabic
-/// message (see [RestoreFailure.message]).
-enum RestoreFailureReason {
-  /// Not a SQLite database and not a LudoRank JSON export.
-  notABackup,
-
-  /// Bigger than [BackupRestoreService.maxFileBytes] (a .db the user
-  /// picked), [BackupRestoreService.maxAppCopyBytes] (a copy the app made
-  /// itself) or [JsonImportLimits.maxBytes] (a JSON export).
-  tooLarge,
-
-  /// The copy of the current data that [BackupRestoreService.apply] saves
-  /// first would be bigger than [BackupRestoreService.maxAppCopyBytes], so
-  /// it could never be restored. Nothing was changed.
-  currentTooLarge,
-
-  /// A JSON export with more rows in one list than [JsonImportLimits]
-  /// allows.
-  tooManyRows,
-
-  /// A .db with things LudoRank never makes: triggers, views, virtual
-  /// tables or tables that are not the app's.
-  unexpectedContent,
-
-  /// After the upgrade, a table's columns are not the ones this app makes
-  /// (missing, extra or of another type), or a value has the wrong type
-  /// (text in a number column, say).
-  incompatibleData,
-
-  /// Made by a newer app version (its schema is newer than this one).
-  newerVersion,
-
-  /// A database or JSON file that is damaged or missing data.
-  damaged,
-
-  /// The file could not be read at all.
-  unreadable,
-
-  /// Writing the new data failed; nothing was changed.
-  applyFailed,
-}
-
-class RestoreFailure implements Exception {
-  final RestoreFailureReason reason;
-
-  /// Technical detail for the log, never shown to the user.
-  final Object? cause;
-
-  const RestoreFailure(this.reason, [this.cause]);
-
-  String get message => switch (reason) {
-    RestoreFailureReason.notABackup =>
-      'الملف ده مش نسخة احتياطية من LudoRank. اختار ملف .db أو .json '
-          'اتعمل من "اعمل نسخة".',
-    RestoreFailureReason.tooLarge =>
-      'الملف كبير جدًا على إنه نسخة من LudoRank.',
-    RestoreFailureReason.currentTooLarge =>
-      'بياناتك الحالية كبيرة جدًا، ومش هنقدر نحفظ منها نسخة أمان ينفع '
-          'ترجّعها بعدين، فوقّفنا الاسترجاع. بياناتك الحالية زي ما هي.',
-    RestoreFailureReason.tooManyRows =>
-      'الملف فيه بيانات أكتر بكتير من أي نسخة عادية من LudoRank، '
-          'ومينفعش نسترجعه. بياناتك الحالية زي ما هي.',
-    RestoreFailureReason.unexpectedContent =>
-      'الملف ده فيه حاجات التطبيق مبيعملهاش (جداول أو أوامر زيادة)، '
-          'فمش هنسترجعه عشان الأمان. بياناتك الحالية زي ما هي.',
-    RestoreFailureReason.incompatibleData =>
-      'جداول الملف ده أو بياناته مش بالشكل اللي التطبيق بيعمله، فممكن '
-          'يكون بايظ أو حد عدّل فيه. مش هنسترجعه، وبياناتك الحالية زي ما هي.',
-    RestoreFailureReason.newerVersion =>
-      'النسخة دي اتعملت من إصدار أحدث من التطبيق. حدّث التطبيق الأول '
-          'وبعدين استرجعها.',
-    RestoreFailureReason.damaged =>
-      'الملف ده بايظ أو ناقص، ومينفعش نسترجعه. بياناتك الحالية زي ما هي.',
-    RestoreFailureReason.unreadable => 'مقدرناش نقرا الملف. جرّب تختاره تاني.',
-    RestoreFailureReason.applyFailed =>
-      'حصلت مشكلة وإحنا بنسترجع النسخة، ومتغيرش أي حاجة في بياناتك.',
-  };
-
-  @override
-  String toString() => 'RestoreFailure($reason, $cause)';
-}
-
-/// How many rows a set of data has (a backup or the current data).
-class BackupCounts {
-  final int players;
-  final int tournaments;
-  final int matches;
-  final int finishedMatches;
-
-  const BackupCounts({
-    required this.players,
-    required this.tournaments,
-    required this.matches,
-    required this.finishedMatches,
-  });
-
-  bool get isEmpty => players == 0 && tournaments == 0 && matches == 0;
-}
-
-/// A checked backup, ready to replace the current data.
-class RestorePreview {
-  /// The checked copy, at this app's schema, inside the app's own folder.
-  final File stagingFile;
-
-  /// What the backup holds.
-  final BackupCounts counts;
-
-  /// What the app holds now (shown next to [counts]).
-  final BackupCounts currentCounts;
-
-  /// When the backup was made: the JSON's exportedAt, the date in the
-  /// export file name, or else the newest change inside it.
-  final DateTime? createdAt;
-
-  /// The schema the file was made with (older ones were upgraded).
-  final int sourceSchemaVersion;
-
-  final bool fromJson;
-
-  const RestorePreview({
-    required this.stagingFile,
-    required this.counts,
-    required this.currentCounts,
-    required this.createdAt,
-    required this.sourceSchemaVersion,
-    required this.fromJson,
-  });
-}
+part 'json_import_rules.dart';
+part 'restore_result.dart';
+part 'source_database_check.dart';
 
 /// Reads a backup file (the .db or .json that [DataExportService] writes)
 /// back into the app.
@@ -430,8 +305,9 @@ class BackupRestoreService {
     if (version > _database.schemaVersion) {
       throw const RestoreFailure(RestoreFailureReason.newerVersion);
     }
+    _checkListsComplete(data, version);
 
-    await _writeJsonToFile(data, staging);
+    await _writeJsonToFile(data, version, staging);
     await _upgradeAndCheck(staging);
 
     final exportedAt = data['exportedAt'];
@@ -446,6 +322,34 @@ class BackupRestoreService {
       sourceSchemaVersion: version,
       fromJson: true,
     );
+  }
+
+  /// Refuses an export that is not whole: every list its [schemaVersion]
+  /// had ([JsonExportLists.firstSchema]) must be there and be exactly as
+  /// long as `counts` says. Otherwise results would be lost without a word.
+  /// A list from a later schema may be missing, but not half there.
+  void _checkListsComplete(Map<String, Object?> data, int schemaVersion) {
+    final counts = data['counts'];
+    if (counts is! Map<String, Object?>) {
+      throw const RestoreFailure(RestoreFailureReason.damaged, 'no counts');
+    }
+    for (final MapEntry(:key, value: firstSchema)
+        in JsonExportLists.firstSchema.entries) {
+      if (schemaVersion < firstSchema &&
+          !data.containsKey(key) &&
+          !counts.containsKey(key)) {
+        continue;
+      }
+      final list = data[key];
+      final expected = counts[key];
+      final actual = list is List ? list.length : null;
+      if (actual == null || expected != actual) {
+        throw RestoreFailure(
+          RestoreFailureReason.damaged,
+          '$key: $actual, expected $expected',
+        );
+      }
+    }
   }
 
   /// Refuses [value] (the list under [key]) when it is longer than its
@@ -466,8 +370,13 @@ class BackupRestoreService {
   }
 
   /// Builds a new database at this app's schema from the JSON lists.
-  /// Columns added after the export's schema get their defaults.
-  Future<void> _writeJsonToFile(Map<String, Object?> data, File file) async {
+  /// Fields added after the export's [schemaVersion] get the value they had
+  /// then ([JsonExportFields]); any other missing field is refused.
+  Future<void> _writeJsonToFile(
+    Map<String, Object?> data,
+    int schemaVersion,
+    File file,
+  ) async {
     final db = _openCopy(file);
     try {
       final rows = <(TableInfo, List<Insertable>)>[];
@@ -495,58 +404,52 @@ class BackupRestoreService {
       // serializer reads.
       const serializer = ValueSerializer.defaults();
 
-      rows.add((
-        db.players,
-        [
-          for (final json in list('players'))
-            Player.fromJson(json, serializer: serializer),
-        ],
-      ));
-      rows.add((
-        db.tournaments,
-        [
-          for (final json in list('tournaments'))
-            Tournament.fromJson(
-              _withDefaults(json, TournamentJsonDefaults.values),
-              serializer: serializer,
-            ),
-        ],
-      ));
-      rows.add((
+      void read<D extends DataClass>(
+        String key,
+        TableInfo<Table, D> table,
+        D Function(Map<String, dynamic> json, {ValueSerializer? serializer})
+        fromJson,
+      ) {
+        final before = {
+          for (final MapEntry(key: field, :value)
+              in (JsonExportFields.added[key] ?? const {}).entries)
+            if (schemaVersion < value.since) field: value.before,
+        };
+        final items = <D>[];
+        Iterable<String>? fields;
+        for (final json in list(key)) {
+          final whole = {...before, ...json};
+          final item = fromJson(whole, serializer: serializer);
+          // Reading a missing field gives null, as if it were empty.
+          fields ??= item.toJson().keys;
+          for (final field in fields) {
+            if (!whole.containsKey(field)) {
+              throw RestoreFailure(
+                RestoreFailureReason.damaged,
+                '$key: no $field',
+              );
+            }
+          }
+          items.add(item);
+        }
+        rows.add((table, items.cast<Insertable>()));
+      }
+
+      read('players', db.players, Player.fromJson);
+      read('tournaments', db.tournaments, Tournament.fromJson);
+      read(
+        'tournamentPlayers',
         db.tournamentPlayers,
-        [
-          for (final json in list('tournamentPlayers'))
-            TournamentPlayer.fromJson(json, serializer: serializer),
-        ],
-      ));
-      rows.add((
-        db.matches,
-        [
-          for (final json in list('matches'))
-            MatchData.fromJson(
-              _withDefaults(json, MatchJsonDefaults.values),
-              serializer: serializer,
-            ),
-        ],
-      ));
-      rows.add((
-        db.matchPlayers,
-        [
-          for (final json in list('matchPlayers'))
-            MatchPlayer.fromJson(
-              _withDefaults(json, MatchPlayerJsonDefaults.values),
-              serializer: serializer,
-            ),
-        ],
-      ));
+        TournamentPlayer.fromJson,
+      );
+      read('matches', db.matches, MatchData.fromJson);
+      read('matchPlayers', db.matchPlayers, MatchPlayer.fromJson);
       // Exports before schema 9 have no per-player match stats.
-      rows.add((
+      read(
+        'matchPlayerStats',
         db.matchPlayerStats,
-        [
-          for (final json in list('matchPlayerStats'))
-            MatchPlayerStatsData.fromJson(json, serializer: serializer),
-        ],
-      ));
+        MatchPlayerStatsData.fromJson,
+      );
 
       await db.transaction(() async {
         await db.batch((batch) {
@@ -566,18 +469,6 @@ class BackupRestoreService {
     } finally {
       await db.close();
     }
-  }
-
-  static Map<String, dynamic> _withDefaults(
-    Map<String, dynamic> json,
-    Map<String, Object?> defaults,
-  ) {
-    return {
-      ...defaults,
-      for (final entry in json.entries)
-        if (entry.value != null || !defaults.containsKey(entry.key))
-          entry.key: entry.value,
-    };
   }
 
   /// Runs the normal migrations on [file] (an older backup becomes this
@@ -791,10 +682,11 @@ class BackupRestoreService {
 
     await _waitForPendingSaves();
 
-    // 1. Keep the current data first.
+    // 1. Keep the current data first. The older copies stay until the
+    // restore worked: one that fails must not cost an undo.
     final File safety;
     try {
-      safety = await _writeSafetyCopy();
+      safety = await _writeCopy(safetyPrefix);
     } on RestoreFailure {
       rethrow;
     } catch (e) {
@@ -829,6 +721,8 @@ class BackupRestoreService {
         }
       });
     } catch (e) {
+      // Nothing changed, so there is nothing to undo with it.
+      await _deleteQuietly(safety);
       throw RestoreFailure(RestoreFailureReason.applyFailed, e);
     } finally {
       if (attached) {
@@ -844,20 +738,17 @@ class BackupRestoreService {
       for (final table in _tablesOf(db)) TableUpdate.onTable(table),
     });
 
+    await _deleteOldCopies(safetyPrefix, keep: keepSafetyBackups);
     await _deleteQuietly(staging);
     await _checkpointQuietly();
 
     return safety;
   }
 
-  /// Writes the current data to a new file in the safety folder and
-  /// keeps only the newest [keepSafetyBackups] of them. Throws
+  /// Writes the current data to a new file in the safety folder. Throws
   /// [RestoreFailure] (currentTooLarge) when the copy is too big to be
-  /// restored ([_writeCopy]).
-  Future<File> _writeSafetyCopy() =>
-      _writeCopy(prefix: safetyPrefix, keep: keepSafetyBackups);
-
-  Future<File> _writeCopy({required String prefix, required int keep}) async {
+  /// restored. The caller deletes the older copies ([_deleteOldCopies]).
+  Future<File> _writeCopy(String prefix) async {
     await _database.checkpointWal();
     final dir = await _safetyDirectory();
     await dir.create(recursive: true);
@@ -877,8 +768,7 @@ class BackupRestoreService {
     );
 
     // Written under another name first (not listed by [_copies]), and
-    // only kept, and the older copies rotated, once it is known to be
-    // restorable: a copy over [maxAppCopyBytes] would be refused by
+    // only kept once it is known to be restorable: a copy over [maxAppCopyBytes] would be refused by
     // [inspect], so it must not push a good one out.
     final pending = File('${file.path}.part');
     await _deleteQuietly(pending);
@@ -896,14 +786,19 @@ class BackupRestoreService {
       rethrow;
     }
     if (await file.exists()) await file.delete();
-    final saved = await pending.rename(file.path);
+    return pending.rename(file.path);
+  }
 
-    final old = await _copies(prefix);
-    for (final extra in old.skip(keep)) {
-      await _deleteQuietly(extra);
+  /// Keeps only the newest [keep] copies. Never throws: the new copy, or
+  /// the restore, already worked, and the next one deletes what is left.
+  Future<void> _deleteOldCopies(String prefix, {required int keep}) async {
+    try {
+      for (final extra in (await _copies(prefix)).skip(keep)) {
+        await _deleteQuietly(extra);
+      }
+    } catch (e) {
+      debugPrint('Old copies were not deleted: $e');
     }
-
-    return saved;
   }
 
   /// The copies made before earlier restores, newest first.
@@ -971,7 +866,9 @@ class BackupRestoreService {
     }
     if ((await currentCounts()).isEmpty) return null;
     await _waitForPendingSaves();
-    return _writeCopy(prefix: weeklyPrefix, keep: keepWeeklyBackups);
+    final saved = await _writeCopy(weeklyPrefix);
+    await _deleteOldCopies(weeklyPrefix, keep: keepWeeklyBackups);
+    return saved;
   }
 
   /// When a safety or weekly copy was written (from its name), local
@@ -1052,339 +949,4 @@ class BackupRestoreService {
       debugPrint('Checkpoint after restore failed: $e');
     }
   }
-}
-
-/// The checks on a .db chosen for restore, before anything else touches
-/// it: read-only, locked down, run in a background isolate.
-///
-/// Holds only sendable values (no database, no closures), so it can be
-/// handed to [Isolate.run]. [BackupRestoreService] fills it from the live
-/// database.
-@visibleForTesting
-final class SourceDatabaseCheck {
-  /// The app's tables a backup may have
-  /// ([BackupRestoreService.allowedTableNames]).
-  final Set<String> allowedTableNames;
-
-  /// The app's own indexes ([BackupRestoreService.appIndexSql]).
-  final Map<String, String> appIndexSql;
-
-  /// The newest schema this app reads.
-  final int schemaVersion;
-
-  const SourceDatabaseCheck({
-    required this.allowedTableNames,
-    required this.appIndexSql,
-    required this.schemaVersion,
-  });
-
-  /// Runs [run] in a new isolate. A [RestoreFailure] thrown there comes
-  /// back as it is.
-  static Future<int> runInIsolate(
-    SourceDatabaseCheck check,
-    String sourcePath,
-    String stagingPath,
-  ) => Isolate.run(
-    () => check.run(sourcePath, stagingPath),
-    debugName: 'restore check',
-  );
-
-  /// Opens a file from outside for reading only: read-only mode,
-  /// [BackupRestoreService.hardenConnection], and `query_only` so not
-  /// even a statement on this connection can change it.
-  static sqlite.Database openReadOnly(String path) {
-    final raw = sqlite.sqlite3.open(path, mode: sqlite.OpenMode.readOnly);
-    try {
-      BackupRestoreService.hardenConnection(raw);
-      raw.execute('PRAGMA query_only = ON');
-    } catch (_) {
-      raw.close();
-      rethrow;
-    }
-    return raw;
-  }
-
-  /// Opens [sourcePath] read-only, checks it is a LudoRank database this
-  /// app can read, and writes a self-contained copy to [stagingPath].
-  /// Returns its schema version.
-  int run(String sourcePath, String stagingPath) {
-    final sqlite.Database raw;
-    try {
-      raw = openReadOnly(sourcePath);
-    } catch (e) {
-      throw RestoreFailure(RestoreFailureReason.unreadable, e);
-    }
-
-    final int version;
-    try {
-      final stored = raw.select('PRAGMA user_version').first.values.first;
-      if (stored is! int || stored < 1) {
-        throw const RestoreFailure(RestoreFailureReason.notABackup);
-      }
-      version = stored;
-
-      _checkSchema(raw);
-
-      if (version > schemaVersion) {
-        throw const RestoreFailure(RestoreFailureReason.newerVersion);
-      }
-
-      _checkIntegrity(raw);
-
-      // A compact copy of one consistent snapshot of the file. VACUUM INTO
-      // writes a NEW file, which query_only refuses, so it is lifted for
-      // this one statement; the source stays opened read-only.
-      raw.execute('PRAGMA query_only = OFF');
-      raw.execute('VACUUM INTO ?', [stagingPath]);
-    } on RestoreFailure {
-      rethrow;
-    } on sqlite.SqliteException catch (e) {
-      throw RestoreFailure(RestoreFailureReason.damaged, e.toString());
-    } finally {
-      raw.close();
-    }
-
-    // The checks above and the copy are separate reads: the file could
-    // have changed in between. What is restored is the copy, so it is
-    // checked again.
-    _checkCopy(stagingPath, version);
-
-    return version;
-  }
-
-  /// Runs [_checkSchema] on the copy at [stagingPath], which must still
-  /// have the schema [version] read from the backup.
-  void _checkCopy(String stagingPath, int version) {
-    final sqlite.Database raw;
-    try {
-      raw = openReadOnly(stagingPath);
-    } catch (e) {
-      throw RestoreFailure(RestoreFailureReason.damaged, e.toString());
-    }
-    try {
-      final copyVersion = raw.select('PRAGMA user_version').first.values.first;
-      if (copyVersion != version) {
-        throw RestoreFailure(
-          RestoreFailureReason.damaged,
-          'version changed: $version -> $copyVersion',
-        );
-      }
-      _checkSchema(raw);
-    } on RestoreFailure {
-      rethrow;
-    } on sqlite.SqliteException catch (e) {
-      throw RestoreFailure(RestoreFailureReason.damaged, e.toString());
-    } finally {
-      raw.close();
-    }
-  }
-
-  /// Checks that [raw] holds the app's tables and nothing LudoRank never
-  /// makes (see [_unexpectedSchemaEntry] and [_unexpectedIndex]); throws
-  /// [RestoreFailure].
-  void _checkSchema(sqlite.Database raw) {
-    final entries = <_SchemaRow>[
-      for (final row in raw.select(
-        'SELECT type, name, tbl_name, rootpage, sql FROM sqlite_master',
-      ))
-        (
-          type: row['type'] as String?,
-          name: row['name'] as String?,
-          table: row['tbl_name'] as String?,
-          rootpage: row['rootpage'] as int?,
-          sql: row['sql'] as String?,
-        ),
-    ];
-    final tables = {
-      for (final entry in entries)
-        if (entry.type == 'table' && entry.name != null) entry.name!,
-    };
-    const required = {
-      'players',
-      'tournaments',
-      'tournament_players',
-      'matches',
-      'match_players',
-    };
-    if (!tables.containsAll(required)) {
-      throw const RestoreFailure(RestoreFailureReason.notABackup);
-    }
-
-    final unexpected =
-        _unexpectedSchemaEntry(entries) ?? _unexpectedIndex(raw, entries);
-    if (unexpected != null) {
-      throw RestoreFailure(RestoreFailureReason.unexpectedContent, unexpected);
-    }
-
-    // SQLite's own view of the tables: a virtual table (or the shadow
-    // table of one) whose sqlite_master row was edited to look normal
-    // still shows up here.
-    for (final row in raw.select(
-      "SELECT name, type FROM pragma_table_list WHERE schema = 'main'",
-    )) {
-      final type = row['type'] as String?;
-      if (type != 'table') {
-        // 'virtual', 'shadow', 'view', or anything newer.
-        throw RestoreFailure(
-          RestoreFailureReason.unexpectedContent,
-          '$type ${row['name']}',
-        );
-      }
-    }
-  }
-
-  /// The first thing in a backup's sqlite_master that LudoRank never
-  /// makes, as a short description for the log; null when there is none.
-  ///
-  /// Allowed: the [allowedTableNames] and
-  /// [BackupRestoreService.sqliteInternalTableNames] (stored tables:
-  /// rootpage above 0), and indexes on the [allowedTableNames] (including
-  /// sqlite_autoindex_*).
-  /// Refused: triggers, views, virtual tables (rootpage 0, whatever their
-  /// name or SQL text), any other table, any other sqlite_* name, and an
-  /// index on any other table.
-  String? _unexpectedSchemaEntry(List<_SchemaRow> entries) {
-    final allowed = allowedTableNames;
-
-    for (final entry in entries) {
-      final name = entry.name;
-      switch (entry.type) {
-        case 'table':
-          // Only a virtual table has no pages of its own.
-          if ((entry.rootpage ?? 0) <= 0) return 'virtual table $name';
-          if (name == null ||
-              !(allowed.contains(name) ||
-                  BackupRestoreService.sqliteInternalTableNames.contains(
-                    name,
-                  ))) {
-            return 'table $name';
-          }
-        case 'index':
-          if (!allowed.contains(entry.table)) {
-            return 'index $name on ${entry.table}';
-          }
-          if (name == null ||
-              (name.toLowerCase().startsWith('sqlite_') &&
-                  !name.startsWith('sqlite_autoindex_${entry.table}_'))) {
-            return 'index $name on ${entry.table}';
-          }
-        default:
-          // 'trigger', 'view', or anything else.
-          return '${entry.type} $name';
-      }
-    }
-    return null;
-  }
-
-  /// An index on an expression (index_xinfo cid -2) or a partial one
-  /// (WHERE) runs SQL from the file on every write to its table. The app
-  /// makes neither, so one is refused unless its CREATE statement is
-  /// exactly one of the app's own ([appIndexSql]). Null when all is well.
-  String? _unexpectedIndex(sqlite.Database raw, List<_SchemaRow> entries) {
-    for (final entry in entries) {
-      if (entry.type != 'index' || entry.name == null) continue;
-      final name = entry.name!;
-      final expression = raw.select(
-        'SELECT 1 FROM pragma_index_xinfo(?) WHERE cid = -2',
-        [name],
-      ).isNotEmpty;
-      final partial = raw.select(
-        'SELECT 1 FROM pragma_index_list(?) WHERE name = ? AND partial',
-        [entry.table, name],
-      ).isNotEmpty;
-      if (!expression && !partial) continue;
-      final own = appIndexSql[name];
-      if (own != null && entry.sql != null && _sameSql(own, entry.sql!)) {
-        continue;
-      }
-      return '${expression ? 'expression' : 'partial'} index $name '
-          'on ${entry.table}';
-    }
-    return null;
-  }
-
-  /// Equal apart from spacing, letter case, a trailing semicolon and
-  /// IF NOT EXISTS (SQLite does not keep it in sqlite_master).
-  static bool _sameSql(String a, String b) {
-    String norm(String s) => s
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .replaceFirst(RegExp(r'if not exists ', caseSensitive: false), '')
-        .replaceAll(RegExp(r'\s*;\s*$'), '')
-        .trim()
-        .toLowerCase();
-    return norm(a) == norm(b);
-  }
-
-  static void _checkIntegrity(sqlite.Database raw) {
-    final rows = raw.select('PRAGMA integrity_check');
-    final result = rows.isEmpty ? null : rows.first.values.first;
-    if (result != 'ok') {
-      throw RestoreFailure(RestoreFailureReason.damaged, result);
-    }
-  }
-}
-
-/// The limits for a JSON export being restored, all in one place.
-///
-/// Far above what a club ever plays (a few hundred matches a year), so a
-/// real export never comes close; they only stop a file that would fill
-/// the phone's memory. The .db path has [BackupRestoreService.maxFileBytes]
-/// (and [BackupRestoreService.maxAppCopyBytes] for the app's own copies)
-/// instead (SQLite reads it page by page).
-///
-/// When a new list is added to the export (for example a per-match log of
-/// every move, planned for a later schema), add its limit here and
-/// revisit [maxBytes]: a log like that is much bigger than the lists
-/// today.
-abstract final class JsonImportLimits {
-  /// The biggest JSON file accepted (the whole file is read into memory,
-  /// then decoded into maps several times its size). Revisit with the
-  /// per-match action log (schema 14).
-  static const int maxBytes = 32 * 1024 * 1024;
-
-  /// The most items in each list of the export, by its key.
-  static const Map<String, int> maxRows = {
-    'players': 20000,
-    'tournaments': 10000,
-    'tournamentPlayers': 200000,
-    'matches': 200000,
-    // Up to 4 players in each match.
-    'matchPlayers': 800000,
-    'matchPlayerStats': 800000,
-  };
-}
-
-/// One row of a backup's sqlite_master, as the restore checks read it.
-typedef _SchemaRow = ({
-  String? type,
-  String? name,
-  String? table,
-  int? rootpage,
-  String? sql,
-});
-
-/// Values for tournament fields that older exports do not have.
-abstract final class TournamentJsonDefaults {
-  static const Map<String, Object?> values = {'gameModes': 'fast'};
-}
-
-/// Values for match fields that older exports do not have.
-abstract final class MatchJsonDefaults {
-  static const Map<String, Object?> values = {
-    'gameMode': 'fast',
-    // Exports before schema 10: every match started with seat 1.
-    'startingSeat': 1,
-    // Exports before schema 11 had no finals.
-    'isFinal': false,
-    // Exports before schema 13: every match had the default colours.
-    'seatColors': null,
-  };
-}
-
-/// Values for match player fields that older exports do not have.
-abstract final class MatchPlayerJsonDefaults {
-  static const Map<String, Object?> values = {
-    // Exports before schema 12: nobody had withdrawn.
-    'withdrawn': false,
-  };
 }
